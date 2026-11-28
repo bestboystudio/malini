@@ -426,6 +426,16 @@ test('variants preview as pictures, looping recordings and live HTML pages', asy
 			)
 			.toBeGreaterThan(0);
 		await expect(offer.locator('iframe'), 'a thumbnail runs no page').toHaveCount(0);
+		const hiddenStill = offer
+			.getByRole('tabpanel', { name: /^Variant C · Live/u, includeHidden: true })
+			.locator('img');
+		await expect
+			.poll(() => hiddenStill.evaluate((still) => Number(Reflect.get(still, 'naturalWidth'))), {
+				message:
+					'a hidden page variant keeps its still ready, so a switch never shows a blank frame',
+				timeout: 20_000,
+			})
+			.toBeGreaterThan(0);
 		await liveTab.click();
 		const live = liveFrame.contentFrame();
 		await expect(live.getByRole('heading', { name: 'Pricing that moves' })).toBeVisible({

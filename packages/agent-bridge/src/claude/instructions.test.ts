@@ -102,7 +102,15 @@ describe('systemPromptAppend', () => {
 		expect(prompt).toContain('`![Variant A: Name - one-line note](path)`');
 		expect(prompt).toContain('`Go with variant B (Name).`');
 		expect(prompt).toContain('Embed an HTML variant as its page, never a screenshot of it');
-		expect(prompt).toContain('never build a switcher into the page');
+		expect(prompt).toContain('Those embeds are the only way to offer variants');
+		expect(prompt).toContain('Offer one set per turn, two to four variants of one choice');
+		expect(prompt).toContain(
+			'never several groups or numbered variants such as A1 and B2 together',
+		);
+		expect(prompt).toContain('shows only that variant, as the real screen would');
+		expect(prompt).toContain(
+			"never put a variant's letter, name or note, a switcher or a second variant on the page",
+		);
 		expect(prompt).toContain('every picture you embed as a tab of one frame in the report');
 		expect(prompt).toContain('never label a lone option a variant');
 		expect(prompt).toContain('every other prototype only under `.context/`');

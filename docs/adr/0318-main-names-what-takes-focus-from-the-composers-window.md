@@ -1,4 +1,4 @@
-# 0316 - Main names what takes focus from the composer's window
+# 0318 - Main names what takes focus from the composer's window
 
 Status: accepted
 

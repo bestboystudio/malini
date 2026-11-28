@@ -11,6 +11,13 @@ describe('replyCheckInstructions', () => {
 			expect(replyCheckInstructions(ste)).toContain('The question rule');
 		}
 	});
+
+	it('passes a question the request asks for, a pick of embedded pages, and an approval Malini asks for', () => {
+		const rules = replyCheckInstructions(false);
+		expect(rules).toContain('a question the request explicitly tells the reply to ask in its text');
+		expect(rules).toContain('whether each is a picture, a recording or a page');
+		expect(rules).toContain('approve a push or a merge that Malini asks them to approve');
+	});
 });
 
 describe('replyFix', () => {
