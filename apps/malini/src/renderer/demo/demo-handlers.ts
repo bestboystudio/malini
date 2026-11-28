@@ -210,6 +210,7 @@ const firstRunHandlers = (emit: DemoEmit): DemoHandlers => ({
 	},
 	'app.usage-data': () => ({ doNotTrack: false, report: null }),
 	'app.count-usage-step': () => undefined,
+	'app.report-focus-loss': () => null,
 	'app.copy-text': () => undefined,
 	'app.open-external-url': () => undefined,
 	'chat.agent-capabilities': () => [firstRun.claudeCodeInstalled ? CLAUDE : CLAUDE_MISSING],
@@ -332,6 +333,7 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 	}),
 	'app.list-settings': () => ({ 'sounds.finished': 'none', 'sounds.needs-you': 'none' }),
 	'app.count-usage-step': () => undefined,
+	'app.report-focus-loss': () => null,
 	'app.set-setting': () => undefined,
 	'app.problem-report': () => ({
 		repository: 'bestboyhq/malini',

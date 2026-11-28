@@ -38,6 +38,11 @@
 	>;
 
 	const copy = $derived(COPY[kind]);
+
+	function answer(event: MouseEvent): void {
+		if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
+		onanswer();
+	}
 	const requests = $derived(
 		kind === 'unchecked'
 			? `${count} ${count === 1 ? copy.one : copy.many} waiting`
@@ -50,7 +55,7 @@
 		bare
 		ariaLabel={`Answer: ${requests}`}
 		class="hover:bg-surface-50-hover focus-visible:ring-border-default/50 flex h-7 w-full cursor-pointer items-center gap-2 rounded-xl pr-2 pl-2 text-left text-xs outline-none focus-visible:ring-2"
-		onclick={onanswer}
+		onclick={answer}
 	>
 		<span class="text-brand-icon grid size-4 shrink-0 place-items-center" aria-hidden="true">
 			<Icon name={copy.icon} size={13} />

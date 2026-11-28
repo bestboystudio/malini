@@ -51,6 +51,7 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 	let pointerTarget: Node | null = null;
 	let pointerTurn = false;
 	let keyTurn = false;
+	let modifierHeld = false;
 	let focusedEditor: HTMLElement | null = null;
 	let lastMutation: Mutation | null = null;
 
@@ -97,11 +98,16 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 		setTimeout(() => settle(loss));
 	};
 
+	const editorActive = (): HTMLElement | null => {
+		const editor = slot.querySelector(EDITOR);
+		const active = document.activeElement;
+		return editor instanceof HTMLElement && active && editor.contains(active) ? editor : null;
+	};
+
 	const settle = (loss: Loss): void => {
 		if (!slot.isConnected) return;
 		const active = document.activeElement;
-		const editor = slot.querySelector(EDITOR);
-		if (editor && active && editor.contains(active)) return;
+		if (editorActive()) return;
 		const to = loss.to ?? (active && active !== document.body ? active : null);
 		if (to && loss.excusedMove) return;
 		// ponytail: a pointer inside a frame never reaches this window, so a frame under the pointer counts as clicked; a frame that grabs focus under a resting pointer passes too, until the frame reports its own pointerdown
@@ -128,12 +134,26 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 			editor: loss.state,
 			mutation: loss.mutation,
 		};
-		const message = `composer-focus-lost ${JSON.stringify(detail)}`;
-		const error = new Error(message);
-		error.name = 'ComposerFocusLost';
-		error.stack = `ComposerFocusLost: ${message}\n${loss.frames}`;
-		console.error(error);
+		journal(detail, loss.frames);
 		usageStepsService.count({ step: 'composer_focus_lost', value: cause });
+	};
+
+	const onWindowBlur = (event: FocusEvent): void => {
+		if (!event.isTrusted || event.target !== window || !editorActive()) return;
+		const blurredAt = Date.now();
+		// ponytail: a held modifier, a pointer outside the page, or a press or shortcut in the last second counts as the user leaving for another app, so an app that takes focus in that moment passes; the Mac's frontmost app is the upgrade
+		const userMayHaveLeft =
+			modifierHeld ||
+			!document.documentElement.matches(':hover') ||
+			performance.now() - Math.max(pointerAt, commandAt) < USER_REPLACES_MS;
+		setTimeout(() => void leftWindow(blurredAt, userMayHaveLeft));
+	};
+
+	const leftWindow = async (blurredAt: number, userMayHaveLeft: boolean): Promise<void> => {
+		const editor = editorActive();
+		if (!slot.isConnected || document.hasFocus() || !editor) return;
+		const left = await usageStepsService.reportFocusLoss({ blurredAt, userMayHaveLeft });
+		if (left) journal({ ...left, windowFocused: false, editor: editorState(editor) }, '');
 	};
 
 	const endTurn = (): void => {
@@ -149,8 +169,13 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 		setTimeout(endTurn);
 	};
 
+	const holdsModifier = (event: KeyboardEvent): void => {
+		if (event.isTrusted) modifierHeld = event.metaKey || event.ctrlKey || event.altKey;
+	};
+
 	const onKeydown = (event: KeyboardEvent): void => {
 		if (!event.isTrusted) return;
+		holdsModifier(event);
 		keyTurn = true;
 		setTimeout(endTurn);
 		if (!typesIntoEditor(event)) noteUserAction();
@@ -185,6 +210,8 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 
 	window.addEventListener('pointerdown', onPointerdown, true);
 	window.addEventListener('keydown', onKeydown, true);
+	window.addEventListener('keyup', holdsModifier, true);
+	window.addEventListener('blur', onWindowBlur);
 	slot.addEventListener('focusin', onFocusin);
 	slot.addEventListener('focusout', onFocusout);
 	return () => {
@@ -192,9 +219,19 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 		chain.disconnect();
 		window.removeEventListener('pointerdown', onPointerdown, true);
 		window.removeEventListener('keydown', onKeydown, true);
+		window.removeEventListener('keyup', holdsModifier, true);
+		window.removeEventListener('blur', onWindowBlur);
 		slot.removeEventListener('focusin', onFocusin);
 		slot.removeEventListener('focusout', onFocusout);
 	};
+}
+
+function journal(detail: Readonly<Record<string, unknown>>, frames: string): void {
+	const message = `composer-focus-lost ${JSON.stringify(detail)}`;
+	const error = new Error(message);
+	error.name = 'ComposerFocusLost';
+	error.stack = [`ComposerFocusLost: ${message}`, frames].filter(Boolean).join('\n');
+	console.error(error);
 }
 
 function typesIntoEditor(event: KeyboardEvent): boolean {

@@ -19,7 +19,7 @@ import {
 	STATS_PROFILE_PUBLISHED_CHANNEL,
 } from '$contract/events';
 import type { GitHubSignInOutcome } from '$contract/repositories';
-import type { UsageReport, UsageStep } from '$contract/system';
+import type { FocusLeftWindow, UsageReport, UsageStep } from '$contract/system';
 import type { MainContext } from '$main/context';
 import type { MaliniDatabase } from '$main/db/driver';
 import { openMigratedDatabase } from '$main/db/open';
@@ -105,6 +105,7 @@ function harness(
 		context,
 		share: (shared: boolean) => usageData.share(shared),
 		step: (step: UsageStep) => usageData.step(step),
+		leftWindow: (loss: FocusLeftWindow) => usageData.focusLeftWindow(loss),
 		activity,
 		reports,
 		tags,
@@ -345,6 +346,20 @@ describe('usage data', () => {
 			kind: 'dropped_inert',
 			version: VERSION,
 		});
+	});
+
+	it('logs each focus loss outside the page with the view change before it and nothing else', async () => {
+		const { leftWindow, errors, activity, tags } = harness();
+		leftWindow({ cause: 'window_to_none', after: { change: 'still_removed', ms: 4 } });
+		leftWindow({ cause: 'window_to_app', after: null });
+		await settled();
+		expect(errors).toEqual([
+			'composer focus lost: window_to_none {"app":{"version":"1.0.0"},"error":{"view_change":"still_removed","view_change_ms":4}}',
+			'composer focus lost: window_to_app {"app":{"version":"1.0.0"}}',
+		]);
+		expect(
+			tags.filter((_, index) => activity[index] === 'error').map((tag) => tag['kind']),
+		).toEqual(['window_to_none', 'window_to_app']);
 	});
 
 	it('logs crashes and uncaught exceptions', async () => {
