@@ -1390,16 +1390,14 @@ type BrowserState = Readonly<{
 
 ## `browser:tab-opened`
 
-Fires when a new browser tab opens in a workstream, for example when an agent opens a page, with the browser profile whose cookies and sign-ins it uses.
+Fires when a new browser tab opens in a workstream, for example when an agent opens a page.
 
-An automation sees: `workstreamId`, `tabId`, `profile`
+An automation sees: `workstreamId`, `tabId`
 
-Payload: `BrowserTabOpened`
+Payload: `BrowserTabArgs`
 
 ```ts
 type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;
-
-type BrowserTabOpened = BrowserTabArgs & Readonly<{ profile: string }>;
 ```
 
 ## `browser:tab-closed`

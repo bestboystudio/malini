@@ -22,6 +22,7 @@
 		onclose?: ((event: MouseEvent) => void) | undefined;
 		onselect?: (event: MouseEvent) => void;
 		oncontextmenu?: ((event: MouseEvent) => void) | undefined;
+		ondragstart?: ((event: DragEvent) => void) | undefined;
 		trailing?: Snippet | undefined;
 		surface?: BrowserTabSurface;
 		tone?: BrowserTabTone;
@@ -55,6 +56,7 @@
 		onclose,
 		onselect,
 		oncontextmenu,
+		ondragstart,
 		trailing,
 		surface = 'panel',
 		tone = 'neutral',
@@ -202,6 +204,8 @@
 	data-selected={selected}
 	{...rest}
 	{oncontextmenu}
+	draggable={ondragstart ? 'true' : undefined}
+	{ondragstart}
 	{@attach revealWhileSelected}
 	out:collapse|global
 >

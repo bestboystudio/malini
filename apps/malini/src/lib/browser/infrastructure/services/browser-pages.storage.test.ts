@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-	readBrowserDeck,
 	readBrowserTabs,
 	readLastBrowserPage,
 	rememberBrowserPage,
-	saveBrowserDeck,
 	saveBrowserTabs,
 } from './browser-pages.storage';
 
@@ -29,27 +27,24 @@ describe('browser pages storage', () => {
 		expect(readLastBrowserPage(tab, storage)).toBe('malini-worktree://ws-1/docs/report.html');
 	});
 
-	it('keeps each tab with its profile, reads tabs saved before profiles as default, and drops broken ones', () => {
+	it('keeps each tab with its profile and panel, reads older tabs as their own panel, and drops broken ones', () => {
 		const storage = memoryStorage();
-		storage.setItem('malini.browser.tabs:v1:ws-1', JSON.stringify(['old', { tabId: 'x' }, 7]));
-		expect(readBrowserTabs('ws-1', storage)).toEqual([{ tabId: 'old', profile: 'default' }]);
+		storage.setItem(
+			'malini.browser.tabs:v1:ws-1',
+			JSON.stringify(['old', { tabId: 'cats', profile: 'reddit-cats' }, { tabId: 'x' }, 7]),
+		);
+		expect(readBrowserTabs('ws-1', storage)).toEqual([
+			{ tabId: 'old', profile: 'default', panel: 'old' },
+			{ tabId: 'cats', profile: 'reddit-cats', panel: 'cats' },
+		]);
 
 		const tabs = [
-			{ tabId: 'old', profile: 'default' },
-			{ tabId: 'cats', profile: 'reddit-cats' },
+			{ tabId: 'old', profile: 'default', panel: 'old' },
+			{ tabId: 'beside', profile: 'column-1', panel: 'old' },
 		];
 		saveBrowserTabs('ws-1', tabs, storage);
 		expect(readBrowserTabs('ws-1', storage)).toEqual(tabs);
 		saveBrowserTabs('ws-1', [], storage);
 		expect(readBrowserTabs('ws-1', storage)).toEqual([]);
-	});
-
-	it('remembers whether browsers show side by side', () => {
-		const storage = memoryStorage();
-		expect(readBrowserDeck(storage)).toBe(false);
-		saveBrowserDeck(true, storage);
-		expect(readBrowserDeck(storage)).toBe(true);
-		saveBrowserDeck(false, storage);
-		expect(readBrowserDeck(storage)).toBe(false);
 	});
 });

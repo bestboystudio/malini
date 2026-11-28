@@ -77,20 +77,19 @@ A page can lock your cursor when you click it, as games do, and Escape unlocks i
 The agent's screenshots work while Malini is hidden, minimized, or behind other windows, so you can keep working elsewhere.
 The agent reads a copy at the page's own size in CSS pixels, at most 1,280 on its long edge, and the file it embeds in the chat keeps every pixel.
 
-### Profiles, side by side
+### Pages side by side
 
-Each browser profile keeps its own cookies and sign-ins, so you can be signed in to one site as several accounts at once.
-Every browser tool takes an optional `profile`, such as `reddit-cats`, and a chat gets one tab for each profile it names.
-Without one, a tool uses the `default` profile, which keeps the sign-ins you had before profiles.
-A profile name is letters, digits and dashes, up to 32 characters: Malini lowercases what you type and turns spaces into dashes.
-Profiles belong to Malini, not to one workstream, so a sign-in holds in every chat and stays after Malini restarts.
-Once a second profile exists, a tab shows its profile before the address, and a click there moves the tab to another profile.
+Drag a browser tab onto the right half of the page you see, and the two pages share one tab, side by side.
+A tab that already shows pages side by side brings all of them.
+Each page keeps its own address bar, and its close button closes only that page.
+Closing the shared tab closes every page in it.
 
-Once a workstream's tabs use two profiles, the inspector shows them as columns in one **Browsers** tab.
-Each column has its profile, its page title and its own address bar, and the columns scroll sideways, each as wide as a feed.
-**Add column**, the last tile, opens a new tab in a profile you pick, or in a **New profile…** you name.
-The profile name at the top of a column moves that column to another profile and loads its page there.
-**Side by side** in the browser toolbar turns the columns on and off, and closing **Browsers** closes every tab in it.
+A page beside another one keeps its own cookies, so it can be signed in to the same site as another account.
+The first time a place beside a page opens, it copies the cookies of your other tabs, and starts signed in where they are.
+After that it keeps its own: sign it in as someone else, and your other tabs stay as they were.
+Its sign-ins stay after you close it or restart Malini, and the next page you drag into the same place gets them back.
+It copies cookies only, so a site that keeps its sign-in elsewhere starts signed out there.
+The agent's browser tools work on a page beside another one as on any tab, and the agent never puts pages side by side itself.
 
 ### Screenshots in your theme
 

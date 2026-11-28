@@ -27,6 +27,7 @@
 		type GutterChangeTotals,
 	} from '$shared/extensions/inspector-gutter-row';
 	import { showChangedFilesCommand } from '../application/commands/show-changed-files.command';
+	import { INSPECTOR_PANEL_DRAG_TYPE } from '$shared/extensions/inspector-panel';
 	import { inspectorMinWidth } from '$shared/extensions/inspector-min-width';
 	import { inspectorDrawer } from '$shared/extensions/inspector-drawer.store.svelte';
 	import { inspectorGutter } from '$shared/extensions/inspector-gutter.store.svelte';
@@ -593,6 +594,12 @@
 		persist((current) => placeInspectorPanel(current, panelId, gap > from ? gap - 1 : gap));
 	}
 
+	function startTabDrag(event: DragEvent, panelId: string): void {
+		if (!event.dataTransfer) return;
+		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData(INSPECTOR_PANEL_DRAG_TYPE, panelId);
+	}
+
 	function cancelPanelDrag(): void {
 		draggingPanelId = null;
 		draggingIndex = null;
@@ -839,6 +846,9 @@
 							}}
 							onselect={() => selectPanel(panel.id)}
 							oncontextmenu={(event) => openPanelMenu(event, panel.id)}
+							ondragstart={workstreamPanelIds.has(panel.id)
+								? (event) => startTabDrag(event, panel.id)
+								: undefined}
 							animatesClose={() => drawerOpen}
 							onclose={(event) => {
 								event.preventDefault();

@@ -1,20 +1,18 @@
 import type { ExtensionPanelRegistration } from '@malini/extension-api';
 import { mount, unmount } from 'svelte';
-import type { BrowserTabArgs } from '$contract/browser';
 
-import { closeBrowserTabCommand } from '../application/commands/close-browser-tab.command';
 import { closeBrowserTabsCommand } from '../application/commands/close-browser-tabs.command';
 import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
+import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
+import { browserColumns, browserPanels } from '../domain/browser-split';
 import {
-	BROWSER_DECK_PANEL_ID,
 	browserTabKey,
 	browserTabLabel,
 	browserTabPanelId,
 	type BrowserTab,
 } from '../domain/browser-tab';
 import type { OfferedVariants } from '../domain/variant-pages';
-import BrowserDeck from './BrowserDeck.svelte';
-import BrowserPanel from './BrowserPanel.svelte';
+import BrowserSplit from './BrowserSplit.svelte';
 
 const BROWSER_TAB_ORDER = 30;
 const registrations = new Map<string, ExtensionPanelRegistration>();
@@ -23,12 +21,8 @@ export function browserTabPanels(
 	workstreamId: string,
 	tabs: readonly BrowserTab[],
 	offered: OfferedVariants,
-	deck: boolean,
 ): readonly ExtensionPanelRegistration[] {
-	const panels =
-		deck && tabs.length > 0
-			? [browserDeckPanel(workstreamId, offered)]
-			: tabs.map(({ tabId }) => browserTabPanel({ workstreamId, tabId }, offered));
+	const panels = browserPanels(tabs).map((panel) => browserPanel(workstreamId, panel, offered));
 	const open = new Set(panels.map((panel) => registrationKey(workstreamId, panel.id)));
 	for (const key of registrations.keys()) {
 		if (key.startsWith(`${workstreamId}/`) && !open.has(key)) registrations.delete(key);
@@ -40,57 +34,40 @@ function registrationKey(workstreamId: string, panelId: string): string {
 	return `${workstreamId}/${panelId}`;
 }
 
-function browserDeckPanel(
+function browserPanel(
 	workstreamId: string,
+	panel: string,
 	offered: OfferedVariants,
 ): ExtensionPanelRegistration {
-	const key = registrationKey(workstreamId, BROWSER_DECK_PANEL_ID);
+	const id = browserTabPanelId(panel);
+	const key = registrationKey(workstreamId, id);
 	const existing = registrations.get(key);
 	if (existing) return existing;
+	const states = () =>
+		browserColumns(browserTabsQuery.data(workstreamId), panel).map(({ tabId }) =>
+			browserStateQuery.data(browserTabKey({ workstreamId, tabId })),
+		);
 	const registration: ExtensionPanelRegistration = {
-		id: BROWSER_DECK_PANEL_ID,
-		label: 'Browsers',
-		icon: 'browser',
-		order: BROWSER_TAB_ORDER,
-		component: {
-			workstreamScope: 'context',
-			mount: (target) => {
-				const deck = mount(BrowserDeck, { target, props: { workstreamId, offered } });
-				return { dispose: () => unmount(deck) };
-			},
-		},
-		onDidClose: () => closeBrowserTabsCommand(workstreamId),
-	};
-	registrations.set(key, registration);
-	return registration;
-}
-
-function browserTabPanel(
-	tab: BrowserTabArgs,
-	offered: OfferedVariants,
-): ExtensionPanelRegistration {
-	const tabKey = browserTabKey(tab);
-	const key = registrationKey(tab.workstreamId, browserTabPanelId(tab.tabId));
-	const existing = registrations.get(key);
-	if (existing) return existing;
-	const registration: ExtensionPanelRegistration = {
-		id: browserTabPanelId(tab.tabId),
+		id,
 		get label() {
-			return browserTabLabel(browserStateQuery.data(tabKey));
+			const shown = states();
+			return shown.length === 0 ? browserTabLabel(null) : shown.map(browserTabLabel).join(' | ');
 		},
 		get icon() {
-			const favicon = browserStateQuery.data(tabKey)?.favicon;
+			const shown = states();
+			if (shown.length > 1) return 'columns';
+			const favicon = shown[0]?.favicon;
 			return favicon ? `image:${favicon}` : 'browser';
 		},
 		order: BROWSER_TAB_ORDER,
 		component: {
 			workstreamScope: 'context',
 			mount: (target) => {
-				const panel = mount(BrowserPanel, { target, props: { ...tab, offered } });
-				return { dispose: () => unmount(panel) };
+				const split = mount(BrowserSplit, { target, props: { workstreamId, panel, offered } });
+				return { dispose: () => unmount(split) };
 			},
 		},
-		onDidClose: () => closeBrowserTabCommand(tab),
+		onDidClose: () => closeBrowserTabsCommand(workstreamId, panel),
 	};
 	registrations.set(key, registration);
 	return registration;

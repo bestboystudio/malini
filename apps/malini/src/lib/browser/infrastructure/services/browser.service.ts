@@ -4,7 +4,6 @@ import type {
 	BrowserResizeRequest,
 	BrowserState,
 	BrowserTabArgs,
-	BrowserTabOpened,
 	BrowserThreadOpened,
 	BrowserThreadStarted,
 } from '$contract/browser';
@@ -27,7 +26,7 @@ class BrowserService {
 		return onPlatformEvent(BROWSER_STATE_CHANGED_CHANNEL, listener);
 	}
 
-	onTabOpened(listener: (tab: BrowserTabOpened) => void): () => void {
+	onTabOpened(listener: (tab: BrowserTabArgs) => void): () => void {
 		return onPlatformEvent(BROWSER_TAB_OPENED_CHANNEL, listener);
 	}
 
@@ -65,10 +64,6 @@ class BrowserService {
 
 	navigate(tab: BrowserTabArgs, url: string, profile: string): Promise<void> {
 		return invoke('browser.navigate', { ...tab, url, profile });
-	}
-
-	profiles(): Promise<readonly string[]> {
-		return invoke('browser.profiles', undefined);
 	}
 
 	goBack(tab: BrowserTabArgs): Promise<void> {

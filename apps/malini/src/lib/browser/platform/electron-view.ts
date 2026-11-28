@@ -8,6 +8,7 @@ import {
 } from 'electron';
 import { DEFAULT_BROWSER_PROFILE } from '$contract/browser';
 import { rememberMediaAnswers } from './media-permission';
+import { copiedCookie } from './profiles';
 import { MALINI_WORLD_ID, type PageEvents, type PageView } from './page';
 import { isAllowedNavigation } from './url';
 import { chromeUserAgent, googleSignInUserAgent } from './user-agent';
@@ -37,6 +38,13 @@ export function browserSessions(
 		prepare(partition);
 		return partition;
 	};
+}
+
+// ponytail: copies cookies only, so a sign-in kept in localStorage or IndexedDB starts signed out; copy the storage folder if a site needs it
+export async function copyCookies(from: Session, to: Session): Promise<void> {
+	const cookies = await from.cookies.get({});
+	await Promise.allSettled(cookies.map((cookie) => to.cookies.set(copiedCookie(cookie))));
+	await to.cookies.flushStore();
 }
 
 export function createElectronView(

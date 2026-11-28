@@ -307,7 +307,6 @@ const PAGE_PIN = {
 	outcome: null,
 } as const;
 const OTHER_TAB = { workstreamId: 'ws-2', tabId: 'tab-1' } as const;
-const OPENED = { ...TAB, profile: 'default' } as const;
 const VISIBLE = { fullPage: false } as const;
 
 const roots: string[] = [];
@@ -326,7 +325,6 @@ function setup(zoom = 1) {
 	const states: BrowserState[] = [];
 	const opened: unknown[] = [];
 	const profiles: string[] = [];
-	const used = new Set<string>();
 	const closed: unknown[] = [];
 	const resizes: BrowserResizeRequest[] = [];
 	const resets = new Map<FakeWindow, () => void>();
@@ -341,7 +339,6 @@ function setup(zoom = 1) {
 			profiles.push(profile);
 			return view;
 		},
-		profileUsed: (profile) => used.add(profile),
 		imageFromPng: (png) =>
 			png.equals(CDP_PNG) ? new FakeImage(2_560, 6_000) : new FakeImage(0, 0),
 		watchRendererReset: (watched, reset) => {
@@ -371,7 +368,6 @@ function setup(zoom = 1) {
 		states,
 		opened,
 		profiles,
-		used,
 		closed,
 		resizes,
 		threads,
@@ -571,31 +567,29 @@ describe('BrowserViews', () => {
 			title: 'Title of http://localhost:5173/',
 		});
 		expect(viewAt(0).contents.loads).toEqual(['http://localhost:5173/']);
-		expect(opened).toEqual([OPENED]);
+		expect(opened).toEqual([TAB]);
 		await browser.open(TAB, 'localhost:5173/next');
-		expect(opened).toEqual([OPENED]);
+		expect(opened).toEqual([TAB]);
 	});
 
-	it('opens a tab in the profile it names, keeps it there, and swaps the page when the profile changes', async () => {
-		const { browser, views, viewAt, opened, profiles, used } = setup();
+	it('loads a tab in the profile its page asks for, keeps it there for the agent, and swaps the page when the profile changes', async () => {
+		const { browser, views, viewAt, profiles } = setup();
 
-		await browser.open(TAB, 'https://www.reddit.com', 'reddit-cats');
-		browser.navigate(TAB, 'https://www.reddit.com/r/cats');
+		browser.navigate(TAB, 'https://www.reddit.com', 'column-1');
+		await browser.open(TAB, 'https://www.reddit.com/r/cats');
 		browser.navigate(OTHER_TAB, 'https://www.reddit.com');
 
-		expect(profiles).toEqual(['reddit-cats', 'default']);
-		expect(opened).toEqual([{ ...TAB, profile: 'reddit-cats' }]);
+		expect(profiles).toEqual(['column-1', 'default']);
 		expect(viewAt(0).contents.loads).toEqual([
 			'https://www.reddit.com/',
 			'https://www.reddit.com/r/cats',
 		]);
 
-		browser.navigate(TAB, 'https://www.reddit.com', 'reddit-dogs');
+		browser.navigate(TAB, 'https://www.reddit.com', 'column-2');
 
 		expect(views).toHaveLength(3);
 		expect(viewAt(0).closed).toBe(true);
-		expect(profiles).toEqual(['reddit-cats', 'default', 'reddit-dogs']);
-		expect([...used]).toEqual(['reddit-cats', 'default', 'reddit-dogs']);
+		expect(profiles).toEqual(['column-1', 'default', 'column-2']);
 	});
 
 	it('shows the agent its new tab even when the first page fails to load', async () => {
@@ -606,7 +600,7 @@ describe('BrowserViews', () => {
 		await expect(browser.open(TAB, 'https://nowhere.example')).rejects.toThrow(
 			'ERR_NAME_NOT_RESOLVED',
 		);
-		expect(opened).toEqual([OPENED]);
+		expect(opened).toEqual([TAB]);
 	});
 
 	it('closes the agent tab only after the page it is opening, then opens a fresh one', async () => {
@@ -617,7 +611,7 @@ describe('BrowserViews', () => {
 
 		const opening = browser.open(TAB, 'https://example.com');
 		const closing = browser.close(TAB);
-		await expect.poll(() => opened).toEqual([OPENED]);
+		await expect.poll(() => opened).toEqual([TAB]);
 		expect(viewAt(0).closed).toBe(false);
 		expect(closed).toEqual([]);
 
@@ -630,7 +624,7 @@ describe('BrowserViews', () => {
 
 		await browser.open(TAB, 'https://example.com/next');
 		expect(views).toHaveLength(2);
-		expect(opened).toEqual([OPENED, OPENED]);
+		expect(opened).toEqual([TAB, TAB]);
 	});
 
 	it('tells malini a tab closed even when it has no page for it', async () => {
@@ -1394,7 +1388,7 @@ describe('BrowserViews', () => {
 		const { browser, opened, viewAt } = setup();
 		await browser.open(TAB, 'about:blank');
 		await browser.open(TAB, 'about:blank');
-		expect(opened).toEqual([OPENED]);
+		expect(opened).toEqual([TAB]);
 		await expect(browser.screenshot(TAB, worktree, VISIBLE)).resolves.toMatchObject({
 			url: 'about:blank',
 		});
