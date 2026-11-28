@@ -127,7 +127,7 @@
 		ariaLabel={variant?.note ? `${shot.label}, ${variant.note}` : shot.label}
 		tabindex={selected ? 0 : -1}
 		class={[
-			'flex h-[26px] max-w-48 min-w-0 cursor-pointer items-center gap-1.5 rounded-md pr-2 pl-[3px] text-xs transition-[color]',
+			'flex h-9 max-w-56 min-w-0 cursor-pointer items-center gap-2 rounded-lg pr-3 pl-1 text-sm transition-[color]',
 			selected
 				? 'bg-surface-elevated text-fg-agent-message-strong outline-surface-elevated-border outline-[0.5px] -outline-offset-[0.5px]'
 				: 'text-fg-secondary hover:bg-surface-50-hover',
@@ -137,7 +137,7 @@
 	>
 		<span
 			class={[
-				'thumb bg-surface-root relative block h-[19px] w-[30px] shrink-0 overflow-hidden rounded-[3px]',
+				'thumb bg-surface-root relative block h-7 w-[45px] shrink-0 overflow-hidden rounded-sm',
 				variant?.id === chosenId && 'ring-button-primary/60 ring-[1.5px]',
 			]}
 		>
@@ -151,32 +151,29 @@
 		{/if}
 		{#if isPicked}
 			<span class="text-brand-foreground grid place-items-center">
-				<Icon name="check" size={12} ariaLabel="Picked" />
+				<Icon name="check" size={14} ariaLabel="Picked" />
 			</span>
 		{/if}
 	</Button>
 {/snippet}
 
 {#snippet framed(src: string, label: string, visible: boolean, caption?: Snippet)}
-	{@const page = mediaKind(src) === 'page'}
 	<div
 		class="bg-surface-root outline-border-subtle relative h-full overflow-hidden rounded-md outline-[0.5px] -outline-offset-[0.5px]"
 	>
 		<span class="block aspect-[16/10] max-h-[70vh] w-full" aria-hidden="true"></span>
 		<div class="absolute inset-0 grid place-items-center">
-			{#if visible || !page}
-				<ReportMedia
-					{src}
-					{label}
-					{workstreamId}
-					size="hero"
-					playing={visible && (running || !page)}
-					{imagesrc}
-					{caption}
-					onplay={() => (played = true)}
-					onopen={(handoff) => onopenimage?.(galleryImageId(src), handoff)}
-				/>
-			{/if}
+			<ReportMedia
+				{src}
+				{label}
+				{workstreamId}
+				size="hero"
+				playing={visible && (running || mediaKind(src) !== 'page')}
+				{imagesrc}
+				{caption}
+				onplay={() => (played = true)}
+				onopen={(handoff) => onopenimage?.(galleryImageId(src), handoff)}
+			/>
 		</div>
 	</div>
 {/snippet}
@@ -239,7 +236,7 @@
 					{@render tab(shot)}
 				{/each}
 				{#if grouped}
-					<span class="bg-surface-150-border mx-1 h-4 w-px" aria-hidden="true"></span>
+					<span class="bg-surface-150-border mx-1 h-5 w-px" aria-hidden="true"></span>
 				{/if}
 				{#each evidenceShots as shot (shot.key)}
 					{@render tab(shot)}

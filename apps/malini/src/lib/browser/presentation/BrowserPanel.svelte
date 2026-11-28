@@ -363,11 +363,11 @@
 				<IconButton
 					ariaLabel="Previous variant"
 					variant="ghost"
-					size="sm"
+					size="lg"
 					onclick={() => onStepVariant(-1)}
 					onkeydown={onVariantKeydown}
 				>
-					<Icon name="chevron-left" size={14} />
+					<Icon name="chevron-left" size={16} />
 				</IconButton>
 			</Tooltip>
 			{#each switcher.pages as page, index (page.id)}
@@ -377,7 +377,7 @@
 					ariaLabel={variantLabel(page)}
 					ariaCurrent={current ? 'page' : 'false'}
 					class={[
-						'flex h-[26px] max-w-48 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs transition-[color]',
+						'flex h-9 max-w-56 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm transition-[color]',
 						current
 							? 'bg-surface-elevated text-fg-agent-message-strong outline-surface-elevated-border outline-[0.5px] -outline-offset-[0.5px]'
 							: 'text-fg-secondary hover:bg-surface-50-hover',
@@ -393,11 +393,11 @@
 				<IconButton
 					ariaLabel="Next variant"
 					variant="ghost"
-					size="sm"
+					size="lg"
 					onclick={() => onStepVariant(1)}
 					onkeydown={onVariantKeydown}
 				>
-					<Icon name="chevron-right" size={14} />
+					<Icon name="chevron-right" size={16} />
 				</IconButton>
 			</Tooltip>
 		</nav>

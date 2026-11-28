@@ -161,7 +161,7 @@ export class ClaudeTranscript {
 	}
 
 	accept(message: SDKMessage): void {
-		if (rejectsReply(message)) this.#dropHeldReply();
+		if (rejectsReply(message)) this.#heldReply = null;
 		else if (releasesReply(message)) this.#releaseReply();
 		switch (message.type) {
 			case 'stream_event':
@@ -414,12 +414,6 @@ export class ClaudeTranscript {
 				if (!block || this.#settledOnInterrupt.has(block.id)) return;
 				if (delta['type'] === 'text_delta' && typeof delta['text'] === 'string') {
 					this.#recordStreamedText(block.id, delta['text']);
-					this.#emit({
-						type: 'assistant.delta',
-						runId: this.#runId,
-						contentId: block.id,
-						text: delta['text'],
-					});
 				} else if (delta['type'] === 'thinking_delta' && typeof delta['thinking'] === 'string') {
 					this.#recordStreamedText(block.id, delta['thinking']);
 					this.#emit({
@@ -505,18 +499,6 @@ export class ClaudeTranscript {
 		this.#heldReply = null;
 	}
 
-	#dropHeldReply(): void {
-		const held = this.#heldReply;
-		this.#heldReply = null;
-		if (!held?.contentId) return;
-		this.#emit({
-			type: 'stream.discarded',
-			runId: held.runId,
-			contentIds: [held.contentId],
-			toolCallIds: [],
-		});
-	}
-
 	#emitThought(id: string, text: string): void {
 		const startedAt = this.#thinkingStartedAt.get(id);
 		this.#thinkingStartedAt.delete(id);
@@ -566,16 +548,13 @@ export class ClaudeTranscript {
 	}
 
 	#discardUnsettledStream(): void {
-		if (this.#unsettledBlocks.size === 0) return;
 		const blocks = [...this.#unsettledBlocks.values()];
 		this.#unsettledBlocks.clear();
 		this.#streamedText.clear();
-		this.#emit({
-			type: 'stream.discarded',
-			runId: this.#runId,
-			contentIds: blocks.filter((block) => block.kind !== 'tool').map((block) => block.id),
-			toolCallIds: blocks.filter((block) => block.kind === 'tool').map((block) => block.id),
-		});
+		const contentIds = blocks.filter((block) => block.kind === 'thinking').map((block) => block.id);
+		const toolCallIds = blocks.filter((block) => block.kind === 'tool').map((block) => block.id);
+		if (contentIds.length + toolCallIds.length === 0) return;
+		this.#emit({ type: 'stream.discarded', runId: this.#runId, contentIds, toolCallIds });
 	}
 
 	#nextBlockIndex(messageId: string): number {
