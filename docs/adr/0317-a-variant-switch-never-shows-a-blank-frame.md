@@ -20,7 +20,6 @@ This amends 0224: a hidden variant still runs no page, and now it keeps its stil
   The iframe mounts with `opacity-0` and shows once its `load` event fires; only then does the still turn `invisible`.
   The frame renders at one fixed place after the still, so a still that fails to load never remounts it.
 - A report's variant tabs are 36 px high, `text-sm`, with 45 × 28 px thumbnails and concentric corners: `rounded-lg` outside and `rounded-sm` inside a 4 px inset.
-- The browser's **Variants** strip in `BrowserPanel.svelte` matches them: 36 px buttons, `text-sm`, and `lg` arrow buttons with 16 px chevrons.
 
 ## Consequences
 
