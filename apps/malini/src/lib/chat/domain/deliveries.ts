@@ -55,6 +55,13 @@ function preamble(reports: readonly DeliveryItem[]): string {
 	return reports.some((item) => item.report !== null) ? REPORTS_PREAMBLE : ASKED_PREAMBLE;
 }
 
+export function wakeBody(prompt: string): string | null {
+	const opening = [REPORTS_PREAMBLE, ASKED_PREAMBLE]
+		.map((line) => `${line}\n\n`)
+		.find((line) => prompt.startsWith(line));
+	return opening === undefined ? null : prompt.slice(opening.length);
+}
+
 export function reportMedia(report: TurnReport): WorkstreamReportMedia[] {
 	return [
 		...report.variants.map((variant) => ({

@@ -2,6 +2,7 @@
 	import { copyTextCommand } from '$lib/chat/application/commands/copy-text.command';
 	import { chatRequestQuery } from '$lib/chat/application/queries/chat-request.query.svelte';
 	import { newChatRequestId, type ChatRequestId } from '$lib/chat/domain/chat-request';
+	import { wakeBody } from '$lib/chat/domain/deliveries';
 	import { variantLabel } from '$lib/chat/domain/variant-pick';
 	import { Button } from '$hyper-ui/components/button';
 	import { ComposerShell } from '$hyper-ui/components/composer-shell';
@@ -36,7 +37,11 @@
 
 	const transcript = transcriptContext();
 	const { promptArrival, checkpointEdit } = transcript;
-	const editable = $derived(Boolean(item.checkpointId && !run.superseded && !run.obsoleted));
+	const wake = $derived(wakeBody(item.text));
+	const text = $derived(wake ?? item.text);
+	const editable = $derived(
+		Boolean(item.checkpointId && wake === null && !run.superseded && !run.obsoleted),
+	);
 	const pick = $derived(
 		item.key === transcript.firstUserKey(run)
 			? (transcript.promptPick(run.runId)?.pick ?? null)
@@ -83,11 +88,8 @@
 		copyRequestId = requestId;
 		copyTextCommand({
 			requestId,
-			text: item.text,
-			html: promptClipboardHtml(
-				item.text,
-				(ref) => describeInlinePromptChip(ref, references).label,
-			),
+			text,
+			html: promptClipboardHtml(text, (ref) => describeInlinePromptChip(ref, references).label),
 		});
 	}
 
@@ -122,7 +124,7 @@
 	{:else}
 		<span class="prompt-clamp-body" data-prompt-body>
 			<InlinePromptContent
-				text={item.text}
+				{text}
 				attachments={item.attachments ?? []}
 				transcriptReferences={item.transcriptReferences ?? []}
 				elementReferences={item.elementReferences ?? []}
@@ -174,6 +176,16 @@
 				</span>
 			</span>
 		</Button>
+	{:else if wake !== null}
+		<span
+			class="text-fg-tertiary text-2xs inline-flex items-center gap-1.5 px-3"
+			data-testid="chat-prompt-from"
+		>
+			<Icon name="workflow" size={12} />
+			<span>
+				Prompt from <span class="text-fg-secondary font-medium">Malini</span>
+			</span>
+		</span>
 	{/if}
 	{#if editing}
 		<form
@@ -332,7 +344,7 @@
 		{/if}
 	{/if}
 	<ChatPromptChips
-		text={item.text}
+		{text}
 		contextFiles={item.contextFiles ?? []}
 		attachments={item.attachments ?? []}
 		elementReferences={item.elementReferences ?? []}

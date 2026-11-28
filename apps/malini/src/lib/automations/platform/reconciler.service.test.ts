@@ -614,6 +614,20 @@ describe('the event reconciler', () => {
 		]);
 	});
 
+	it('wakes no chat when Merge succeeds, since it only queues the merge', async () => {
+		const merge = getBuiltinAutomationDefinition(db, 'merge');
+		if (!merge) throw new Error('the built-in automations are missing');
+		finishAutomation(merge.id, 'merge-1', {
+			title: 'Merge',
+			status: 'succeeded',
+			detail: 'Queued to merge. Malini opens the pull request once the workstream is idle.',
+		});
+		await settle();
+		expect(asked).toEqual([]);
+		expect(await decisions()).toEqual([]);
+		expect(delivered).toEqual([]);
+	});
+
 	it('starts Resolve conflicts on a merge that stopped on conflicts through its trigger, and wakes no chat', async () => {
 		context.events.emit(REPOSITORIES_WORKSTREAM_MERGE_CONFLICTED_CHANNEL, {
 			workstreamId: 'api',

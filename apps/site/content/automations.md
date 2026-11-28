@@ -271,7 +271,7 @@ It hands each event to your triggers first, then to its own rules at once:
 
 After the rules, the automation **Choose a reaction** looks at what no trigger handled and may need a hand:
 
-- an automation a chat ran finishes or fails, except **Open draft** when it succeeds, since the draft opens only after that chat's turn ends,
+- an automation a chat ran finishes or fails, except **Open draft** or **Merge** when it succeeds, since it only queues the pull request, which opens after that chat's turn ends,
 - a merge stops on conflicts while **Resolve conflicts** is off.
 
 When work already owns the event, **Resolve conflicts** on the conflicts, or Merge taking over a shipping automation that failed, Malini records that it does nothing, and why, without asking the model: every event it looks at leaves a decision, and none is skipped in silence.
@@ -279,7 +279,8 @@ Otherwise Malini writes down what it sees, in short lines such as "Run the tests
 The model only picks one of them, by number, and Malini checks the pick before it acts: it wakes a chat at most three times about the same work in one chain, and asks you after that.
 When the model can't answer, Malini picks by its own rules: it wakes the chat waiting on the work, or else asks you, and never runs an automation.
 
-- **Wake**: the report reaches the chat that asked for the work through Deliveries, beginning "Malini woke you: work you asked for moved on": the chat that ran the automation, or ran the work whose merge stopped on conflicts.
+- **Wake**: the report reaches the chat that asked for the work through Deliveries: the chat that ran the automation, or ran the work whose merge stopped on conflicts.
+  The agent reads it after "Malini woke you: work you asked for moved on", and the chat shows only the report, under "Prompt from Malini".
   A chat is never woken only because it works in that workstream.
   When that chat is on a turn, the report waits and arrives with any others when the turn ends.
 - **Ask you**: the question waits on its line [where it runs](#run-an-automation), with a button for each thing Malini could do, marks that automation on the Automations page, and sends a notification titled with the automation and its workstream, which opens the work.

@@ -30,7 +30,10 @@ const TOLD = new RegExp(
 	'u',
 );
 const WOKEN = /^Malini woke you: work you started moved on/u;
-const WOKEN_ABOUT_AUTOMATION = /^Malini woke you: work you asked for moved on/u;
+const WOKEN_ABOUT_AUTOMATION = new RegExp(
+	`^${AUTOMATION}, the automation you ran in “.+”, failed\\.`,
+	'u',
+);
 const RESENT = 'Rename the settings button';
 const GIT = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 
@@ -259,6 +262,8 @@ test('Malini asks before it acts on a failed automation when the model says so, 
 		await expect(transcript(page).getByText(WOKEN_ABOUT_AUTOMATION)).toBeVisible({
 			timeout: 30_000,
 		});
+		await expect(wokenBy(page, 'Malini')).toHaveCount(1);
+		await expect(transcript(page).getByText(/Malini woke you/u)).toHaveCount(0);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
@@ -332,6 +337,8 @@ test('when the model gives no answer on a failed automation, Malini decides by i
 		await expect(transcript(page).getByText(WOKEN_ABOUT_AUTOMATION)).toBeVisible({
 			timeout: 30_000,
 		});
+		await expect(wokenBy(page, 'Malini')).toHaveCount(1);
+		await expect(transcript(page).getByText(/Malini woke you/u)).toHaveCount(0);
 
 		await openAutomations(page, '#/automations/activity');
 		const row = page.getByRole('button', { name: TOLD });
