@@ -28,6 +28,7 @@
 		type GutterChangeTotals,
 	} from '$shared/extensions/inspector-gutter-row';
 	import { showChangedFilesCommand } from '../application/commands/show-changed-files.command';
+	import { INSPECTOR_PANEL_DRAG_TYPE } from '$shared/extensions/inspector-panel';
 	import { inspectorMinWidth } from '$shared/extensions/inspector-min-width';
 	import { inspectorDrawer } from '$shared/extensions/inspector-drawer.store.svelte';
 	import { inspectorGutter } from '$shared/extensions/inspector-gutter.store.svelte';
@@ -74,6 +75,7 @@
 		>;
 		renderIcon?: Snippet<[icon: string, size: number]>;
 		panelActions?: readonly InspectorPanelAction[];
+		tabActions?: (panelId: string, shownPanelId: string | null) => readonly InspectorPanelAction[];
 		belowGutter?: Snippet | undefined;
 		board?: Snippet | undefined;
 		workstreamPanelIds?: ReadonlySet<string>;
@@ -96,6 +98,7 @@
 		panelBadges = {},
 		renderIcon,
 		panelActions = [],
+		tabActions = () => [],
 		belowGutter,
 		board,
 		workstreamPanelIds = new Set(),
@@ -460,18 +463,53 @@
 	}
 
 	function openPanelMenu(event: MouseEvent, panelId: string): void {
+		openPanelMenuAt(event, panelId, { x: event.clientX, y: event.clientY, keyboard: false });
+	}
+
+	function openPanelMenuByKey(event: KeyboardEvent): void {
+		if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+		const tab =
+			event.target instanceof HTMLElement
+				? event.target.closest<HTMLElement>('[role="tab"][data-panel-id]')
+				: null;
+		const panelId = tab?.dataset['panelId'];
+		if (!tab || !panelId) return;
+		const { left, bottom } = tab.getBoundingClientRect();
+		openPanelMenuAt(event, panelId, { x: left, y: bottom, keyboard: true });
+	}
+
+	function openPanelMenuAt(
+		event: Event,
+		panelId: string,
+		at: Pick<InspectorPanelMenuTarget, 'x' | 'y' | 'keyboard'>,
+	): void {
 		event.preventDefault();
 		const panel = orderedPanels.find(({ id }) => id === panelId);
-		if (!panel || !sharedPanelIds.has(panelId) || !inspectorInteractive) return;
+		const shared = sharedPanelIds.has(panelId);
+		const actions = drawerOpen ? tabActions(panelId, presentedPreferences.activeId) : [];
+		if (!panel || (!shared && actions.length === 0) || !inspectorInteractive) return;
 		panelPickerOpen = false;
 		settingsOpen = false;
 		panelMenu = {
 			panelId,
 			label: panel.label,
-			hiddenEverywhere: inspectorPanelHiddenEverywhere(panelId, storage),
-			x: event.clientX,
-			y: event.clientY,
+			shared,
+			hiddenEverywhere: shared && inspectorPanelHiddenEverywhere(panelId, storage),
+			actions,
+			...at,
 		};
+	}
+
+	function closePanelMenu(): void {
+		const closed = panelMenu;
+		panelMenu = null;
+		if (closed?.keyboard) void returnFocusToTab(closed.panelId);
+	}
+
+	async function returnFocusToTab(panelId: string): Promise<void> {
+		await tick();
+		const stays = visiblePanels.some(({ id }) => id === panelId);
+		await focusPanelTab(stays ? panelId : presentedPreferences.activeId);
 	}
 
 	function toggleHiddenEverywhere({ panelId, hiddenEverywhere }: InspectorPanelMenuTarget): void {
@@ -593,6 +631,12 @@
 		cancelPanelDrag();
 		if (gap === null) return;
 		persist((current) => placeInspectorPanel(current, panelId, gap > from ? gap - 1 : gap));
+	}
+
+	function startTabDrag(event: DragEvent, panelId: string): void {
+		if (!event.dataTransfer) return;
+		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData(INSPECTOR_PANEL_DRAG_TYPE, panelId);
 	}
 
 	function cancelPanelDrag(): void {
@@ -785,7 +829,9 @@
 				></div>
 				<div
 					class="inspector-tab-strip scroll-fade-x flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden"
+					role="presentation"
 					use:roveTabFocus
+					onkeydown={openPanelMenuByKey}
 				>
 					{#each visiblePanels as panel, panelIndex (panel.id)}
 						{@const isActive = panel.id === presentedPreferences.activeId}
@@ -817,6 +863,10 @@
 							tabId={inspectorTabId(panel.id)}
 							tabindex={panel.id === inspectorTabStopKey ? 0 : -1}
 							ariaControls={controlledPanel(panel.id)}
+							ariaKeyshortcuts={sharedPanelIds.has(panel.id) ||
+							tabActions(panel.id, presentedPreferences.activeId).length > 0
+								? 'Shift+F10'
+								: undefined}
 							closeLabel={`Close ${panel.label}`}
 							closeDisabled={!inspectorInteractive}
 							data-active={String(isActive)}
@@ -841,6 +891,9 @@
 							}}
 							onselect={() => selectPanel(panel.id)}
 							oncontextmenu={(event) => openPanelMenu(event, panel.id)}
+							ondragstart={workstreamPanelIds.has(panel.id)
+								? (event) => startTabDrag(event, panel.id)
+								: undefined}
 							animatesClose={() => drawerOpen}
 							onclose={(event) => {
 								event.preventDefault();
@@ -1203,7 +1256,7 @@
 
 <InspectorPanelContextMenu
 	target={panelMenu}
-	onclose={() => (panelMenu = null)}
+	onclose={closePanelMenu}
 	ontoggle={toggleHiddenEverywhere}
 />
 

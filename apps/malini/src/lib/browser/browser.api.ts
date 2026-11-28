@@ -1,1 +1,1 @@
-export { browserTabPanels } from './presentation/browser-inspector-panel';
+export { browserTabActions, browserTabPanels } from './presentation/browser-inspector-panel';

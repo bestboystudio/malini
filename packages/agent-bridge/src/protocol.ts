@@ -240,9 +240,7 @@ export interface TurnedOffSkills {
 	readonly plugins: readonly string[];
 }
 
-export type BrowserRequest = BrowserAction & { readonly profile?: string };
-
-export type BrowserAction =
+export type BrowserRequest =
 	| { readonly action: 'open'; readonly url: string }
 	| { readonly action: 'snapshot' }
 	| {

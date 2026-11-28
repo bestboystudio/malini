@@ -22,6 +22,7 @@
 		onclose?: ((event: MouseEvent) => void) | undefined;
 		onselect?: (event: MouseEvent) => void;
 		oncontextmenu?: ((event: MouseEvent) => void) | undefined;
+		ondragstart?: ((event: DragEvent) => void) | undefined;
 		trailing?: Snippet | undefined;
 		surface?: BrowserTabSurface;
 		tone?: BrowserTabTone;
@@ -30,6 +31,7 @@
 		tabindex?: number;
 		ariaControls?: string | undefined;
 		ariaCurrent?: 'page' | undefined;
+		ariaKeyshortcuts?: string | undefined;
 		disabled?: boolean;
 		closeDisabled?: boolean;
 		tooltipPlacement?: 'top' | 'bottom';
@@ -55,6 +57,7 @@
 		onclose,
 		onselect,
 		oncontextmenu,
+		ondragstart,
 		trailing,
 		surface = 'panel',
 		tone = 'neutral',
@@ -63,6 +66,7 @@
 		tabindex,
 		ariaControls,
 		ariaCurrent,
+		ariaKeyshortcuts,
 		disabled = false,
 		closeDisabled = false,
 		tooltipPlacement = 'bottom',
@@ -134,6 +138,7 @@
 		...(tabindex === undefined ? {} : { tabindex }),
 		...(ariaControls === undefined ? {} : { ariaControls }),
 		...(ariaCurrent === undefined ? {} : { ariaCurrent }),
+		...(ariaKeyshortcuts === undefined ? {} : { ariaKeyshortcuts }),
 		...(onselect === undefined ? {} : { onclick: onselect }),
 		...(onpin === undefined ? {} : { ondblclick: onpin, onkeydown: pinOnEnter }),
 		...(description === undefined ? {} : { ariaDescribedby: descriptionId }),
@@ -202,6 +207,8 @@
 	data-selected={selected}
 	{...rest}
 	{oncontextmenu}
+	draggable={ondragstart ? 'true' : undefined}
+	{ondragstart}
 	{@attach revealWhileSelected}
 	out:collapse|global
 >

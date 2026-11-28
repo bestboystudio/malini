@@ -25,6 +25,7 @@
 		onruntimeretry: () => void;
 		builtInPanels?: readonly ExtensionPanelRegistration[];
 		panelActions?: readonly InspectorPanelAction[];
+		tabActions?: (panelId: string, shownPanelId: string | null) => readonly InspectorPanelAction[];
 		belowGutter?: Snippet | undefined;
 		board?: Snippet | undefined;
 	}
@@ -39,6 +40,7 @@
 		onruntimeretry,
 		builtInPanels = [],
 		panelActions = [],
+		tabActions = () => [],
 		belowGutter,
 		board,
 	}: Props = $props();
@@ -90,6 +92,7 @@
 	{runtimeError}
 	onruntimeretry={onRuntimeRetry}
 	{panelActions}
+	{tabActions}
 	{belowGutter}
 	{board}
 	{workstreamPanelIds}

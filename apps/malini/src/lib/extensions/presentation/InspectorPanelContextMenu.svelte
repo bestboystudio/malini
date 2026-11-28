@@ -1,10 +1,15 @@
 <script module lang="ts">
+	import type { InspectorPanelAction } from './inspector-panel-action';
+
 	export type InspectorPanelMenuTarget = Readonly<{
 		panelId: string;
 		label: string;
+		shared: boolean;
 		hiddenEverywhere: boolean;
+		actions: readonly InspectorPanelAction[];
 		x: number;
 		y: number;
+		keyboard: boolean;
 	}>;
 </script>
 
@@ -12,6 +17,7 @@
 	import { DropdownItem } from '$hyper-ui/components/dropdown';
 	import { DropdownLayer } from '$hyper-ui/components/dropdown-layer';
 	import { Icon } from '$hyper-ui/icons';
+	import ExtensionPanelIcon from './ExtensionPanelIcon.svelte';
 
 	interface Props {
 		target: InspectorPanelMenuTarget | null;
@@ -36,6 +42,11 @@
 		onclose();
 		ontoggle(chosen);
 	}
+
+	function run(action: InspectorPanelAction): void {
+		onclose();
+		action.run();
+	}
 </script>
 
 {#if target}
@@ -59,7 +70,15 @@
 	panelClass="w-max min-w-40 rounded-xl border-[0.5px] border-surface-elevated-border bg-surface-elevated p-1.5"
 	testId="inspector-panel-context-menu"
 >
-	{#if target}
+	{#each target?.actions ?? [] as action (action.id)}
+		<DropdownItem role="menuitem" focusOnHover={false} class="gap-2.5" onclick={() => run(action)}>
+			<span class="text-fg-tertiary grid shrink-0 place-items-center" aria-hidden="true">
+				<ExtensionPanelIcon icon={action.icon} size={14} />
+			</span>
+			{action.label}
+		</DropdownItem>
+	{/each}
+	{#if target?.shared}
 		{@const chosen = target}
 		<DropdownItem
 			role="menuitem"

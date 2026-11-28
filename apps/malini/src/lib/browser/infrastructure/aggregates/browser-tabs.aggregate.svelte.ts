@@ -12,11 +12,12 @@ class BrowserTabsAggregate {
 		return this.byWorkstream[workstreamId] ?? [];
 	}
 
+	find(tab: BrowserTabArgs): BrowserTab | null {
+		return this.tabsOf(tab.workstreamId).find(({ tabId }) => tabId === tab.tabId) ?? null;
+	}
+
 	profileOf(tab: BrowserTabArgs): string {
-		return (
-			this.tabsOf(tab.workstreamId).find(({ tabId }) => tabId === tab.tabId)?.profile ??
-			DEFAULT_BROWSER_PROFILE
-		);
+		return this.find(tab)?.profile ?? DEFAULT_BROWSER_PROFILE;
 	}
 
 	set(workstreamId: string, tabs: readonly BrowserTab[]): void {

@@ -8,7 +8,6 @@ import type { BrowserTab } from '../../domain/browser-tab';
 
 const LAST_PAGE_PREFIX = 'malini.browser.last-page:v2:';
 const TABS_PREFIX = 'malini.browser.tabs:v1:';
-const DECK_KEY = 'malini.browser.deck:v1';
 const WEB_PAGE = new RegExp(`^(?:https?|${BROWSER_WORKTREE_SCHEME}):\\/\\/`, 'u');
 
 type PageStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -68,29 +67,19 @@ export function saveBrowserTabs(
 	} catch {}
 }
 
-export function readBrowserDeck(storage: PageStorage | null = browserStorage()): boolean {
-	try {
-		return storage?.getItem(DECK_KEY) === 'on';
-	} catch {
-		return false;
-	}
-}
-
-export function saveBrowserDeck(on: boolean, storage: PageStorage | null = browserStorage()): void {
-	try {
-		if (on) storage?.setItem(DECK_KEY, 'on');
-		else storage?.removeItem(DECK_KEY);
-	} catch {}
-}
-
 function storedTab(value: unknown): BrowserTab[] {
-	if (typeof value === 'string') return [{ tabId: value, profile: DEFAULT_BROWSER_PROFILE }];
+	if (typeof value === 'string') {
+		return [{ tabId: value, profile: DEFAULT_BROWSER_PROFILE, panel: value }];
+	}
 	if (typeof value !== 'object' || value === null) return [];
-	if (!('tabId' in value) || !('profile' in value)) return [];
-	const { tabId, profile } = value;
-	if (typeof tabId !== 'string' || typeof profile !== 'string') return [];
+	const tabId: unknown = Reflect.get(value, 'tabId');
+	const profile: unknown = Reflect.get(value, 'profile');
+	const panel: unknown = Reflect.get(value, 'panel') ?? tabId;
+	if (typeof tabId !== 'string' || typeof profile !== 'string' || typeof panel !== 'string') {
+		return [];
+	}
 	const name = browserProfileName(profile);
-	return name === null ? [] : [{ tabId, profile: name }];
+	return name === null ? [] : [{ tabId, profile: name, panel }];
 }
 
 function pageKey(tab: BrowserTabArgs): string {
