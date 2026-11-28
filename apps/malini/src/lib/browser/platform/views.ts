@@ -7,7 +7,6 @@ import {
 	type BrowserResizeRequest,
 	type BrowserState,
 	type BrowserTabArgs,
-	type BrowserTabOpened,
 	type BrowserThreadStarted,
 } from '$contract/browser';
 import {
@@ -85,13 +84,12 @@ export interface BrowserViewsDeps<W extends HostWindow> {
 	getMainWindow(): W | null;
 	onScreen(window: W): boolean;
 	createView(events: PageEvents, profile: string): PageView<W>;
-	profileUsed(profile: string): void;
 	imageFromPng(png: Buffer): PageImage;
 	watchRendererReset(window: W, reset: () => void): void;
 	workstreamExists(workstreamId: string): boolean;
 	worktree(workstreamId: string): string;
 	stateChanged(state: BrowserState): void;
-	tabOpened(tab: BrowserTabOpened): void;
+	tabOpened(tab: BrowserTabArgs): void;
 	tabClosed(tab: BrowserTabArgs): void;
 	resizeRequested(request: BrowserResizeRequest): void;
 	threads(workstreamId: string): readonly ThreadPin[];
@@ -300,15 +298,14 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		}
 	}
 
-	open(tab: BrowserTabArgs, url: string, profile?: string): Promise<BrowserPageInfo> {
+	open(tab: BrowserTabArgs, url: string): Promise<BrowserPageInfo> {
 		return this.agentTurn(tab, async () => {
 			const address = this.address(tab, url);
 			const fresh = this.openContents(tab) === null;
-			const entry = this.ensure(tab, profile);
-			const { contents } = entry.view;
+			const { contents } = this.ensure(tab).view;
 			contents.setBackgroundThrottling(false);
 			const opening = openUrl(contents, address);
-			if (fresh) this.deps.tabOpened({ ...entry.tab, profile: entry.profile });
+			if (fresh) this.deps.tabOpened({ workstreamId: tab.workstreamId, tabId: tab.tabId });
 			await opening;
 			return pageInfo(contents);
 		});
@@ -647,7 +644,6 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 			throw new WorkstreamError('unknown', `${UNKNOWN_WORKSTREAM}: ${tab.workstreamId}`);
 		}
 		if (previous) this.dispose(previous);
-		this.deps.profileUsed(profile);
 		const keepsPage = previous?.profile === profile;
 		const entry: Entry<W> = {
 			tab: { workstreamId: tab.workstreamId, tabId: tab.tabId },

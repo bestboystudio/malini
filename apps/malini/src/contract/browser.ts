@@ -45,8 +45,6 @@ export function browserProfileName(input: string): string | null {
 	return name.length > 0 && name.length <= MAX_PROFILE_NAME ? name : null;
 }
 
-export type BrowserTabOpened = BrowserTabArgs & Readonly<{ profile: string }>;
-
 export type BrowserState = Readonly<{
 	workstreamId: string;
 	tabId: string;

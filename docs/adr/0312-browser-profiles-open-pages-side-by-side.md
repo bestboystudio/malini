@@ -1,6 +1,6 @@
 # 0312 - Browser profiles open pages side by side
 
-Status: accepted
+Status: superseded by 0318
 
 ## Context
 
