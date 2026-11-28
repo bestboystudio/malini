@@ -1,4 +1,4 @@
-# 0316 - Browser columns come from a dragged tab, signed in apart without profiles
+# 0318 - Browser columns come from a dragged tab, signed in apart without profiles
 
 Status: accepted
 

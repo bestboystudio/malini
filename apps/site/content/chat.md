@@ -276,7 +276,8 @@ Every turn ends with a report: **Done** or **Waiting on you**, with the commit a
 The agent decides what is not yours and asks the rest in the question panel, each option with what it leads to and its pick first, so **Waiting on you** lists only what you do, such as pick a variant or sign in.
 Before you see a reply that might ask you something in text, the provider's small model reads it.
 One that does goes back to the agent once, to ask in the panel or decide, and you see only the rewrite.
-The report shows the moment the agent writes it, and its **Outcome** and **Needs** lines never stream in as text.
+A question your prompt tells it to ask in text passes, and so do a pick of the variants it shows and a push or merge Malini asks you to approve.
+The report shows whole the moment the reply is final, and its **Outcome** and **Needs** lines never show as text.
 While the run still goes after it, for a background agent or a hook, the report shows a clock, **Still running**, and lists what it asks of you under **Over to you after** until the run ends.
 A run you stop, or one that fails, keeps its report, with the failure under it.
 What changed and what was verified read as one line each, with an icon for each, and a longer write-up waits under the **Details** row, which says how many words it holds.
@@ -308,6 +309,8 @@ Recordings play side by side on one timeline: click either one to play or pause 
 ### Variants
 
 When you ask for options, or the direction is open, the agent makes two to four variants.
+It offers one set at a time, for one choice: it settles the other choices itself, or offers the next set once you pick.
+Each variant is the screen on its own, with no label or notes on it; its name and note sit in the report.
 It does not wait to be asked: when its answer proposes something you will see, even an answer to a question, it builds the prototype in the same turn instead of offering to.
 Each one copies your product's look, sits in the screen around it and shows your real content.
 Each variant is a tab under the report's frame, and the before and after sits past a divider; the variant you chose keeps its ring while you look at the evidence.
@@ -386,6 +389,7 @@ Old turns fold. Subagents get a line each. Files show their diff
   Pinch or Ctrl-scroll to zoom and drag to pan, and click the picture or press Escape to close it.
   Malini keeps a copy of every image and video a chat shows, so it still opens after the agent deletes or moves the file.
 - Thinking shows inline, step by step, with a diff for every file the chat changed.
+- Thinking streams in as the agent thinks, and its messages show whole once they are final, so text you see never changes or goes away.
 - A tool call's command, file, and duration fade in as they arrive.
 - The tool calls and thoughts between two of the agent's messages fold into one line, such as **Explored 4 files**, and the messages stay in view.
   The steps after its latest message show one row each, and fold as soon as its next message starts or the turn ends.
