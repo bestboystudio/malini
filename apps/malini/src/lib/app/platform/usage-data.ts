@@ -15,7 +15,7 @@ import {
 	REPOSITORIES_WORKSTREAM_CREATED_CHANNEL,
 	STATS_PROFILE_PUBLISHED_CHANNEL,
 } from '$contract/events';
-import type { UsageReport, UsageStep } from '$contract/system';
+import type { FocusLeftWindow, UsageReport, UsageStep } from '$contract/system';
 import type { MainContext } from '$main/context';
 import type { MaliniDatabase } from '$main/db/driver';
 import { nodeProcessHooks, type MainProcessHooks } from '$main/diagnostics/capture';
@@ -99,6 +99,7 @@ export interface ErrorSystem {
 export interface UsageData {
 	share(shared: boolean): void;
 	step(step: UsageStep): void;
+	focusLeftWindow(loss: FocusLeftWindow): void;
 	shutdown(): Promise<void>;
 }
 
@@ -153,7 +154,13 @@ export function startUsageData(context: MainContext, deps: UsageDataDeps = {}): 
 		setSetting(context.db, USAGE_DATA_SETTING, usageDataSetting(next));
 		if (!next) deleteSetting(context.db, INSTALL_ID_SETTING);
 	};
-	if (!sink) return { share: setShare, step: () => undefined, shutdown: () => Promise.resolve() };
+	if (!sink)
+		return {
+			share: setShare,
+			step: () => undefined,
+			focusLeftWindow: () => undefined,
+			shutdown: () => Promise.resolve(),
+		};
 	const storedFirstOpen = getSetting(context.db, FIRST_OPEN_SETTING);
 	if (storedFirstOpen === null && deps.freshInstall === true)
 		setSetting(context.db, FIRST_OPEN_SETTING, localDate(now()));
@@ -509,9 +516,19 @@ export function startUsageData(context: MainContext, deps: UsageDataDeps = {}): 
 		}
 	};
 
+	const focusLeftWindow = ({ cause, after }: FocusLeftWindow): void =>
+		report(
+			'composer focus lost',
+			`composer focus lost: ${cause}`,
+			{ name: 'ComposerFocusLost', code: cause, kind: cause },
+			undefined,
+			after ? { view_change: after.change, view_change_ms: after.ms } : {},
+		);
+
 	return {
 		share,
 		step,
+		focusLeftWindow,
 		shutdown: async () => {
 			clearInterval(reportTimer);
 			stopStarted();

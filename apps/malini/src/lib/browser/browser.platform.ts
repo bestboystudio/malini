@@ -1,4 +1,5 @@
 import type { BrowserTabArgs } from '$contract/browser';
+import type { FocusLeftWindow, FocusLossArgs } from '$contract/system';
 import { errorCode, MaliniError, SHARED_ERROR_VERDICTS, type ErrorVerdicts } from '$main/errors';
 
 export interface BrowserPageInfo {
@@ -151,4 +152,9 @@ export interface BrowserPlatform {
 	answerDialog(tab: BrowserTabArgs, accept: boolean): Promise<BrowserDialogAnswer>;
 	close(tab: BrowserTabArgs): Promise<boolean>;
 	tabProcesses(): BrowserTabProcess[];
+}
+
+export interface BrowserModule {
+	readonly platform: BrowserPlatform;
+	focusLoss(args: FocusLossArgs): FocusLeftWindow | null;
 }

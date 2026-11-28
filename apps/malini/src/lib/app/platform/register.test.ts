@@ -59,6 +59,7 @@ const KEPT_COMMANDS = [
 	'app.usage-data',
 	'app.share-usage-data',
 	'app.count-usage-step',
+	'app.report-focus-loss',
 	'app.hold-lid',
 	'app.set-setting',
 	'app.shutdown-gracefully',

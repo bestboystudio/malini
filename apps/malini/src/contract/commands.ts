@@ -195,6 +195,8 @@ import type {
 	ExtensionDevelopmentLog,
 	ExtensionFileStat,
 	ExtensionSourceSnapshot,
+	FocusLeftWindow,
+	FocusLossArgs,
 	InstallOutcomeResult,
 	LogicalViewport,
 	NotificationPermissionResult,
@@ -590,6 +592,7 @@ export interface ContractCommands {
 	'app.usage-data': { args: undefined; result: UsageDataState };
 	'app.share-usage-data': { args: ShareUsageDataArgs; result: void };
 	'app.count-usage-step': { args: UsageStep; result: void };
+	'app.report-focus-loss': { args: FocusLossArgs; result: FocusLeftWindow | null };
 	'app.hold-lid': { args: HoldLidArgs; result: boolean };
 	'chat.get-or-create-session': { args: StartAgentSessionArgs; result: string };
 	'repositories.workstream-change-totals': {
@@ -994,6 +997,7 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'app.usage-data',
 	'app.share-usage-data',
 	'app.count-usage-step',
+	'app.report-focus-loss',
 	'app.hold-lid',
 	'chat.get-or-create-session',
 	'repositories.workstream-change-totals',

@@ -133,7 +133,9 @@ export async function registerModules(
 
 	await resolveBootEnvironment(context);
 
-	const browser = registerBrowser(context, { getMainWindow: options.getMainWindow });
+	const { platform: browser, focusLoss } = registerBrowser(context, {
+		getMainWindow: options.getMainWindow,
+	});
 
 	const secrets = registerSecrets(context, { sealer: shellHost });
 
@@ -208,6 +210,7 @@ export async function registerModules(
 		containerCount: () => repositories.containerCount(),
 		usageAccount: () => stats.usageAccount(),
 		profilePublished: () => stats.published(),
+		focusLoss,
 		...(options.freshInstall === undefined ? {} : { freshInstall: options.freshInstall }),
 	});
 

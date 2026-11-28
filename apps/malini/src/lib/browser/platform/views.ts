@@ -198,6 +198,12 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		});
 	}
 
+	heldByUser(contents: unknown): boolean {
+		return [...this.entries.values()].some(
+			(entry) => entry.view.contents === contents && this.userHolds(entry),
+		);
+	}
+
 	tabProcesses(): BrowserTabProcess[] {
 		return [...this.entries.values()]
 			.filter((entry) => entry.alive && !entry.view.contents.isDestroyed())
@@ -769,10 +775,15 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		this.deps.stateChanged(state);
 	}
 
-	private keepFocusFromUser(entry: Entry<W>): void {
-		entry.userFocused =
+	private userHolds(entry: Entry<W>): boolean {
+		return (
 			entry.pick !== null ||
-			(entry.shown && (entry.userFocused || Date.now() - entry.pressedAt <= USER_FOCUS_MS));
+			(entry.shown && (entry.userFocused || Date.now() - entry.pressedAt <= USER_FOCUS_MS))
+		);
+	}
+
+	private keepFocusFromUser(entry: Entry<W>): void {
+		entry.userFocused = this.userHolds(entry);
 		if (!entry.userFocused) this.returnFocus(entry);
 	}
 

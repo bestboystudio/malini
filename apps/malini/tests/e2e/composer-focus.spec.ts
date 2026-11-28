@@ -407,7 +407,9 @@ test('a secret request and an agent question that arrive while you type wait for
 		await captureFlow(app, 'composer-focus-held-question');
 
 		await held.click();
-		await expect(page.getByTestId('agent-question-panel')).toBeVisible();
+		const panel = page.getByTestId('agent-question-panel');
+		await expect(panel).toBeVisible();
+		await expect(panel.getByRole('radio').first()).toBeFocused();
 		await page.keyboard.press('2');
 		await page.getByRole('button', { name: 'Send answer' }).click();
 		await expect(page.getByTestId('agent-question-panel')).toHaveCount(0, { timeout: 20_000 });
