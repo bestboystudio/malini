@@ -7,9 +7,8 @@
 	import { loadBrowserTabsCommand } from '$lib/browser/application/commands/load-browser-tabs.command';
 	import { openBrowserTabCommand } from '$lib/browser/application/commands/open-browser-tab.command';
 	import { openBrowserUrlCommand } from '$lib/browser/application/commands/open-browser-url.command';
-	import { browserDeckQuery } from '$lib/browser/application/queries/browser-deck.query.svelte';
 	import { browserTabsQuery } from '$lib/browser/application/queries/browser-tabs.query.svelte';
-	import { browserTabPanels } from '$lib/browser/browser.api';
+	import { browserTabActions, browserTabPanels } from '$lib/browser/browser.api';
 	import { reportCheckoutProblemCommand } from '$lib/app/application/commands/report-checkout-problem.command';
 	import { makeWidgetDefaultCommand } from '$lib/app/application/commands/make-widget-default.command';
 	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
@@ -64,10 +63,7 @@
 
 	const workstreamId = $derived(page.params.workstreamId ?? '');
 	const browserTabs = $derived(browserTabsQuery.data(workstreamId));
-	const browserDeck = $derived(browserDeckQuery.data);
-	const builtInPanels = $derived(
-		browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery, browserDeck),
-	);
+	const builtInPanels = $derived(browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery));
 	let mediaOpen = $state(false);
 	const panelActions = $derived([
 		{
@@ -197,6 +193,7 @@
 	onruntimeretry={retryRepositoryScope}
 	{builtInPanels}
 	{panelActions}
+	tabActions={(panelId, shownPanelId) => browserTabActions(workstreamId, panelId, shownPanelId)}
 	belowGutter={automations.length > 0 ? automationsHere : undefined}
 	board={checkoutReady ? widgetsHere : undefined}
 />

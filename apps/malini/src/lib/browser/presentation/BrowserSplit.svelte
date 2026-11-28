@@ -1,0 +1,71 @@
+<script lang="ts">
+	import { closeBrowserTabCommand } from '../application/commands/close-browser-tab.command';
+	import { splitBrowserPanelCommand } from '../application/commands/split-browser-panel.command';
+	import { browserDragQuery } from '../application/queries/browser-drag.query.svelte';
+	import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
+	import { browserColumns } from '../domain/browser-split';
+	import type { OfferedVariants } from '../domain/variant-pages';
+	import BrowserPanel from './BrowserPanel.svelte';
+
+	interface Props {
+		workstreamId: string;
+		panel: string;
+		offered: OfferedVariants;
+	}
+
+	let { workstreamId, panel, offered }: Props = $props();
+
+	const tabs = $derived(browserTabsQuery.data(workstreamId));
+	const columns = $derived(browserColumns(tabs, panel));
+	const split = $derived(columns.length > 1);
+	const dragged = $derived(browserDragQuery.data);
+	const accepts = $derived(
+		dragged !== null && dragged !== panel && tabs.some((tab) => tab.panel === dragged),
+	);
+
+	let over = $state(false);
+
+	function ondragover(event: DragEvent): void {
+		if (!accepts) return;
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+		over = true;
+	}
+
+	function ondrop(event: DragEvent): void {
+		over = false;
+		if (!accepts || dragged === null) return;
+		event.preventDefault();
+		splitBrowserPanelCommand(workstreamId, dragged, panel);
+	}
+</script>
+
+<div class={['relative flex h-full min-h-0 min-w-0', split && 'gap-2 px-2 pb-2']}>
+	{#each columns as column (column.tabId)}
+		<BrowserPanel
+			{workstreamId}
+			tabId={column.tabId}
+			{offered}
+			column={split}
+			onclose={split
+				? () => closeBrowserTabCommand({ workstreamId, tabId: column.tabId })
+				: undefined}
+		/>
+	{/each}
+	{#if accepts}
+		<div
+			class="absolute inset-y-0 right-0 w-1/2 p-2"
+			role="presentation"
+			{@attach () => () => (over = false)}
+			{ondragover}
+			ondragleave={() => (over = false)}
+			{ondrop}
+		>
+			{#if over}
+				<div
+					class="border-brand/50 bg-brand/10 pointer-events-none size-full rounded-lg border"
+				></div>
+			{/if}
+		</div>
+	{/if}
+</div>

@@ -18,6 +18,7 @@
 	import { openRequestedFilesHook } from '$lib/extensions/application/hooks/open-requested-files.hook.svelte';
 	import { followChosenVariantsHook } from '$lib/browser/application/hooks/follow-chosen-variants.hook';
 	import { watchBrowserStateHook } from '$lib/browser/application/hooks/watch-browser-state.hook';
+	import { watchBrowserTabDragsHook } from '$lib/browser/application/hooks/watch-browser-tab-drags.hook';
 	import { forgetRemovedWorkstreamChatsHook } from '$lib/chat/application/hooks/forget-removed-workstream-chats.hook';
 	import { forgetRemovedWorkstreamSurfacesHook } from '$lib/pull-requests/application/hooks/forget-removed-workstream-surfaces.hook';
 	import { watchShareRequestsHook } from '$lib/initiatives/application/hooks/watch-share-requests.hook';
@@ -51,6 +52,7 @@
 		const stopRemovingBrowsers = removeClosedBrowserHook();
 		const stopRevealingThreads = revealOpenedThreadHook();
 		const stopWatchingBrowsers = watchBrowserStateHook();
+		const stopWatchingBrowserDrags = watchBrowserTabDragsHook();
 		const stopFollowingVariants = followChosenVariantsHook();
 		const stopOpeningRequestedFiles = openRequestedFilesHook();
 		const stopAskingToShare = watchShareRequestsHook(pinPlanWidgetCommand);
@@ -58,6 +60,7 @@
 			stopAskingToShare();
 			stopOpeningRequestedFiles();
 			stopFollowingVariants();
+			stopWatchingBrowserDrags();
 			stopWatchingBrowsers();
 			stopRevealingThreads();
 			stopRemovingBrowsers();
