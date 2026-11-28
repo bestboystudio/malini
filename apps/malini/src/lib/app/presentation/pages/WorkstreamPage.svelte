@@ -8,7 +8,7 @@
 	import { openBrowserTabCommand } from '$lib/browser/application/commands/open-browser-tab.command';
 	import { openBrowserUrlCommand } from '$lib/browser/application/commands/open-browser-url.command';
 	import { browserTabsQuery } from '$lib/browser/application/queries/browser-tabs.query.svelte';
-	import { browserTabPanels } from '$lib/browser/browser.api';
+	import { browserTabActions, browserTabPanels } from '$lib/browser/browser.api';
 	import { reportCheckoutProblemCommand } from '$lib/app/application/commands/report-checkout-problem.command';
 	import { makeWidgetDefaultCommand } from '$lib/app/application/commands/make-widget-default.command';
 	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
@@ -193,6 +193,7 @@
 	onruntimeretry={retryRepositoryScope}
 	{builtInPanels}
 	{panelActions}
+	tabActions={(panelId, shownPanelId) => browserTabActions(workstreamId, panelId, shownPanelId)}
 	belowGutter={automations.length > 0 ? automationsHere : undefined}
 	board={checkoutReady ? widgetsHere : undefined}
 />

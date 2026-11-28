@@ -31,6 +31,7 @@
 		tabindex?: number;
 		ariaControls?: string | undefined;
 		ariaCurrent?: 'page' | undefined;
+		ariaKeyshortcuts?: string | undefined;
 		disabled?: boolean;
 		closeDisabled?: boolean;
 		tooltipPlacement?: 'top' | 'bottom';
@@ -65,6 +66,7 @@
 		tabindex,
 		ariaControls,
 		ariaCurrent,
+		ariaKeyshortcuts,
 		disabled = false,
 		closeDisabled = false,
 		tooltipPlacement = 'bottom',
@@ -136,6 +138,7 @@
 		...(tabindex === undefined ? {} : { tabindex }),
 		...(ariaControls === undefined ? {} : { ariaControls }),
 		...(ariaCurrent === undefined ? {} : { ariaCurrent }),
+		...(ariaKeyshortcuts === undefined ? {} : { ariaKeyshortcuts }),
 		...(onselect === undefined ? {} : { onclick: onselect }),
 		...(onpin === undefined ? {} : { ondblclick: onpin, onkeydown: pinOnEnter }),
 		...(description === undefined ? {} : { ariaDescribedby: descriptionId }),

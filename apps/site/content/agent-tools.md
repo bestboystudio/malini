@@ -81,6 +81,7 @@ The agent reads a copy at the page's own size in CSS pixels, at most 1,280 on it
 
 Drag a browser tab onto the right half of the page you see, and the two pages share one tab, side by side.
 A tab that already shows pages side by side brings all of them.
+Without a drag, right-click the tab, or reach it with the arrow keys and press Shift+F10, and pick **Move beside** the page you see.
 Each page keeps its own address bar, and its close button closes only that page.
 Closing the shared tab closes every page in it.
 

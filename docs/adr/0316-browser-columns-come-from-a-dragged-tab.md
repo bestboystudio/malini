@@ -21,6 +21,8 @@ The separate cookie store per column still serves the first ask: one site signed
 - `BrowserSplit.svelte` renders a panel's tabs as columns and, during a drag of another browser panel, a drop zone over its right half.
   A drop runs `splitBrowserTabs` (`src/lib/browser/domain/browser-split.ts`): the dragged panel's tabs join the end of the shown panel, and each one in `default` takes the lowest `column-<n>` its workstream does not use.
   A column's close button closes that tab; closing the panel tab closes every column.
+- The same move works without a pointer: a tab's context menu, on a right-click, the ContextMenu key or Shift+F10, offers **Move beside** the shown browser page.
+  The shell takes these items through `tabActions`, which `WorkstreamPage.svelte` fills from `browserTabActions` in the browser api, and a menu the keyboard opened returns focus to the tabs as it closes, inside the same key press, so the tab keeps its keys (0314).
 - Column profiles keep 0312's partitions, `persist:malini-browser-profile-<name>`, and its `browser_profiles` table, which now records which profiles inherited.
   `browser.navigate` carries the tab's profile, and before a profile's first page `browserProfileInheritance` (`src/lib/browser/platform/profiles.ts`) copies every cookie of `default` into it once, through `copyCookies` in `electron-view.ts`.
 - In a toolbar narrower than 24rem, **Pick an element** and **Open in your browser** hide, so the address keeps its room.
@@ -31,5 +33,4 @@ The separate cookie store per column still serves the first ask: one site signed
 - A column starts signed in where the default was, then keeps its own sign-ins; a later sign-in in `default` does not reach it.
 - Only cookies are copied, so a site that keeps its sign-in in local storage or IndexedDB starts signed out in a column.
 - `column-<n>` names are shared by every workstream, so the first column of any workstream has the same sign-ins.
-- Splitting needs a pointer: the keyboard cannot put pages side by side yet.
-- Enforced by `browser-split.test.ts`, `profiles.test.ts`, `views.test.ts` and `browser-pages.storage.test.ts` in `src/lib/browser`, and `tests/e2e/browser-split.spec.ts`, where a dragged tab opens beside the shown page signed in as the default, a column signs in apart, and its sign-in comes back after it closes.
+- Enforced by `browser-split.test.ts`, `profiles.test.ts`, `views.test.ts` and `browser-pages.storage.test.ts` in `src/lib/browser`, and `tests/e2e/browser-split.spec.ts`, where a dragged tab opens beside the shown page signed in as the default, a column signs in apart, its sign-in comes back after it closes, and Shift+F10 then **Move beside** splits from the keyboard.

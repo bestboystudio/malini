@@ -2,10 +2,12 @@ import type { ExtensionPanelRegistration } from '@malini/extension-api';
 import { mount, unmount } from 'svelte';
 
 import { closeBrowserTabsCommand } from '../application/commands/close-browser-tabs.command';
+import { splitBrowserPanelCommand } from '../application/commands/split-browser-panel.command';
 import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
 import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
-import { browserColumns, browserPanels } from '../domain/browser-split';
+import { browserColumns, browserPanels, splitBrowserTabs } from '../domain/browser-split';
 import {
+	browserPanelOf,
 	browserTabKey,
 	browserTabLabel,
 	browserTabPanelId,
@@ -28,6 +30,28 @@ export function browserTabPanels(
 		if (key.startsWith(`${workstreamId}/`) && !open.has(key)) registrations.delete(key);
 	}
 	return panels;
+}
+
+export function browserTabActions(
+	workstreamId: string,
+	panelId: string,
+	shownPanelId: string | null,
+): readonly Readonly<{ id: string; label: string; icon: string; run: () => void }>[] {
+	const moving = browserPanelOf(panelId);
+	const into = shownPanelId === null ? null : browserPanelOf(shownPanelId);
+	const shown =
+		shownPanelId === null ? null : registrations.get(registrationKey(workstreamId, shownPanelId));
+	const tabs = browserTabsQuery.data(workstreamId);
+	if (moving === null || into === null || !shown || splitBrowserTabs(tabs, moving, into) === tabs)
+		return [];
+	return [
+		{
+			id: 'browser.move-beside',
+			label: `Move beside ${shown.label}`,
+			icon: 'columns',
+			run: () => splitBrowserPanelCommand(workstreamId, moving, into),
+		},
+	];
 }
 
 function registrationKey(workstreamId: string, panelId: string): string {

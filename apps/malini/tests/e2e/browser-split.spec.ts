@@ -114,3 +114,56 @@ test('a browser tab dragged onto the right of the shown page opens beside it, si
 		server.close();
 	}
 });
+
+test('with the keyboard, a browser tab moves beside the shown page from its menu, and focus stays on the tabs', async () => {
+	test.setTimeout(120_000);
+	const { server, origin } = await feedServer();
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const seeded = await seedWorkstream(
+			page,
+			await createSourceRepo(app.root),
+			'e2e-browser-split-keys-ws',
+			'Browser split keys',
+		);
+		await openWorkstream(page, seeded.workstreamId);
+		await showInspector(page);
+		const inspector = page.getByRole('region', { name: 'Inspector' });
+		const tab = (name: string) => inspector.getByRole('tab', { name, exact: true });
+		const menu = page.getByTestId('inspector-panel-context-menu');
+
+		await openTab(page, `${origin}/login?as=cats`);
+		await expect(tab('Feed of cats')).toBeVisible({ timeout: 20_000 });
+		await openTab(page, `${origin}/feed?page=News`);
+		await expect(tab('News of cats')).toBeVisible({ timeout: 20_000 });
+		await tab('Feed of cats').click();
+		await expect(tab('Feed of cats')).toBeFocused();
+		await expect(tab('Feed of cats')).toHaveAttribute('aria-selected', 'true');
+		await expect(tab('Feed of cats')).not.toHaveAttribute('aria-keyshortcuts');
+
+		await page.keyboard.press('ArrowRight');
+		await expect(tab('News of cats')).toBeFocused();
+		await expect(tab('News of cats')).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
+		await page.keyboard.press('Shift+F10');
+		await expect(menu).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(menu).toBeHidden();
+		await expect(tab('News of cats')).toBeFocused();
+
+		await page.keyboard.press('Shift+F10');
+		await page.keyboard.press('ArrowDown');
+		await expect(menu.getByRole('menuitem', { name: 'Move beside Feed of cats' })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(tab('Feed of cats | News of cats')).toBeFocused({ timeout: 20_000 });
+		await page.keyboard.press('Enter');
+		await expect(tab('Feed of cats | News of cats')).toBeFocused();
+		await expect(inspector.getByRole('region', { name: 'News of cats', exact: true })).toBeVisible({
+			timeout: 20_000,
+		});
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+		server.close();
+	}
+});
