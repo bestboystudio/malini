@@ -23,7 +23,7 @@ function listPorts(worktree: string): void {
 	mkdirSync(join(worktree, '.malini'), { recursive: true });
 	writeFileSync(
 		join(worktree, '.malini', 'workspace.json'),
-		JSON.stringify({ schemaVersion: 1, ports: ['web', 'api'] }),
+		JSON.stringify({ ports: ['web', 'api'] }),
 	);
 }
 
@@ -95,6 +95,8 @@ test('a workstream serves on the ports its repository names, keeps scratch in it
 		expect(web).toBeGreaterThanOrEqual(40_000);
 		expect(api).toBeGreaterThan(web);
 		expect(api).toBeLessThanOrEqual(48_999);
+		await expect(page.getByTestId('inspector-runtime-error')).toHaveCount(0);
+		await expect(page.getByTestId('toast')).toHaveCount(0);
 
 		const block = page.getByTestId('markdown-code-block').first();
 		await block.getByRole('button', { name: 'Run command' }).click();

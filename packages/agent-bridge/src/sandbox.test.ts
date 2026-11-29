@@ -174,6 +174,16 @@ describe.runIf(canSandbox())('sandboxProfile', () => {
 		for (const attempt of attempts) expect(await runInside(attempt, FAKE_HOME)).not.toBe(0);
 	});
 
+	it("lets bun and Yarn write their caches in home, but not bun's programs", async () => {
+		for (const cache of ['.bun/install/cache', '.yarn/berry/cache', '.bun/bin']) {
+			mkdirSync(join(FAKE_HOME, cache), { recursive: true });
+		}
+
+		expect(await runInside(`touch '${FAKE_HOME}/.bun/install/cache/x.tgz'`, FAKE_HOME)).toBe(0);
+		expect(await runInside(`touch '${FAKE_HOME}/.yarn/berry/cache/x.zip'`, FAKE_HOME)).toBe(0);
+		expect(await runInside(`touch '${FAKE_HOME}/.bun/bin/planted'`, FAKE_HOME)).not.toBe(0);
+	});
+
 	it('opens a tool-state folder only when the grant names it', async () => {
 		const logs = join(FAKE_HOME, 'Library/Logs/node');
 		mkdirSync(logs, { recursive: true });

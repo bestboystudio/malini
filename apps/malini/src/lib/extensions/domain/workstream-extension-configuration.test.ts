@@ -140,12 +140,11 @@ describe('workstream extension configuration', () => {
 		expect(Object.isFrozen(EMPTY_WORKSTREAM_EXTENSION_CONFIGURATION.extensions)).toBe(true);
 	});
 
-	it('reads a file that lists only the ports its workstreams serve on', () => {
-		expect(
-			parseWorkstreamExtensionConfiguration(
-				JSON.stringify({ schemaVersion: 1, ports: ['web', 'admin-api'] }),
-			).extensions,
-		).toEqual({});
+	it.each([
+		['with its schema version', { schemaVersion: 1, ports: ['web', 'admin-api'] }],
+		['as an agent writes it, with no schema version', { ports: ['web', 'admin-api'] }],
+	])('reads a file that lists only the ports its workstreams serve on, %s', (_case, file) => {
+		expect(parseWorkstreamExtensionConfiguration(JSON.stringify(file)).extensions).toEqual({});
 	});
 
 	it.each([
@@ -335,7 +334,7 @@ describe('workstream extension configuration', () => {
 	it('throws a distinguishable configuration error', () => {
 		expect.assertions(2);
 		try {
-			parseWorkstreamExtensionConfiguration('{}');
+			parseWorkstreamExtensionConfiguration('[]');
 		} catch (error) {
 			expect(error).toBeInstanceOf(WorkstreamExtensionConfigurationError);
 			expect(error).toHaveProperty('name', 'WorkstreamExtensionConfigurationError');
