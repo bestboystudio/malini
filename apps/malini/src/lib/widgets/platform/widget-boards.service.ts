@@ -344,15 +344,8 @@ export class WidgetBoards {
 			this.#emitReading(opened.board, widget);
 			return;
 		}
-		const watched = await Promise.all(
-			[...this.#watches.keys()].map((id) => this.#open(id).catch(() => null)),
-		);
-		void this.#read(opened, widget);
-		for (const board of watched) {
-			for (const each of board?.widgets ?? []) {
-				if (board !== null && signsInAt(each.source, origin)) void this.#read(board, each);
-			}
-		}
+		for (const watch of this.#watches.values()) void this.#plan(watch);
+		if (!this.#watches.has(opened.workstreamId)) void this.#read(opened, widget);
 	}
 
 	dispose(): void {
@@ -733,10 +726,6 @@ export class WidgetBoards {
 			return null;
 		}
 	}
-}
-
-function signsInAt(source: WidgetSource, origin: string): boolean {
-	return source.kind === 'http' && source.oauth !== null && new URL(source.url).origin === origin;
 }
 
 function listed(names: readonly string[]): string {
