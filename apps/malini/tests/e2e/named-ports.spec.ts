@@ -23,7 +23,7 @@ function listPorts(worktree: string): void {
 	mkdirSync(join(worktree, '.malini'), { recursive: true });
 	writeFileSync(
 		join(worktree, '.malini', 'workspace.json'),
-		JSON.stringify({ ports: ['web', 'api'] }),
+		JSON.stringify({ ports: { web: 5173, api: 7350 } }),
 	);
 }
 
