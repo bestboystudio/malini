@@ -4,7 +4,6 @@ import {
 	takeLastUnique,
 	validationLabel,
 } from '$lib/chat/domain/run-evidence';
-import { variantDecisions } from '$lib/chat/domain/variant-pick';
 import type { MaliniDatabase } from '$main/db/driver';
 import { all, get, isRecord } from '$main/db/rows';
 import type {
@@ -12,7 +11,6 @@ import type {
 	PullRequestAutomationEvent,
 } from '$shared/repositories/repositories.platform';
 import { decodeEvent } from './events.repository';
-import { promptPlainText } from './sessions.repository';
 
 const RUN_SUMMARY_LIMIT = 6;
 const VALIDATION_EVENT_LIMIT = 12;
@@ -64,14 +62,6 @@ export function workstreamShipContext(
 		.map(({ summary }) => pullRequestTitleLine(summary))
 		.filter(Boolean)
 		.at(-1);
-	const decisions = variantDecisions(
-		all<{ prompt: string; summary: string | null }>(
-			db,
-			`SELECT r.prompt, CASE WHEN ${REPLIED} THEN r.summary END AS summary
-			 FROM ${WORKSTREAM_RUNS} AND s.origin = 'user' ORDER BY r.rowid ASC`,
-			workstreamId,
-		).map(({ prompt, summary }) => ({ prompt: promptPlainText(prompt), summary })),
-	);
 	const events = validationEvents(
 		db,
 		replied.slice(-RUN_SUMMARY_LIMIT).map(({ id }) => id),
@@ -81,7 +71,6 @@ export function workstreamShipContext(
 		...(committing ? { commitLine: committing.line, latestRunId: committing.id } : {}),
 		...(pullRequestTitle ? { pullRequestTitle } : {}),
 		...(events.length > 0 ? { events } : {}),
-		...(decisions.length > 0 ? { decisions } : {}),
 	};
 }
 

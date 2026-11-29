@@ -1,23 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { TurnVariant } from './turn-report';
-import {
-	decisionLine,
-	noVariantFitsPrompt,
-	readVariantPick,
-	variantDecisions,
-	variantPickPrompt,
-} from './variant-pick';
+import { noVariantFitsPrompt, readVariantPick, variantPickPrompt } from './variant-pick';
 
 const CALM: TurnVariant = { id: 'A', name: 'Calm', note: 'lots of air', src: 'a.png' };
 const BOLD: TurnVariant = { id: 'B', name: 'Bold', note: '', src: 'b.png' };
-const OFFER = [
-	'![Variant A: Calm - lots of air](a.png)',
-	'![Variant B: Bold](b.png)',
-	'',
-	'Outcome: Two directions.',
-	'Needs: Pick one',
-].join('\n');
-
 describe('variant pick', () => {
 	it('round-trips the prompt a pick sends, reason and all', () => {
 		const prompt = variantPickPrompt(BOLD, '  darker reads\nbetter ');
@@ -46,22 +32,5 @@ describe('variant pick', () => {
 			options: [BOLD],
 			reason: 'fine\n\nAlso fix CI',
 		});
-	});
-
-	it('writes a decision line naming what lost, never the reason the user typed', () => {
-		expect(decisionLine({ picked: BOLD, options: [CALM, BOLD], reason: 'darker' })).toBe(
-			'B · Bold over A · Calm',
-		);
-		expect(decisionLine({ picked: CALM, options: [CALM], reason: '' })).toBe('A · Calm');
-	});
-
-	it('collects the decisions a chat made, each against the variants offered right before it', () => {
-		expect(
-			variantDecisions([
-				{ prompt: 'Give me hero directions', summary: OFFER },
-				{ prompt: 'Go with variant B (Bold).\nWhy: darker', summary: 'Outcome: Built B.' },
-				{ prompt: 'Go with variant A (Calm).', summary: null },
-			]),
-		).toEqual(['B · Bold over A · Calm']);
 	});
 });

@@ -1,6 +1,6 @@
 # 0150 - A pull request never carries what you typed
 
-Status: accepted
+Status: superseded by 0322
 
 ## Context
 
