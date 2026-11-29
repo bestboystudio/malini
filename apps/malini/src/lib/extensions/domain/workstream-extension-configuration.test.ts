@@ -142,7 +142,8 @@ describe('workstream extension configuration', () => {
 
 	it.each([
 		['with its schema version', { schemaVersion: 1, ports: ['web', 'admin-api'] }],
-		['as an agent writes it, with no schema version', { ports: ['web', 'admin-api'] }],
+		['with no schema version', { ports: ['web', 'admin-api'] }],
+		['keyed by name with each usual port, as agents write it', { ports: { web: 5173, api: 7350 } }],
 	])('reads a file that lists only the ports its workstreams serve on, %s', (_case, file) => {
 		expect(parseWorkstreamExtensionConfiguration(JSON.stringify(file)).extensions).toEqual({});
 	});
@@ -159,6 +160,16 @@ describe('workstream extension configuration', () => {
 			'port name a shell could not export',
 			JSON.stringify({ schemaVersion: 1, ports: ['web', 'Admin API'] }),
 			/\$\.ports\[1\] must be a port name/u,
+		],
+		[
+			'port key a shell could not export',
+			JSON.stringify({ ports: { web: 5173, 'Admin API': 7350 } }),
+			/\$\.ports\.Admin API must be a port name/u,
+		],
+		[
+			'ports as a single name',
+			JSON.stringify({ ports: 'web' }),
+			/\$\.ports must be an array of port names, or an object keyed by them/u,
 		],
 		[
 			'port named twice',

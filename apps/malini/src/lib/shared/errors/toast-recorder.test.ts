@@ -22,12 +22,16 @@ function toastSource(): {
 }
 
 describe('recording the toasts a user sees', () => {
-	it('records every toast with its level, route, time and workstream, and the text only of warnings and errors', () => {
+	it('records every toast with its level, route, time, workstream and the code that showed it, and the text only of warnings and errors', () => {
 		const source = toastSource();
 		const persisted: RendererToastPayload[] = [];
+		const stacks: (string | undefined)[] = [];
 		const stop = installToastRecording({
 			observe: source.observe,
-			persist: async (payload) => persisted.push(payload),
+			persist: async (payload, stack) => {
+				persisted.push(payload);
+				stacks.push(stack);
+			},
 			now: () => new Date('2026-09-23T08:00:00.000Z'),
 			route: () => '/workstreams/ws-1',
 		});
@@ -85,6 +89,7 @@ describe('recording the toasts a user sees', () => {
 				workstreamId: null,
 			},
 		]);
+		expect(stacks).toEqual(Array(4).fill(expect.stringContaining('toast-recorder.test.ts')));
 	});
 
 	it('keeps at most thirty toasts in ten seconds and never throws when persisting fails', async () => {

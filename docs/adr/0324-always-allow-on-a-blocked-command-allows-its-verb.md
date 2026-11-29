@@ -1,4 +1,4 @@
-# 0323 - Always allow on a blocked command allows its verb
+# 0324 - Always allow on a blocked command allows its verb
 
 Status: accepted
 

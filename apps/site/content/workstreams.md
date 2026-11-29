@@ -128,7 +128,7 @@ Two workstreams that both serve on 5173 fight over it.
 List the ports your workstreams serve on by name in `.malini/workspace.json`, and each workstream gets its own:
 
 ```json
-{ "schemaVersion": 1, "ports": ["web", "api", "db"] }
+{ "ports": ["web", "api", "db"] }
 ```
 
 - Each name gets a free port from 40000 to 48999 in each workstream, the same one every turn, until you archive, save for later or delete the workstream.
@@ -136,6 +136,7 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
   `MALINI_WORKSTREAM_ID` holds the workstream's id, for a database or a Compose project that needs its own name.
 - Keep the usual port as the fallback, so the base checkout and your own terminal still get it: `vite --port ${MALINI_PORT_WEB:-5173}`, or `"${MALINI_PORT_DB:-5432}:5432"` in a Compose file.
 - A name is lowercase letters, digits and single dashes, up to 32 of them.
+  An object keyed by name works too, such as `{ "ports": { "web": 5173 } }`, and Malini reads only its names.
   A name you add counts from the next turn, and agents add one when they need a port the file does not list.
 - What keeps running shows a leased port with its name, such as `web :40000`.
 

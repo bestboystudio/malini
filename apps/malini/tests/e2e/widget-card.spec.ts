@@ -280,9 +280,11 @@ test('Make default copies your widget into this workstream and asks this chat, a
 		await field.fill('open rooms per floor');
 		await captureFlow(app, 'widget-new-field');
 		await field.press('Enter');
-		await expect(page.getByText('Make me a widget that shows open rooms per floor')).toBeVisible({
-			timeout: 20_000,
-		});
+		await expect(
+			page
+				.getByTestId('chat-message-list')
+				.getByText('Make me a widget that shows open rooms per floor'),
+		).toBeVisible({ timeout: 20_000 });
 		expect(currentSessionId(page)).toBe(shown);
 
 		await board.getByRole('button', { name: 'New widget' }).click();
