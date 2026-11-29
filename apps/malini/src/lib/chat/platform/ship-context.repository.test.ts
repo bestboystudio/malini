@@ -144,7 +144,7 @@ describe('workstreamShipContext', () => {
 			context: workstreamShipContext(db, WORKSTREAM),
 		});
 		expect(metadata.title).toBe('feat: add the roomy card');
-		expect(metadata.body).toContain('Roomy');
+		expect(metadata.body).not.toMatch(/Compact|Roomy|## Decisions/u);
 		expect(JSON.stringify(metadata)).not.toContain(words);
 		db.close();
 	});
@@ -262,7 +262,7 @@ describe('workstreamShipContext', () => {
 		db.close();
 	});
 
-	it('records each variant the user picked, and nothing the user typed', () => {
+	it('carries no variant the chat offered or picked, and nothing the user typed', () => {
 		const db = openMigratedDatabase(':memory:');
 		seedWorkstream(db, WORKSTREAM);
 		session(db, 'chat', 'user', 'Hero');
@@ -283,9 +283,9 @@ describe('workstreamShipContext', () => {
 			'Outcome: Built B.',
 		);
 
-		const context = workstreamShipContext(db, WORKSTREAM);
-		expect(context.decisions).toEqual(['B · Bold over A · Calm']);
-		expect(JSON.stringify(context)).not.toMatch(/darker|Hero/u);
+		expect(JSON.stringify(workstreamShipContext(db, WORKSTREAM))).not.toMatch(
+			/Calm|Bold|darker|Hero/u,
+		);
 		db.close();
 	});
 });

@@ -1,12 +1,10 @@
-import { parseTurnReport, type TurnVariant } from './turn-report';
+import type { TurnVariant } from './turn-report';
 
 export type VariantPick = Readonly<{
 	picked: TurnVariant;
 	options: readonly TurnVariant[];
 	reason: string;
 }>;
-
-export type PickedRun = Readonly<{ prompt: string; summary: string | null }>;
 
 const PICK = /^Go with variant ([A-Z\d]{1,3})(?: \([^)\n]*\))?\.(?:\s*\nWhy: ([\s\S]*?))?\s*$/u;
 
@@ -33,23 +31,4 @@ export function readVariantPick(
 
 export function variantLabel(variant: TurnVariant): string {
 	return variant.name ? `${variant.id} · ${variant.name}` : variant.id;
-}
-
-export function decisionLine(pick: VariantPick): string {
-	const others = pick.options
-		.filter((option) => option.id !== pick.picked.id)
-		.map(variantLabel)
-		.join(', ');
-	return others ? `${variantLabel(pick.picked)} over ${others}` : variantLabel(pick.picked);
-}
-
-export function variantDecisions(runs: readonly PickedRun[]): string[] {
-	const decisions: string[] = [];
-	let offered: readonly TurnVariant[] = [];
-	for (const run of runs) {
-		const pick = readVariantPick(run.prompt, offered);
-		if (pick) decisions.push(decisionLine(pick));
-		if (run.summary !== null) offered = parseTurnReport(run.summary).variants;
-	}
-	return decisions;
 }
