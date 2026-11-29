@@ -44,7 +44,7 @@ import { getSetting, listSettings, setSetting } from './settings.repository';
 import { createElectronShellHost, type ShellHost } from './shell-host';
 import { StreamingDetector } from './streaming';
 import { startUpdates } from './updates';
-import { startUsageData } from './usage-data';
+import { startUsageData, type UsageData } from './usage-data';
 import { readUsageReport } from './usage-report';
 import { isUsageStep } from './usage-steps';
 import { createWindowCommands, type WindowCommands } from './window';
@@ -66,13 +66,13 @@ export interface AppDeps {
 
 export function registerApp(context: MainContext, deps: AppDeps): AppPlatform {
 	const host = deps.host ?? createElectronShellHost();
-	const window = defineShellCommands(context, deps, host);
 	const usageData = startUsageData(context, {
 		mainWindow: deps.getMainWindow,
 		...(deps.usageAccount ? { account: deps.usageAccount } : {}),
 		...(deps.profilePublished ? { published: deps.profilePublished } : {}),
 		...(deps.freshInstall === undefined ? {} : { freshInstall: deps.freshInstall }),
 	});
+	const window = defineShellCommands(context, deps, host, usageData);
 	defineSettingsCommands(context);
 	context.commands.define('app.share-usage-data', (args: unknown): void =>
 		usageData.share(requireBoolean(args, 'shared')),
@@ -117,7 +117,12 @@ export function registerApp(context: MainContext, deps: AppDeps): AppPlatform {
 	};
 }
 
-function defineShellCommands(context: MainContext, deps: AppDeps, host: ShellHost): WindowCommands {
+function defineShellCommands(
+	context: MainContext,
+	deps: AppDeps,
+	host: ShellHost,
+	usageData: UsageData,
+): WindowCommands {
 	const { commands, events } = context;
 	const bundleIdentifier = bundleIdentifierFor(context.isDev);
 
@@ -196,9 +201,11 @@ function defineShellCommands(context: MainContext, deps: AppDeps, host: ShellHos
 	commands.define('app.report-renderer-error', (args: AppendRendererErrorArgs) =>
 		rendererErrors.persist(args?.payload),
 	);
-	commands.define('app.report-toast', (args: ReportToastArgs) =>
-		rendererErrors.persistToast(args?.payload),
-	);
+	commands.define('app.report-toast', async (args: ReportToastArgs) => {
+		const receipt = await rendererErrors.persistToast(args?.payload);
+		if (typeof args.stack === 'string') usageData.toastShown(args.payload.level, args.stack);
+		return receipt;
+	});
 	commands.define('app.recent-diagnostics', (args: RecentDiagnosticsArgs) =>
 		readDiagnostics(context.appDataRoot, {
 			minimumLevel: 'warn',

@@ -78,12 +78,27 @@ describe('named ports', () => {
 		expect(listLeasedPorts(db)).toEqual([]);
 	});
 
+	it('leases the names of a file that keys each name to its usual port, as agents write it', async () => {
+		const db = openMigratedDatabase(':memory:');
+		seedWorkstream(db, 'w-1', '/tmp/w-1');
+
+		expect(
+			await workstreamEnvironment(
+				db,
+				'w-1',
+				checkoutListing({ web: 5173, server: 7350 }),
+				ignore,
+				busy(),
+			),
+		).toMatchObject({ MALINI_PORT_WEB: '40000', MALINI_PORT_SERVER: '40001' });
+	});
+
 	it('sets only the workstream id and its scratch folder when the file lists no valid ports', async () => {
 		const db = openMigratedDatabase(':memory:');
 		seedWorkstream(db, 'w-1', '/tmp/w-1');
 		const lines: string[] = [];
 
-		for (const ports of [undefined, ['Web'], 'web']) {
+		for (const ports of [undefined, ['Web'], 'web', { Web: 5173 }]) {
 			expect(
 				await workstreamEnvironment(
 					db,
@@ -103,7 +118,7 @@ describe('named ports', () => {
 				busy(),
 			),
 		).toEqual({ MALINI_WORKSTREAM_ID: 'w-1', TMPDIR: scratchFolder('w-1') });
-		expect(lines).toHaveLength(2);
+		expect(lines).toHaveLength(3);
 		expect(listLeasedPorts(db)).toEqual([]);
 	});
 

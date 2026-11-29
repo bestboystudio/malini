@@ -6,6 +6,7 @@ const { fetchMock } = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ app: {}, net: { fetch: fetchMock } }));
 
+import type { ToastDiagnosticLevel } from '$contract/diagnostics';
 import type { ShipStateRecord } from '$contract/pull-requests';
 import {
 	APP_STARTED_CHANNEL,
@@ -106,6 +107,7 @@ function harness(
 		share: (shared: boolean) => usageData.share(shared),
 		step: (step: UsageStep) => usageData.step(step),
 		leftWindow: (loss: FocusLeftWindow) => usageData.focusLeftWindow(loss),
+		toastShown: (level: ToastDiagnosticLevel, stack: string) => usageData.toastShown(level, stack),
 		activity,
 		reports,
 		tags,
@@ -360,6 +362,68 @@ describe('usage data', () => {
 		expect(
 			tags.filter((_, index) => activity[index] === 'error').map((tag) => tag['kind']),
 		).toEqual(['window_to_none', 'window_to_app']);
+	});
+
+	it('logs each error and warning toast by the code that showed it, never its text or folder', async () => {
+		const { toastShown, errors, activity, tags } = harness();
+		const packaged = [
+			'Error',
+			'    at file:///Users/me/Malini.app/Contents/Resources/app.asar/src/lib/shared/errors/toast-recorder.ts:44:30',
+			'    at ToastStore.show (/Users/me/Malini.app/packages/hyper-ui/src/components/toast/toast.store.svelte.ts:50:8)',
+			'    at Object.error (/Users/me/Malini.app/packages/hyper-ui/src/components/toast/toast.ts:12:10)',
+			'    at stopShellRun (/Users/me/acme/src/lib/chat/application/commands/stop-shell-run.command.ts:12:4)',
+			'    at async onclick (/Users/me/acme/src/lib/chat/presentation/ShellRun.svelte:40:2)',
+		].join('\n');
+		const served =
+			'Error\n    at reportBaseSync (http://localhost:5173/@fs/Users/me/acme/src/lib/shared/repositories/application/commands/provision-workstream.command.ts?t=17:119:3)';
+		toastShown('error', packaged);
+		toastShown('error', packaged);
+		toastShown('warning', served);
+		toastShown('error', 'Error\n    at node:internal/process/task_queues:105:5');
+		toastShown('info', packaged);
+		toastShown('success', packaged);
+		await settled();
+		expect(errors).toEqual([
+			'error toast: stop-shell-run {"app":{"version":"1.0.0"},"stack":["lib/chat/application/commands/stop-shell-run.command.ts:12","lib/chat/presentation/ShellRun.svelte:40"]}',
+			'warning toast: provision-workstream {"app":{"version":"1.0.0"},"stack":["lib/shared/repositories/application/commands/provision-workstream.command.ts"]}',
+			'error toast {"app":{"version":"1.0.0"}}',
+		]);
+		expect(
+			tags.filter((_, index) => activity[index] === 'error').map((tag) => tag['kind']),
+		).toEqual(['toast-stop-shell-run', 'toast-provision-workstream', 'toast']);
+	});
+
+	it('logs each failed setup step once, the ones Malini expects too, and a Malini bug as its command', async () => {
+		const { context, errors, activity, tags } = harness();
+		const { commands } = context;
+		commands.define('repositories.provision-dependencies', () => ({
+			status: 'failed',
+			command: 'bun install /Users/me/acme',
+			detail: 'EACCES /Users/me/.bun/install/cache',
+		}));
+		commands.define('repositories.connect', () => {
+			throw new GhError('auth-required', 'sign in to github.com as me');
+		});
+		commands.define('repositories.create-repository', () => {
+			throw Object.assign(new Error('cannot read /Users/me/acme'), { code: 'ENOENT' });
+		});
+		for (const command of [
+			'repositories.provision-dependencies',
+			'repositories.provision-dependencies',
+			'repositories.connect',
+			'repositories.create-repository',
+		])
+			await commands.handle({ command, args: undefined });
+		await settled();
+		expect(errors.map((line) => splitLine(line).headline)).toEqual([
+			'setup step failed: dependencies',
+			'setup step failed: connect GhError (auth-required)',
+			'repositories.create-repository failed: Error ENOENT',
+		]);
+		expect(errors.join('\n')).not.toMatch(/\/Users|bun|sign in/u);
+		expect(
+			tags.filter((_, index) => activity[index] === 'error').map((tag) => tag['kind']),
+		).toEqual(['setup-dependencies', 'setup-connect', 'Error']);
 	});
 
 	it('logs crashes and uncaught exceptions', async () => {

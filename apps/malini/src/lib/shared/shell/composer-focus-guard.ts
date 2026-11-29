@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments';
 import type { UsageStepValue } from '$contract/system';
 import { usageStepsService } from '$shared/system/usage-steps.service';
-import { focusIsUnclaimed, overlayIsOpen } from './unclaimed-focus';
+import { focusIsUnclaimed, inOpenOverlay, overlayIsOpen } from './unclaimed-focus';
 
 export type ComposerFocusLoss = UsageStepValue<'composer_focus_lost'>;
 
@@ -53,6 +53,7 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 	let keyTurn = false;
 	let modifierHeld = false;
 	let focusedEditor: HTMLElement | null = null;
+	let focusedUnderOverlay = false;
 	let lastMutation: Mutation | null = null;
 
 	const note = (records: readonly MutationRecord[]): void => {
@@ -185,6 +186,7 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 		const editor = editorOf(event.target);
 		if (!editor || editor === focusedEditor) return;
 		focusedEditor = editor;
+		focusedUnderOverlay = overlayIsOpen();
 		watchChain(editor);
 	};
 
@@ -199,7 +201,8 @@ function watchComposerFocus(slot: HTMLElement, owner: ComposerFocusOwner): () =>
 			keyTurn ||
 			now - pointerAt < USER_CAUSE_MS ||
 			now - commandAt < USER_CAUSE_MS ||
-			(to !== null && pointerTarget !== null && related(to, pointerTarget));
+			(to !== null && pointerTarget !== null && related(to, pointerTarget)) ||
+			(to !== null && focusedUnderOverlay && inOpenOverlay(to));
 		lose(editor, to, excusedMove);
 	};
 
