@@ -8,6 +8,7 @@
 	import BashToolCall from '../BashToolCall.svelte';
 	import ToolFailureNote from '../ToolFailureNote.svelte';
 	import ToolCard from '../ToolCard.svelte';
+	import { blockedLabel } from '../tool-display-name';
 	import {
 		activityLabelFromTool,
 		commandFromTool,
@@ -37,7 +38,8 @@
 	});
 	const drawAsCommand = $derived(everCommand || isCommandTool(item));
 	const waiting = $derived(item.tool.status === 'running' && transcript.waitingForUser);
-	const blockedReason = $derived(item.tool.autoModeReason ?? null);
+	const blocked = $derived(blockedLabel(item.tool));
+	const ranInSandbox = $derived(item.tool.sandbox === 'inside');
 	const outputLength = $derived(truncatedOutputLength(item.tool));
 	const toolCallId = $derived(item.tool.toolCallId ?? null);
 	const fullOutput = $derived(
@@ -59,7 +61,8 @@
 			{waiting}
 			output={item.tool.output}
 			error={item.tool.error ?? null}
-			{blockedReason}
+			{blocked}
+			{ranInSandbox}
 			{outputLength}
 			{fullOutput}
 			onloadfulloutput={toolCallId === null ? undefined : loadFullOutput}
@@ -72,7 +75,7 @@
 		data-message-kind="tool"
 		data-tool-status={item.tool.status}
 	>
-		{#if item.tool.status === 'failed' && blockedReason === null}
+		{#if item.tool.status === 'failed' && blocked === null}
 			<ToolFailureNote
 				text={failureTextFromTool(item)}
 				label={activityLabelFromTool(item)}
@@ -104,8 +107,8 @@
 				{waiting}
 				durationMs={durationFromTool(item.tool)}
 				input={item.tool.input}
-				output={blockedReason === null ? item.tool.output : item.tool.error}
-				{blockedReason}
+				output={blocked === null ? item.tool.output : item.tool.error}
+				{blocked}
 				liveInputJson={item.tool.status === 'running'
 					? transcript.liveInputJsonForRunningTool(run.runId, item.tool)
 					: null}

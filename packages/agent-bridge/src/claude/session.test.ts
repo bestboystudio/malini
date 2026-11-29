@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
 import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -236,21 +237,30 @@ function initOf(script: readonly ScriptStep[]): SDKMessage {
 }
 
 function foregroundSleep(script: readonly ScriptStep[]): SDKMessage {
+	return bashCall(script, SLEEP_TOOL, { command: 'sleep 60' });
+}
+
+function bashCall(
+	script: readonly ScriptStep[],
+	toolUseId: string,
+	input: Readonly<Record<string, unknown>>,
+): SDKMessage {
 	const toolUse = script.find(
 		(step): step is SDKMessage =>
 			typeof step !== 'string' && 'type' in step && step.type === 'assistant',
 	);
 	const copy = structuredClone(toolUse);
 	if (copy?.type !== 'assistant') throw new Error('the recorded script has no tool call');
-	copy.uuid = '7d3c1e2a-9b8f-4a6e-8d5c-2f1e0a9b8c7d';
-	copy.message.id = 'msg_steered_sleep';
-	copy.message.content = [
-		{ type: 'tool_use', id: SLEEP_TOOL, name: 'Bash', input: { command: 'sleep 60' } },
-	];
+	copy.uuid = randomUUID();
+	copy.message.id = `msg_${toolUseId}`;
+	copy.message.content = [{ type: 'tool_use', id: toolUseId, name: 'Bash', input }];
 	return copy;
 }
 
-function rejected(toolUseId: string): SDKMessage {
+function failedTool(
+	toolUseId: string,
+	content = "The user doesn't want to proceed with this tool use.",
+): SDKMessage {
 	return {
 		type: 'user',
 		message: {
@@ -260,7 +270,7 @@ function rejected(toolUseId: string): SDKMessage {
 					type: 'tool_result',
 					tool_use_id: toolUseId,
 					is_error: true,
-					content: "The user doesn't want to proceed with this tool use.",
+					content,
 				},
 			],
 		},
@@ -1549,80 +1559,86 @@ describe('ClaudeSession', () => {
 		expect(events.at(-1)).toMatchObject({ type: 'run.failed', runId: 'run-1', error: 'cancelled' });
 	});
 
-	it('runs a command the user lets out of the sandbox outside it, once', async () => {
-		const { session, claude } = harness(
+	it('runs an exit in the sandbox when Malini never saw that command run there, and says so', async () => {
+		const script = recordedScript('readAndBash');
+		const leaving = { command: 'docker ps', dangerouslyDisableSandbox: true };
+		const hook = {
+			session_id: READ_AND_BASH_SESSION,
+			transcript_path: '/tmp/transcript.jsonl',
+			cwd: '/work/repo',
+			tool_name: 'Bash',
+			tool_use_id: 'toolu_unseen',
+		};
+		const { session, claude, events } = harness([
 			[
-				[
-					...ranInside('pnpm test:e2e'),
-					askedToLeave('pnpm test:e2e', 'toolu_outside'),
-					...recordedScript('readAndBash'),
-				],
-			],
-			{
-				onEvent: (event, current) => {
-					if (event.type !== 'approval.requested') return;
-					void current.respondToApproval({
-						sessionId: event.sessionId,
-						runId: event.runId,
-						approvalId: event.approvalId,
-						decision: 'allow',
-						scope: 'once',
-					});
+				...script.slice(0, 1),
+				bashCall(script, 'toolu_unseen', leaving),
+				{ hook: { ...hook, hook_event_name: 'PreToolUse', tool_input: leaving } },
+				askedToLeave('docker ps', 'toolu_unseen'),
+				{
+					hook: {
+						...hook,
+						hook_event_name: 'PostToolUseFailure',
+						tool_input: { ...leaving, dangerouslyDisableSandbox: false },
+						error: 'Exit code 1',
+					},
 				},
-			},
-		);
-
-		await session.sendPrompt('Run the e2e suite', 'run-1', profile('agent', 'auto'));
-
-		const [result] = claude.runs[0]?.permissionResults ?? [];
-		const command = result?.behavior === 'allow' ? result.updatedInput?.['command'] : undefined;
-		const pass = /^: malini-outside-([0-9a-f]{32}); pnpm test:e2e$/u.exec(String(command))?.[1];
-		const folder = dirname(claude.runs[0]?.options.env?.['CLAUDE_CODE_SHELL_PREFIX'] ?? '');
-		expect(result).toMatchObject({
-			behavior: 'allow',
-			updatedInput: { dangerouslyDisableSandbox: true },
-		});
-		expect(pass).toBeDefined();
-		expect(existsSync(join(folder, 'passes', pass ?? ''))).toBe(true);
-	});
-
-	it('sends a command back into the sandbox, once, when Malini never saw it run there', async () => {
-		const requests: Extract<AgentEvent, { type: 'approval.requested' }>[] = [];
-		const { session, claude } = harness(
-			[
-				[
-					askedToLeave('docker ps', 'toolu_unseen'),
-					askedToLeave('docker ps', 'toolu_unseen_again'),
-					...recordedScript('readAndBash'),
-				],
+				failedTool('toolu_unseen', 'Exit code 1'),
+				...script.slice(1),
 			],
-			{
-				onEvent: (event, current) => {
-					if (event.type !== 'approval.requested') return;
-					requests.push(event);
-					void current.respondToApproval({
-						sessionId: event.sessionId,
-						runId: event.runId,
-						approvalId: event.approvalId,
-						decision: 'allow',
-						scope: 'once',
-					});
-				},
-			},
-		);
+		]);
 
 		await session.sendPrompt('Count the containers', 'run-1', profile('agent', 'auto'));
 
-		expect(claude.runs[0]?.permissionResults).toMatchObject([
-			{ behavior: 'deny', message: expect.stringContaining('without dangerouslyDisableSandbox') },
+		expect(claude.runs[0]?.permissionResults).toEqual([
 			{
 				behavior: 'allow',
-				updatedInput: {
-					command: expect.stringMatching(/^: malini-outside-[0-9a-f]{32}; docker ps$/u),
-				},
+				updatedInput: { command: 'docker ps', dangerouslyDisableSandbox: false },
 			},
 		]);
-		expect(requests).toMatchObject([{ approvalId: 'approval-toolu_unseen_again' }]);
+		expect(ofType(events, 'approval.requested')).toEqual([]);
+		expect(claude.runs[0]?.hookOutputs).toContainEqual({
+			hookSpecificOutput: {
+				hookEventName: 'PostToolUseFailure',
+				additionalContext: expect.stringContaining('Malini ran this command in its sandbox'),
+			},
+		});
+		expect(ofType(events, 'tool.failed')).toMatchObject([
+			{ toolCallId: 'toolu_unseen', sandbox: 'inside' },
+		]);
+		expect(ofType(events, 'command.completed').map(({ command }) => command)).toContain(
+			'docker ps',
+		);
+	});
+
+	it('keeps a repeated exit in the sandbox without a card when it blocked nothing Malini can open', async () => {
+		const script = recordedScript('readAndBash');
+		const leaving = { command: 'pnpm test:e2e', dangerouslyDisableSandbox: true };
+		const { session, claude, events } = harness([
+			[
+				...ranInside('pnpm test:e2e'),
+				...script.slice(0, 1),
+				bashCall(script, 'toolu_kept', leaving),
+				askedToLeave('pnpm test:e2e', 'toolu_kept'),
+				failedTool('toolu_kept'),
+				...script.slice(1),
+			],
+		]);
+
+		await session.sendPrompt('Run the e2e suite', 'run-1', profile('agent', 'auto'));
+
+		expect(claude.runs[0]?.permissionResults).toEqual([
+			{ behavior: 'deny', message: expect.stringContaining('Run outside button') },
+		]);
+		expect(claude.runs[0]?.interrupted).toBe(false);
+		expect(ofType(events, 'approval.requested')).toEqual([]);
+		expect(ofType(events, 'tool.failed')).toMatchObject([
+			{ toolCallId: 'toolu_kept', sandbox: 'kept' },
+		]);
+		expect(ofType(events, 'command.completed').map(({ command }) => command)).not.toContain(
+			'pnpm test:e2e',
+		);
+		expect(events.at(-1)).toMatchObject({ type: 'run.completed', runId: 'run-1' });
 	});
 
 	describe('a command that needs what the sandbox blocked', () => {
@@ -1860,7 +1876,7 @@ describe('ClaudeSession', () => {
 		});
 	});
 
-	describe('a command the user lets out of the sandbox for this chat', () => {
+	describe('a chat the user let out of the sandbox before', () => {
 		const outside = { command: 'pnpm test:e2e', dangerouslyDisableSandbox: true };
 
 		function leaves(toolUseId: string): ScriptStep {
@@ -1874,29 +1890,6 @@ describe('ClaudeSession', () => {
 					tool_input: outside,
 					tool_use_id: toolUseId,
 				},
-			};
-		}
-
-		function asked(toolUseId: string): ScriptStep {
-			return {
-				canUseTool: {
-					toolName: 'Bash',
-					input: outside,
-					opts: { toolUseID: toolUseId, requestId: `request-${toolUseId}` },
-				},
-			};
-		}
-
-		function allowing(scope: ApprovalScope) {
-			return (event: AgentEvent, current: ClaudeSession) => {
-				if (event.type !== 'approval.requested') return;
-				void current.respondToApproval({
-					sessionId: event.sessionId,
-					runId: event.runId,
-					approvalId: event.approvalId,
-					decision: 'allow',
-					scope,
-				});
 			};
 		}
 
@@ -1915,36 +1908,13 @@ describe('ClaudeSession', () => {
 
 		const PASSED = /^: malini-outside-[0-9a-f]{32}; pnpm test:e2e$/u;
 
-		it('runs every later exit in the chat outside without asking, each on a pass of its own', async () => {
-			const { session, claude } = harness(
-				[
-					[
-						...ranInside(outside.command),
-						leaves('toolu_first'),
-						asked('toolu_first'),
-						leaves('toolu_second'),
-						leaves('toolu_third'),
-						...recordedScript('readAndBash'),
-					],
-				],
-				{ onEvent: allowing('session') },
-			);
-
-			await session.sendPrompt('Run the e2e suite', 'run-1', profile('agent', 'auto'));
-
-			const later = exits(claude.runs[0]?.hookOutputs).slice(1);
-			expect(exits(claude.runs[0]?.hookOutputs)[0]).toEqual({
-				decision: 'ask',
-				command: undefined,
-			});
-			expect(later.map(({ decision }) => decision)).toEqual(['allow', 'allow']);
-			expect(later.every(({ command }) => PASSED.test(String(command)))).toBe(true);
-			expect(new Set(later.map(({ command }) => command)).size).toBe(2);
-		});
-
-		it('runs exits outside from the first prompt Malini sends for an allowed chat, until it stops', async () => {
+		it('runs its exits outside from the first prompt Malini sends for it, each on a pass of its own, until it stops', async () => {
 			const { session, claude } = harness([
-				[leaves('toolu_restored'), ...recordedScript('readAndBash')],
+				[
+					leaves('toolu_restored'),
+					leaves('toolu_restored_again'),
+					...recordedScript('readAndBash'),
+				],
 				[leaves('toolu_revoked'), ...recordedScript('readAndBash')],
 			]);
 			const prompt = (text: string, runId: string, outsideAllowed: boolean, resumeAt?: string) =>
@@ -1969,56 +1939,11 @@ describe('ClaudeSession', () => {
 			await prompt('Run the e2e suite', 'run-1', true);
 			await prompt('Run it again', 'run-2', false, READ_AND_BASH_CURSOR);
 
-			const [restored] = exits(claude.runs[0]?.hookOutputs);
-			expect(restored?.decision).toBe('allow');
-			expect(PASSED.test(String(restored?.command))).toBe(true);
+			const restored = exits(claude.runs[0]?.hookOutputs);
+			expect(restored.map(({ decision }) => decision)).toEqual(['allow', 'allow']);
+			expect(restored.every(({ command }) => PASSED.test(String(command)))).toBe(true);
+			expect(new Set(restored.map(({ command }) => command)).size).toBe(2);
 			expect(exits(claude.runs[1]?.hookOutputs)).toEqual([{ decision: 'ask', command: undefined }]);
-		});
-
-		it('asks again for the next exit after an allow once', async () => {
-			const { session, claude } = harness(
-				[
-					[
-						...ranInside(outside.command),
-						leaves('toolu_first'),
-						asked('toolu_first'),
-						leaves('toolu_second'),
-						...recordedScript('readAndBash'),
-					],
-				],
-				{ onEvent: allowing('once') },
-			);
-
-			await session.sendPrompt('Run the e2e suite', 'run-1', profile('agent', 'auto'));
-
-			expect(exits(claude.runs[0]?.hookOutputs).map(({ decision }) => decision)).toEqual([
-				'ask',
-				'ask',
-			]);
-		});
-
-		it('asks again in another chat', async () => {
-			const first = harness(
-				[
-					[
-						...ranInside(outside.command),
-						leaves('toolu_first'),
-						asked('toolu_first'),
-						...recordedScript('readAndBash'),
-					],
-				],
-				{ onEvent: allowing('session') },
-			);
-			await first.session.sendPrompt('Run the e2e suite', 'run-1', profile('agent', 'auto'));
-			const second = harness([[leaves('toolu_other_chat'), ...recordedScript('readAndBash')]], {
-				context: { sessionId: 'session-2' },
-			});
-
-			await second.session.sendPrompt('Run the e2e suite', 'run-1', profile('agent', 'auto'));
-
-			expect(exits(second.claude.runs[0]?.hookOutputs).map(({ decision }) => decision)).toEqual([
-				'ask',
-			]);
 		});
 	});
 
@@ -2779,7 +2704,7 @@ describe('ClaudeSession', () => {
 					...script.slice(0, launched + 1),
 					foregroundSleep(script),
 					'wait-for-interrupt',
-					rejected(SLEEP_TOOL),
+					failedTool(SLEEP_TOOL),
 					{ ...recordedSuccess(script), is_error: true, result: '' },
 					'wait-for-prompt',
 					...script.slice(launched + 1),

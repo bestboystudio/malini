@@ -1353,6 +1353,44 @@ const respond = async (sessionId, runId, prompt) => {
 		});
 		return completeRun(sessionId, runId, 'tool state');
 	}
+	if (prompt.includes('SANDBOX_KEPT')) {
+		const command = 'echo "315 of 315 pass"';
+		event({
+			type: 'tool.started',
+			runId,
+			name: 'Bash',
+			toolCallId: 'inside-1',
+			input: {
+				command,
+				description: 'Run the suite outside the sandbox',
+				dangerouslyDisableSandbox: true,
+			},
+		});
+		event({
+			type: 'tool.failed',
+			runId,
+			name: 'Bash',
+			toolCallId: 'inside-1',
+			error: 'Exit code 1\n314 of 315 pass',
+			sandbox: 'inside',
+		});
+		event({
+			type: 'tool.started',
+			runId,
+			name: 'Bash',
+			toolCallId: 'kept-1',
+			input: { command, dangerouslyDisableSandbox: true },
+		});
+		event({
+			type: 'tool.failed',
+			runId,
+			name: 'Bash',
+			toolCallId: 'kept-1',
+			error: 'Malini kept this command in its sandbox.',
+			sandbox: 'kept',
+		});
+		return completeRun(sessionId, runId, 'done', [], [], '\n\nOne test needs Core Audio.');
+	}
 	if (prompt.includes('SANDBOX_EXIT')) {
 		const input = { command: 'pnpm test:e2e', dangerouslyDisableSandbox: true };
 		pendingRuns.set(runId, sessionId);
