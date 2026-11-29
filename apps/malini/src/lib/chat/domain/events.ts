@@ -12,6 +12,8 @@ import type {
 	AgentQuestion,
 } from './agent-interaction';
 
+export type ToolSandbox = 'kept' | 'inside';
+
 export type AgentEvent =
 	| { type: 'run.started'; runId: string; sessionId: string }
 	| {
@@ -53,6 +55,7 @@ export type AgentEvent =
 			runId: string;
 			name: string;
 			output?: unknown;
+			sandbox?: ToolSandbox;
 			outputTruncated?: true;
 			outputLength?: number;
 			toolCallId?: string;
@@ -67,6 +70,7 @@ export type AgentEvent =
 			parentToolCallId?: string;
 			error: string;
 			autoModeReason?: string;
+			sandbox?: ToolSandbox;
 			ts?: number;
 	  }
 	| {

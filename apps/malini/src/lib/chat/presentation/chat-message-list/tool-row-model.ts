@@ -1,4 +1,5 @@
 import { toolDurationMs, type RenderItem, type ToolAggregate } from '../render-state';
+import type { RunTimelineItem } from '../run-timeline';
 import {
 	toolActionKind,
 	toolActivityLabel,
@@ -50,4 +51,16 @@ export function truncatedOutputLength(tool: ToolAggregate): number | null {
 	if (!('outputLength' in tool)) return null;
 	const length = tool.outputLength;
 	return typeof length === 'number' && length > 0 ? length : null;
+}
+
+export type KeptCommand = Readonly<{ command: string; toolCallId: string }>;
+
+export function keptCommands(items: readonly RunTimelineItem[]): KeptCommand[] {
+	const kept = new Map<string, string>();
+	for (const item of items) {
+		if (item.kind !== 'tool' || item.tool.sandbox !== 'kept' || !item.tool.toolCallId) continue;
+		const command = commandFromTool(item);
+		if (command !== null) kept.set(command, item.tool.toolCallId);
+	}
+	return [...kept].map(([command, toolCallId]) => ({ command, toolCallId }));
 }

@@ -8,7 +8,7 @@ import {
 	sanitizeAgentElementReferences,
 	type AgentElementReference,
 } from '$lib/chat/domain/element-reference';
-import type { AgentEvent, EventEnvelope } from '$lib/chat/domain/events';
+import type { AgentEvent, EventEnvelope, ToolSandbox } from '$lib/chat/domain/events';
 import type { AgentTranscriptReference } from '$lib/chat/domain/transcript-reference';
 import { isBackgroundAgent } from './tool-display-name';
 import {
@@ -42,6 +42,7 @@ export type ToolAggregate = {
 	status: 'running' | 'completed' | 'failed';
 	error?: string;
 	autoModeReason?: string;
+	sandbox?: ToolSandbox;
 };
 
 export function stableToolKey(
@@ -367,12 +368,19 @@ export function outlivesHandoff(tool: ToolAggregate, carried: ReadonlySet<string
 const TOOL_USE_ERROR_WRAPPER = /^\s*<tool_use_error>([\s\S]*)<\/tool_use_error>\s*$/u;
 
 export function toolFailure(
-	event: Readonly<{ error: string; autoModeReason?: string }>,
-): Pick<ToolAggregate, 'error' | 'autoModeReason'> {
+	event: Readonly<{ error: string; autoModeReason?: string; sandbox?: ToolSandbox }>,
+): Pick<ToolAggregate, 'error' | 'autoModeReason' | 'sandbox'> {
 	return {
 		error: event.error.replace(TOOL_USE_ERROR_WRAPPER, '$1'),
 		...(event.autoModeReason ? { autoModeReason: event.autoModeReason } : {}),
+		...sandboxPlace(event),
 	};
+}
+
+export function sandboxPlace(
+	event: Readonly<{ sandbox?: ToolSandbox }>,
+): Pick<ToolAggregate, 'sandbox'> {
+	return event.sandbox ? { sandbox: event.sandbox } : {};
 }
 
 export function answerOutput(output: unknown): string | undefined {
@@ -636,6 +644,7 @@ export function foldEnvelopes(envelopes: readonly EventEnvelope[]): RenderState 
 					existing.output = event.output;
 					if (event.outputTruncated) existing.outputTruncated = true;
 					if (event.outputLength !== undefined) existing.outputLength = event.outputLength;
+					if (event.sandbox) existing.sandbox = event.sandbox;
 					existing.status = 'completed';
 					openTools.delete(lookupKey);
 					const { ownerRunId, runId: _liveRunId, startedSeq, ...tool } = existing;
@@ -660,6 +669,7 @@ export function foldEnvelopes(envelopes: readonly EventEnvelope[]): RenderState 
 							input: undefined,
 							output: event.output,
 							...truncation(event),
+							...sandboxPlace(event),
 							status: 'completed',
 						},
 					});

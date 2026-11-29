@@ -338,7 +338,7 @@ export function sandboxBlockedContext(denials: readonly SandboxDenial[]): string
 			.map(({ process, operation, target }) => `- ${process}: ${operation} ${target}`.trimEnd()),
 		...(more > 0 ? [`- and ${more} more`] : []),
 		...chrome,
-		'When the command failed because of it, run it again with `dangerouslyDisableSandbox: true`: Malini asks the user to allow what it blocked inside the sandbox.',
+		'When the command failed because of it, run it again with `dangerouslyDisableSandbox: true`: Malini asks the user to allow what it can open inside the sandbox, or keeps the command for the user to run outside while you carry on.',
 	].join('\n');
 }
 

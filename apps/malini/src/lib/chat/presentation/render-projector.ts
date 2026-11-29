@@ -8,6 +8,7 @@ import {
 	outlivesHandoff,
 	renderInteractionItem,
 	stableToolKey,
+	sandboxPlace,
 	toolFailure,
 	toolParent,
 	truncation,
@@ -546,7 +547,7 @@ export class IncrementalRenderProjector {
 							status: failed ? 'failed' : 'completed',
 							...(event.type === 'tool.failed'
 								? toolFailure(event)
-								: { output: event.output, ...truncation(event) }),
+								: { output: event.output, ...truncation(event), ...sandboxPlace(event) }),
 						},
 					};
 					this.#replaceItem(running.ownerRunId, running.item, completed);
@@ -567,7 +568,9 @@ export class IncrementalRenderProjector {
 							input: undefined,
 							output: failed ? undefined : event.output,
 							status: failed ? 'failed' : 'completed',
-							...(event.type === 'tool.failed' ? toolFailure(event) : truncation(event)),
+							...(event.type === 'tool.failed'
+								? toolFailure(event)
+								: { ...truncation(event), ...sandboxPlace(event) }),
 						},
 					});
 				}
