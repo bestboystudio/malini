@@ -42,7 +42,7 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 	const worktree = (workstreamId: string): string =>
 		resolveWorkstreamCheckoutCanonical(checkoutsRoot, workstreamId);
 	const changes = viewChanges();
-	const stills = pageStills(join(appDataRoot, 'page-stills'), deps.getMainWindow, changes.note);
+	const stills = pageStills(join(appDataRoot, 'page-stills'), changes.note);
 	const serveFiles = serveWorktreeFiles((host) => {
 		const workstream = listWorkstreams(db).find(({ id }) => id.toLowerCase() === host);
 		try {
