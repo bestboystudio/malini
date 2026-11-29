@@ -203,6 +203,7 @@ See [how often Malini's tools ask](/malini/docs/agent-tools.md#you-decide-how-of
 When auto mode blocks a call, the chat asks you instead of failing it, with the reason auto mode gave.
 **Allow once** lets Claude retry that exact call.
 **Always allow** also adds a permission rule for it to your Claude Code settings, so auto mode lets it through from then on.
+For a `git`, `gh`, `npm`, `pnpm`, `yarn` or `bun` command, the rule covers its verb, such as `Bash(git restore:*)`, so every later `git restore` goes through; any other command is allowed only as written.
 **Keep blocked** leaves the block in place, and the agent carries on without it.
 
 When auto mode cannot check a call because Anthropic's safety check is down, the chat does not ask you right away.

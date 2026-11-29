@@ -21,13 +21,14 @@ export function claudeStateFile(
 	return directory ? join(directory, '.claude.json') : join(homedir(), '.claude.json');
 }
 
-export async function allowInUserSettings(rule: string): Promise<void> {
+export async function allowInUserSettings(rules: readonly string[]): Promise<void> {
 	const file = await realpath(userSettingsFile()).catch(() => userSettingsFile());
 	const settings = await readSettings(file);
 	const permissions = isRecord(settings['permissions']) ? settings['permissions'] : {};
 	const allow: unknown[] = Array.isArray(permissions['allow']) ? permissions['allow'] : [];
-	if (allow.includes(rule)) return;
-	const allowed = { ...settings, permissions: { ...permissions, allow: [...allow, rule] } };
+	const added = rules.filter((rule) => !allow.includes(rule));
+	if (added.length === 0) return;
+	const allowed = { ...settings, permissions: { ...permissions, allow: [...allow, ...added] } };
 	await replaceFile(file, `${JSON.stringify(allowed, null, 2)}\n`);
 }
 

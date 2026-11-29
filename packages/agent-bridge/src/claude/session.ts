@@ -61,7 +61,7 @@ import {
 	AUTO_MODE_UNAVAILABLE,
 	autoModeCategory,
 	AutoModeOutage,
-	autoModeRule,
+	autoModeRules,
 	boundaryDenials,
 	boundaryEnvironment,
 	claudeAnswers,
@@ -261,7 +261,7 @@ export class ClaudeSession implements ProviderHandle {
 	readonly #sandbox: boolean;
 	readonly #checkReply: ReplyChecker;
 	readonly #openUrl: (url: string) => Promise<void>;
-	readonly #blockedCallRules = new Map<string, string>();
+	readonly #blockedCallRules = new Map<string, string[]>();
 	readonly #denials: SandboxDenialSource;
 	readonly #tag = `${SANDBOX_TAG_PREFIX}${randomBytes(8).toString('hex')}`;
 	readonly #blocked = new Map<string, Blocked>();
@@ -1135,8 +1135,8 @@ export class ClaudeSession implements ProviderHandle {
 			const { cwd } = this.#context;
 			const toolInput = isRecord(input.tool_input) ? input.tool_input : {};
 			const approvalId = `approval-${input.tool_use_id}`;
-			const rule = autoModeRule(input.tool_name, toolInput, cwd);
-			this.#blockedCallRules.set(approvalId, rule);
+			const rules = autoModeRules(input.tool_name, toolInput, cwd);
+			this.#blockedCallRules.set(approvalId, rules);
 			const resolution = await this.#interactions
 				.requestApproval({
 					runId: active.runId,
@@ -1149,13 +1149,13 @@ export class ClaudeSession implements ProviderHandle {
 					toolName: input.tool_name,
 					input: toolInput,
 					permission: permissionDescriptor(input.tool_name, toolInput, cwd, undefined),
-					autoModeRule: rule,
+					autoModeRule: rules.join(', '),
 					...(unchecked && !rewritten ? { autoModeUnavailable: true } : {}),
 					signal,
 				})
 				.finally(() => this.#blockedCallRules.delete(approvalId));
 			if (resolution.decision === 'deny') return {};
-			if (resolution.alwaysAllow) await this.#allowWhileRunning(active, rule);
+			if (resolution.alwaysAllow) await this.#allowWhileRunning(active, rules);
 			active.approvedRetries.add(key);
 			return RETRY_BLOCKED_CALL;
 		};
@@ -1307,11 +1307,13 @@ export class ClaudeSession implements ProviderHandle {
 		};
 	}
 
-	async #allowWhileRunning(active: ActiveRun, rule: string): Promise<void> {
-		active.allowRules.add(rule);
+	async #allowWhileRunning(active: ActiveRun, rules: readonly string[]): Promise<void> {
+		for (const rule of rules) active.allowRules.add(rule);
 		if (active.config) active.config = restamped(active.config, userSettingsFile());
 		await this.#applyPermissionRules(active).catch((error: unknown) =>
-			process.stderr.write(`[claude] could not allow ${rule} live: ${describe(error)}\n`),
+			process.stderr.write(
+				`[claude] could not allow ${rules.join(', ')} live: ${describe(error)}\n`,
+			),
 		);
 	}
 
@@ -1435,9 +1437,9 @@ export class ClaudeSession implements ProviderHandle {
 
 	async respondToApproval(reply: ProviderApprovalReply): Promise<void> {
 		if (reply.alwaysAllow && reply.decision === 'allow') {
-			const rule = this.#blockedCallRules.get(reply.approvalId);
-			if (!rule) throw new Error(`${reply.approvalId} is not a call auto mode blocked`);
-			await allowInUserSettings(rule);
+			const rules = this.#blockedCallRules.get(reply.approvalId);
+			if (!rules) throw new Error(`${reply.approvalId} is not a call auto mode blocked`);
+			await allowInUserSettings(rules);
 		}
 		this.#interactions.resolveApproval(reply);
 	}
