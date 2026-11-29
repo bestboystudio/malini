@@ -6,7 +6,7 @@ Status: accepted
 
 ADR 0060 made **Always allow** on a call auto mode blocked save the narrowest rule Claude Code can match, which for Bash is the exact command text.
 Agents rarely run the same command text twice, so the rule never matched again and the same kind of call kept asking.
-On 2026-11-29 the user's Claude Code settings held 390 allow rules, 10 of them one-off `git restore` commands, and the user asked why restoring files in the workstream kept coming back after they had allowed it many times.
+On 2026-11-29 the user's Claude Code settings held 61 allow rules, 54 of them exact Bash commands that never matched again and 10 of those `git restore` calls, and the user asked why restoring files in the workstream kept coming back after they had allowed it many times.
 Asked what Always allow should cover, the user picked every later `git restore`.
 Claude Code checks each command of a chain joined by `&&`, `;` or `|` against its rules on its own, and passes read-only ones such as `tail` without a rule.
 A prefix rule on a program whose second word is a file, such as `Bash(rm build:*)`, would also match `rm build ~/anything`.
