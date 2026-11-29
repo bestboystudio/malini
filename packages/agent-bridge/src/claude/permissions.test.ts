@@ -7,7 +7,7 @@ import type { AgentRunProfile } from '../agent-profile.js';
 import {
 	approvedInput,
 	autoModeCategory,
-	autoModeRule,
+	autoModeRules,
 	claudeAnswers,
 	claudeQuestions,
 	confineCommands,
@@ -173,20 +173,45 @@ describe('permissionDescriptor', () => {
 });
 
 describe('a call auto mode blocked', () => {
-	it('names the narrowest rule Claude Code can match it with', () => {
-		expect(autoModeRule('Bash', { command: 'printf "(x)" > out.txt' }, worktree)).toBe(
+	it('allows every later call of the same git, gh or package manager verb', () => {
+		const command =
+			'git restore --source=origin/main -- src/a.ts && git status --short && pnpm test:e2e tests/e2e/a.spec.ts 2>&1 | tail -8';
+		expect(autoModeRules('Bash', { command }, worktree)).toEqual([
+			'Bash(git restore:*)',
+			'Bash(git status:*)',
+			'Bash(pnpm test:e2e:*)',
+		]);
+		expect(autoModeRules('Bash', { command: 'gh api repos/acme/site' }, worktree)).toEqual([
+			'Bash(gh api:*)',
+		]);
+	});
+
+	it('keeps the exact command when no verb names what runs', () => {
+		for (const command of [
+			'rm build',
+			'pnpm exec eslint .',
+			'npm run build',
+			'git -C ../site restore a.ts',
+			'B=main; /usr/bin/git restore --source=$B a.ts',
+		]) {
+			expect(autoModeRules('Bash', { command }, worktree)).toEqual([`Bash(${command})`]);
+		}
+		expect(autoModeRules('Bash', { command: 'printf "(x)" > out.txt' }, worktree)).toEqual([
 			'Bash(printf "\\(x\\)" > out.txt)',
-		);
-		expect(autoModeRule('WebFetch', { url: 'https://docs.example.com/a?b=1' }, worktree)).toBe(
+		]);
+	});
+
+	it('names the narrowest rule for every other tool', () => {
+		expect(autoModeRules('WebFetch', { url: 'https://docs.example.com/a?b=1' }, worktree)).toEqual([
 			'WebFetch(domain:docs.example.com)',
-		);
-		expect(autoModeRule('Edit', { file_path: 'src/a.ts' }, worktree)).toBe(
+		]);
+		expect(autoModeRules('Edit', { file_path: 'src/a.ts' }, worktree)).toEqual([
 			`Edit(/${join(worktree, 'src/a.ts')})`,
-		);
-		expect(autoModeRule('mcp__ops__set_member_role', { org: 'acme' }, worktree)).toBe(
+		]);
+		expect(autoModeRules('mcp__ops__set_member_role', { org: 'acme' }, worktree)).toEqual([
 			'mcp__ops__set_member_role',
-		);
-		expect(autoModeRule('Bash', {}, worktree)).toBe('Bash');
+		]);
+		expect(autoModeRules('Bash', {}, worktree)).toEqual(['Bash']);
 	});
 
 	it('reads the category out of the reason auto mode gives', () => {
