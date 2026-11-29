@@ -12,6 +12,7 @@ const STILL_WIDTH = 1_280;
 const STILL_QUALITY = 85;
 const LOAD_MS = 10_000;
 const SETTLE_MS = 2_000;
+const PAINTED_NOTHING = Buffer.alloc(0);
 // ponytail: a fixed pause after the fonts lets most entrance motion end; a page that moves in for longer is caught mid-motion
 const SETTLE = 'document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 400)))';
 
@@ -32,10 +33,9 @@ export function pageStills(root: string, note: (change: ViewChange) => void): Pa
 	const capture = async (path: string, pageUrl: string, turn: Promise<unknown>) => {
 		try {
 			await turn;
-			const still = await shoot(pageUrl, track);
-			if (still === null) return null;
+			const still = await shoot(pageUrl, track).catch(() => null);
 			await mkdir(dirname(path), { recursive: true });
-			await writeFile(path, still);
+			await writeFile(path, still ?? PAINTED_NOTHING);
 			return still;
 		} finally {
 			capturing.delete(path);
@@ -59,7 +59,9 @@ export function pageStills(root: string, note: (change: ViewChange) => void): Pa
 			const path = join(root, new URL(pageUrl).hostname, `${name}.jpg`);
 			// ponytail: a still is fresh while it is newer than its page file, so a page that changes only through its stylesheet or scripts keeps the old still; compare its folder's newest file if that bites
 			const [page, kept] = await Promise.all([stat(file), stat(path).catch(() => null)]);
-			if (kept !== null && kept.mtimeMs >= page.mtimeMs) return readFile(path);
+			// ponytail: a page that painted nothing once, even under load, stays without a still until its file changes; retry after a while if a slow Mac hits it
+			if (kept !== null && kept.mtimeMs >= page.mtimeMs)
+				return kept.size === 0 ? null : readFile(path);
 			return capturing.get(path) ?? queued(path, pageUrl);
 		},
 		forget: (workstreamId) =>

@@ -8,7 +8,7 @@ import { pageStills } from './page-stills';
 const shots = vi.hoisted(() => {
 	const stages: Array<{ options: object; holds: object[]; destroyed: boolean }> = [];
 	const views: Array<{ options: object; webContents: { closed: boolean } }> = [];
-	return { stages, views };
+	return { stages, views, loads: true };
 });
 
 vi.mock('electron', () => {
@@ -33,7 +33,9 @@ vi.mock('electron', () => {
 			setAudioMuted: () => undefined,
 			setWindowOpenHandler: () => undefined,
 			on: () => undefined,
-			loadURL: async () => undefined,
+			loadURL: async () => {
+				if (!shots.loads) throw new Error('ERR_FAILED');
+			},
 			executeJavaScriptInIsolatedWorld: async () => undefined,
 			isDestroyed: () => false,
 			capturePage: async () => image,
@@ -55,6 +57,7 @@ afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 	shots.stages.length = 0;
 	shots.views.length = 0;
+	shots.loads = true;
 });
 
 function aPage(): { root: string; page: string } {
@@ -96,6 +99,23 @@ describe('pageStills', () => {
 		const later = new Date(Date.now() + 60_000);
 		utimesSync(page, later, later);
 		await stills.still(url, page);
+		expect(shots.stages).toHaveLength(2);
+	});
+
+	it('shoots a page that failed again only once its page changes', async () => {
+		const { root, page } = aPage();
+		const stills = pageStills(root, () => undefined);
+		const url = worktreePageUrl('ws1', '.context/report.html');
+
+		shots.loads = false;
+		expect(await stills.still(url, page)).toBeNull();
+		expect(await stills.still(url, page)).toBeNull();
+		expect(shots.stages).toHaveLength(1);
+
+		shots.loads = true;
+		const later = new Date(Date.now() + 60_000);
+		utimesSync(page, later, later);
+		expect(await stills.still(url, page)).toEqual(Buffer.from('still'));
 		expect(shots.stages).toHaveLength(2);
 	});
 });
