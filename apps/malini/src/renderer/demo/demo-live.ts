@@ -176,6 +176,7 @@ export function sessionSummaries(workstreamId: string): AgentSessionSummary[] {
 						startedAt: workstream.runs[0]?.startedAt ?? workstream.activeAt,
 						origin: 'user',
 						latestProfile: null,
+						userPrompted: false,
 					},
 				];
 	const pinned = [...threads].flatMap(([thread, about]): AgentSessionSummary[] =>
@@ -191,6 +192,7 @@ export function sessionSummaries(workstreamId: string): AgentSessionSummary[] {
 						startedAt: NOW,
 						origin: 'thread',
 						latestProfile: null,
+						userPrompted: false,
 					},
 				]
 			: [],

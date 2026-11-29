@@ -778,15 +778,20 @@ const heldReportRun = (sessionId, runId) => {
 		event({ type: 'session.state', sessionId, status: 'completed' });
 	}, STREAM_LINE_MS);
 };
-const CHECKOUT_FIX_RELEASE = 'release-checkout-fix';
-const checkoutFixRun = (sessionId, runId) => {
+const AUTOFIX_RELEASE = 'release-autofix';
+const AUTOFIX_PROMPTS = [
+	"Git cannot read this workstream's checkout",
+	"Malini's dependency install failed",
+	"Malini's workstream inspector did not start",
+];
+const autofixRun = (sessionId, runId) => {
 	pendingRuns.set(runId, sessionId);
 	const timer = setInterval(() => {
 		if (!pendingRuns.has(runId)) return clearInterval(timer);
-		if (!released(CHECKOUT_FIX_RELEASE)) return;
+		if (!released(AUTOFIX_RELEASE)) return;
 		clearInterval(timer);
 		pendingRuns.delete(runId);
-		completeRun(sessionId, runId, 'Put the lost HEAD commit back');
+		completeRun(sessionId, runId, 'Fixed what broke');
 	}, STREAM_LINE_MS);
 };
 const goesOnAfterBackgroundCommand = (sessionId, runId) => {
@@ -1192,8 +1197,8 @@ const respond = async (sessionId, runId, prompt) => {
 			fs.writeFileSync(nodePath.join(directory, 'file-' + index + '.txt'), 'a\nb\nc\n');
 		}
 	}
-	if (prompt.includes("Git cannot read this workstream's checkout")) {
-		return checkoutFixRun(sessionId, runId);
+	if (AUTOFIX_PROMPTS.some((opening) => prompt.includes(opening))) {
+		return autofixRun(sessionId, runId);
 	}
 	if (prompt.includes('HANG')) {
 		pendingRuns.set(runId, sessionId);

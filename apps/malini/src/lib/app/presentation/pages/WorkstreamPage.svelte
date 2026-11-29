@@ -13,15 +13,16 @@
 	import { makeWidgetDefaultCommand } from '$lib/app/application/commands/make-widget-default.command';
 	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
 	import { workstreamStandingQuery } from '$lib/app/application/queries/workstream-standing.query.svelte';
-	import { askAgentToFixCheckoutCommand } from '$lib/chat/application/commands/ask-agent-to-fix-checkout.command';
+	import { autofixCommand } from '$lib/chat/application/commands/autofix.command';
 	import { shipPromptCommand } from '$lib/chat/application/commands/ship-prompt.command';
-	import { checkoutFixTurnQuery } from '$lib/chat/application/queries/checkout-fix-turn.query.svelte';
+	import { autofixTurnQuery } from '$lib/chat/application/queries/autofix-turn.query.svelte';
 	import { offeredVariantsQuery } from '$lib/chat/application/queries/offered-variants.query.svelte';
 	import { activeSessionQuery } from '$lib/chat/application/queries/active-session.query.svelte';
 	import { keepContextMediaFreshHook } from '$lib/chat/application/hooks/keep-context-media-fresh.hook';
 	import { contextMediaCountQuery } from '$lib/chat/application/queries/context-media-count.query.svelte';
 	import { MediaGallery, WorkstreamChatBridge } from '$lib/chat/chat.api';
 	import { announceWorkstreamLifecycleCommand } from '$lib/extensions/application/commands/announce-workstream-lifecycle.command';
+	import { retryExtensionRuntimeCommand } from '$lib/extensions/application/commands/retry-extension-runtime.command';
 	import { extensionActivationGenerationQuery } from '$lib/extensions/application/queries/extension-activation-generation.query.svelte';
 	import { extensionRuntimeReadyQuery } from '$lib/extensions/application/queries/extension-runtime-ready.query.svelte';
 	import { extensionWorkstreamQuery } from '$lib/extensions/application/queries/extension-workstream.query.svelte';
@@ -41,7 +42,6 @@
 		dismissDependencyInstallCommand,
 		provisioningTopBarStatus,
 		runCheckoutActionCommand,
-		seedWorkstreamDependenciesCommand,
 		setupStepTopBarStatus,
 		workstreamSetupStepsQuery,
 		refreshRepositoriesCommand,
@@ -119,19 +119,22 @@
 	const setupStatus = $derived(
 		provisioningStatus ??
 			setupStepTopBarStatus(
-				workstreamSetupStepsQuery.data(workstreamId, checkoutFixTurnQuery.data(workstreamId)),
+				workstreamSetupStepsQuery.data(workstreamId, {
+					checkout: autofixTurnQuery.data(workstreamId, 'checkout'),
+					install: autofixTurnQuery.data(workstreamId, 'install'),
+				}),
 				workstream?.branch ?? null,
 				{
 					onCheckoutAction: (kind) =>
 						runCheckoutActionCommand(workstreamId, kind, {
-							onAskAgent: () => askAgentToFixCheckoutCommand(workstreamId),
+							onAutofix: () => autofixCommand(workstreamId, { subject: 'checkout' }),
 							onReport: () =>
 								reportCheckoutProblemCommand(
 									workstreamId,
 									checkoutHealthQuery.data(workstreamId).said,
 								),
 						}),
-					onRetryInstall: () => seedWorkstreamDependenciesCommand(workstreamId),
+					onAutofixInstall: () => autofixCommand(workstreamId, { subject: 'install' }),
 					onDismissInstall: () => dismissDependencyInstallCommand(workstreamId),
 				},
 			),
@@ -158,9 +161,16 @@
 		if (workstream) archiveWorkstreamCommand(workstream, announceWorkstreamLifecycleCommand);
 	}
 
-	function retryRepositoryScope(): void {
-		refreshWorkstreamsCommand();
-		refreshRepositoriesCommand();
+	function autofixInspector(id: string, said: string): void {
+		autofixCommand(id, {
+			subject: 'inspector',
+			said,
+			then: () => {
+				retryExtensionRuntimeCommand(id);
+				refreshWorkstreamsCommand();
+				refreshRepositoriesCommand();
+			},
+		});
 	}
 </script>
 
@@ -190,7 +200,8 @@
 	{changeTotals}
 	creationContext={(id) => (creationPending(id) ? (creationContext(id) ?? {}) : null)}
 	oncreationannounced={consumeWorkstreamCreationCommand}
-	onruntimeretry={retryRepositoryScope}
+	autofixing={autofixTurnQuery.data(workstreamId, 'inspector')}
+	onautofix={autofixInspector}
 	{builtInPanels}
 	{panelActions}
 	tabActions={(panelId, shownPanelId) => browserTabActions(workstreamId, panelId, shownPanelId)}

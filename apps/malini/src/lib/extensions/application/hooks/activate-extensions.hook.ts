@@ -2,7 +2,7 @@ import type { ExtensionWorkstream } from '@malini/extension-api';
 import { untrack } from 'svelte';
 import { inspectorDrawer } from '$shared/extensions/inspector-drawer.store.svelte';
 import { scheduleAfterSettledNavigationPaint } from '$shared/performance/navigation-paint-scheduler';
-import { toast } from '$hyper-ui/components/toast';
+import { toast, type ToastAction } from '$hyper-ui/components/toast';
 import { aboutWorkstream } from '$shared/errors/toast-subject';
 import { loadCheckoutHealthCommand } from '$shared/repositories/repositories.api';
 
@@ -14,7 +14,7 @@ import {
 	ExtensionWorkstreamReadinessDeadline,
 } from '../../infrastructure/runtime/extension-readiness-deadline';
 import { extensionRuntimeStore } from '../../infrastructure/stores/extension-runtime.store.svelte';
-import { dismissExtensionReadinessToastCommand } from '../commands/dismiss-extension-readiness-toast.command';
+import { dismissExtensionRuntimeToastCommand } from '../commands/dismiss-extension-runtime-toast.command';
 import { retryExtensionRuntimeCommand } from '../commands/retry-extension-runtime.command';
 
 type ExtensionActivationRequest = Readonly<{
@@ -22,7 +22,10 @@ type ExtensionActivationRequest = Readonly<{
 	currentWorkstreamId: () => string;
 	creationContext: WorkstreamCreatedAutomationContext | null;
 	onCreationAnnounced: (workstreamId: string) => void;
+	onAutofix: Autofix;
 }>;
+
+type Autofix = (workstreamId: string, said: string) => void;
 
 export function activateExtensionsHook(): (request: ExtensionActivationRequest) => () => void {
 	return (request) => {
@@ -46,8 +49,8 @@ function requestActivation(request: ExtensionActivationRequest): () => void {
 	const generation = ++extensionRuntimeStore.activationGeneration;
 	extensionRuntimeStore.ready = false;
 	extensionRuntimeStore.error = null;
-	readinessDeadline(request.currentWorkstreamId).defer(workstream.id);
-	if (coordinator.warming) readinessDeadline(request.currentWorkstreamId).start(workstream.id);
+	readinessDeadline(request).defer(workstream.id);
+	if (coordinator.warming) readinessDeadline(request).start(workstream.id);
 
 	const cancelActivationRelease = scheduleAfterSettledNavigationPaint(() => {
 		if (!isCurrent(generation, workstream.id, request)) return;
@@ -57,13 +60,15 @@ function requestActivation(request: ExtensionActivationRequest): () => void {
 					recoveryMode: recoveryModeEnabled(),
 					onStarted: () => {
 						if (!isCurrent(generation, workstream.id, request)) return;
-						readinessDeadline(request.currentWorkstreamId).start(workstream.id);
+						readinessDeadline(request).start(workstream.id);
 					},
 				});
 				commitActiveWorkstream();
 				if (generation !== extensionRuntimeStore.activationGeneration) return;
 				extensionRuntimeStore.workstreamRevision += 1;
-				for (const failure of report.failed) reportExtensionFailure(workstream.id, failure.error);
+				for (const failure of report.failed) {
+					reportExtensionFailure(workstream.id, failure.error, request.onAutofix);
+				}
 				extensionRuntimeStore.ready = true;
 				extensionRuntimeStore.error = null;
 				settleReadiness(workstream.id);
@@ -72,7 +77,7 @@ function requestActivation(request: ExtensionActivationRequest): () => void {
 				commitActiveWorkstream();
 				if (generation !== extensionRuntimeStore.activationGeneration) return;
 				extensionRuntimeStore.requestedWorkstreamFingerprint = null;
-				failReadiness(workstream.id, error);
+				failReadiness(workstream.id, error, request.onAutofix);
 				if (failedOnBrokenCheckout(error)) void retryOnceCheckoutWorks(generation, request);
 			}
 		})();
@@ -80,7 +85,7 @@ function requestActivation(request: ExtensionActivationRequest): () => void {
 
 	return () => {
 		cancelActivationRelease();
-		readinessDeadline(request.currentWorkstreamId).cancel(workstream.id);
+		readinessDeadline(request).cancel(workstream.id);
 		if (generation === extensionRuntimeStore.activationGeneration) {
 			extensionRuntimeStore.activationGeneration += 1;
 		}
@@ -115,7 +120,7 @@ function announceCreation(generation: number, request: ExtensionActivationReques
 			await coordinator.announceWorkstreamCreated(request.workstream.id, context);
 		} catch (error) {
 			if (generation === extensionRuntimeStore.activationGeneration) {
-				reportExtensionFailure(request.workstream.id, error);
+				reportExtensionFailure(request.workstream.id, error, request.onAutofix);
 			}
 			return;
 		}
@@ -136,21 +141,25 @@ function isCurrent(
 	);
 }
 
-function readinessDeadline(
-	currentWorkstreamId: () => string,
-): ExtensionWorkstreamReadinessDeadline {
+function readinessDeadline({
+	currentWorkstreamId,
+	onAutofix,
+}: ExtensionActivationRequest): ExtensionWorkstreamReadinessDeadline {
 	extensionRuntimeStore.readinessDeadline ??= new ExtensionWorkstreamReadinessDeadline({
 		onTimeout: (workstreamId) => {
 			if (workstreamId !== currentWorkstreamId() || extensionRuntimeStore.ready) return;
 			const seconds = Math.round(EXTENSION_WORKSTREAM_READINESS_DEADLINE_MS / 1_000);
-			extensionRuntimeStore.error = `The extension host did not become ready within ${seconds} seconds. The workstream is still open; retry the inspector without reloading the app.`;
-			dismissExtensionReadinessToastCommand(workstreamId);
+			const said = `The extension host did not become ready within ${seconds} seconds. The workstream is still open.`;
+			extensionRuntimeStore.error = said;
+			dismissExtensionRuntimeToastCommand(workstreamId);
 			if (inspectorDrawer.isOpen(workstreamId)) return;
-			extensionRuntimeStore.readinessToast = {
+			extensionRuntimeStore.runtimeToast = {
 				workstreamId,
 				id: toast.error(
-					`Workstream inspector could not start · ${extensionRuntimeStore.error}`,
-					aboutWorkstream(workstreamId),
+					`Workstream inspector could not start · ${said}`,
+					aboutWorkstream(workstreamId, {
+						actions: [autofixAction(workstreamId, said, onAutofix)],
+					}),
 				),
 			};
 		},
@@ -160,10 +169,10 @@ function readinessDeadline(
 
 function settleReadiness(workstreamId: string): void {
 	extensionRuntimeStore.readinessDeadline?.settle(workstreamId);
-	dismissExtensionReadinessToastCommand(workstreamId);
+	dismissExtensionRuntimeToastCommand(workstreamId);
 }
 
-function failReadiness(workstreamId: string, error: unknown): void {
+function failReadiness(workstreamId: string, error: unknown, onAutofix: Autofix): void {
 	settleReadiness(workstreamId);
 	extensionRuntimeStore.ready = false;
 	extensionRuntimeStore.error = extensionErrorMessage(
@@ -171,16 +180,29 @@ function failReadiness(workstreamId: string, error: unknown): void {
 		'The extension host could not start for this workstream.',
 	);
 	if (inspectorDrawer.isOpen(workstreamId) || failedOnBrokenCheckout(error)) return;
-	reportExtensionFailure(workstreamId, error);
+	reportExtensionFailure(workstreamId, error, onAutofix);
 }
 
-function reportExtensionFailure(workstreamId: string, error: unknown): void {
+function reportExtensionFailure(workstreamId: string, error: unknown, onAutofix: Autofix): void {
 	const causes = (error instanceof AggregateError ? error.errors : [])
 		.map((cause) => (cause instanceof Error ? cause.message : String(cause)))
 		.filter((message) => message.trim().length > 0);
 	const fallback = error instanceof Error ? error.message : String(error);
 	const message = `An extension could not start · ${causes.length > 0 ? causes.join('\n') : fallback}`;
-	toast.error(message, aboutWorkstream(workstreamId, { id: `${workstreamId}:${message}` }));
+	extensionRuntimeStore.runtimeToast = {
+		workstreamId,
+		id: toast.error(
+			message,
+			aboutWorkstream(workstreamId, {
+				id: `${workstreamId}:${message}`,
+				actions: [autofixAction(workstreamId, message, onAutofix)],
+			}),
+		),
+	};
+}
+
+function autofixAction(workstreamId: string, said: string, onAutofix: Autofix): ToastAction {
+	return { label: 'Autofix', onclick: () => onAutofix(workstreamId, said) };
 }
 
 function extensionErrorMessage(error: unknown, fallback: string): string {

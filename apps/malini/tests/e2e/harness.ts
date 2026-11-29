@@ -625,6 +625,24 @@ export async function promptsOf(page: Page, sessionId: string): Promise<Record<s
 	return events.flatMap(({ event }) => (event['type'] === 'user.message' ? [event] : []));
 }
 
+export async function promptContaining(
+	page: Page,
+	workstreamId: string,
+	needle: string,
+): Promise<string | null> {
+	for (const session of await listSessions(page, workstreamId)) {
+		for (const prompt of await promptsOf(page, session.id)) {
+			const text = prompt['text'];
+			if (typeof text === 'string' && text.includes(needle)) return text;
+		}
+	}
+	return null;
+}
+
+export function releaseAutofix(app: LaunchedApp): void {
+	writeFileSync(join(app.home, 'release-autofix'), '');
+}
+
 export async function reportsHeardBy(
 	page: Page,
 	workstreamId: string,

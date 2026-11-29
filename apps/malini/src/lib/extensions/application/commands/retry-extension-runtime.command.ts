@@ -1,10 +1,10 @@
 import { extensionRuntimeStore } from '../../infrastructure/stores/extension-runtime.store.svelte';
-import { dismissExtensionReadinessToastCommand } from './dismiss-extension-readiness-toast.command';
+import { dismissExtensionRuntimeToastCommand } from './dismiss-extension-runtime-toast.command';
 
 export function retryExtensionRuntimeCommand(workstreamId: string): void {
 	if (!workstreamId) return;
 	extensionRuntimeStore.error = null;
-	dismissExtensionReadinessToastCommand(workstreamId);
+	dismissExtensionRuntimeToastCommand(workstreamId);
 	extensionRuntimeStore.ready = extensionRuntimeStore.service?.workstream?.id === workstreamId;
 	extensionRuntimeStore.requestedWorkstreamFingerprint = null;
 	extensionRuntimeStore.requestedInBackground = false;

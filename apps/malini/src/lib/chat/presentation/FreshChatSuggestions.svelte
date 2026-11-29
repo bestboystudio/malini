@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { askAgentToFixCheckoutCommand } from '$lib/chat/application/commands/ask-agent-to-fix-checkout.command';
+	import { autofixCommand } from '$lib/chat/application/commands/autofix.command';
 	import { fillComposerCommand } from '$lib/chat/application/commands/fill-composer.command';
 	import { selectRunProfileCommand } from '$lib/chat/application/commands/select-run-profile.command';
 	import { updateDraftCommand } from '$lib/chat/application/commands/update-draft.command';
-	import { checkoutFixTurnQuery } from '$lib/chat/application/queries/checkout-fix-turn.query.svelte';
+	import { autofixTurnQuery } from '$lib/chat/application/queries/autofix-turn.query.svelte';
 	import { preparedPlansQuery } from '$lib/chat/application/queries/prepared-plans.query.svelte';
 	import { recentChatsQuery } from '$lib/chat/application/queries/recent-chats.query.svelte';
 	import { runProfileQuery } from '$lib/chat/application/queries/run-profile.query.svelte';
@@ -46,7 +46,7 @@
 
 	const recentChats = $derived(recentChatsQuery.data(workstreamId));
 	const plans = $derived(preparedPlansQuery.data(workstreamId));
-	const untouched = $derived(recentChats.length === 0);
+	const untouched = $derived(!recentChats.some((chat) => chat.userPrompted));
 	const referencesFull = $derived(transcriptReferences.length >= MAX_AGENT_TRANSCRIPT_REFERENCES);
 	const starters: readonly Starter[] = [
 		{
@@ -115,8 +115,11 @@
 			{#key workstreamId}
 				<WorkstreamSetupSteps
 					{workstreamId}
-					agentFixing={checkoutFixTurnQuery.data(workstreamId)}
-					onaskagent={() => askAgentToFixCheckoutCommand(workstreamId)}
+					fixing={{
+						checkout: autofixTurnQuery.data(workstreamId, 'checkout'),
+						install: autofixTurnQuery.data(workstreamId, 'install'),
+					}}
+					onautofix={(subject) => autofixCommand(workstreamId, { subject })}
 					onreport={onreportcheckout}
 				>
 					<ul class="flex flex-col" data-testid="chat-starters">

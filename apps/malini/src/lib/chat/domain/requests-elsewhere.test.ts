@@ -44,6 +44,7 @@ function session(
 		startedAt: '2026-10-25T10:00:00.000Z',
 		origin,
 		latestProfile: null,
+		userPrompted: false,
 	};
 }
 

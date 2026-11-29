@@ -72,5 +72,6 @@ function session(
 		startedAt,
 		origin: 'user',
 		latestProfile: null,
+		userPrompted: false,
 	};
 }

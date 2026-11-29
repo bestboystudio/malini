@@ -1,6 +1,7 @@
 import {
 	setupRepositoryName,
 	workstreamSetupSteps,
+	type SetupFixing,
 	type WorkstreamSetupStep,
 } from '$shared/repositories/domain/workstream-setup-steps';
 import { checkoutHealthAggregate } from '$shared/repositories/infrastructure/aggregates/checkout-health.aggregate.svelte';
@@ -15,8 +16,8 @@ export { workstreamSetupStepsQuery };
 class WorkstreamSetupStepsQuery {
 	public readonly data: (
 		workstreamId: string,
-		agentFixing: boolean,
-	) => readonly WorkstreamSetupStep[] = $derived((workstreamId: string, agentFixing: boolean) => {
+		fixing: SetupFixing,
+	) => readonly WorkstreamSetupStep[] = $derived((workstreamId: string, fixing: SetupFixing) => {
 		const workstream = workstreamsAggregate.workstreams.find(({ id }) => id === workstreamId);
 		if (!workstream) return [];
 		return workstreamSetupSteps({
@@ -27,7 +28,7 @@ class WorkstreamSetupStepsQuery {
 			install: workstreamDependencyInstall.get(workstreamId),
 			checkout: checkoutHealthAggregate.healthOf(workstreamId),
 			clonePercent: checkoutHealthAggregate.clonePercentOf(workstreamId),
-			agentFixing,
+			fixing,
 		});
 	});
 }

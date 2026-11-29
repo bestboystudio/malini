@@ -12,7 +12,7 @@
 	import { DropdownLayer } from '$hyper-ui/components/dropdown-layer';
 	import { IconButton } from '$hyper-ui/components/icon-button';
 	import { Tooltip } from '$hyper-ui/components/tooltip';
-	import { Icon } from '$hyper-ui/icons';
+	import { BusyIcon, Icon } from '$hyper-ui/icons';
 
 	import ExtensionGutter from './ExtensionGutter.svelte';
 	import ExtensionPanelHost from './ExtensionPanelHost.svelte';
@@ -84,7 +84,8 @@
 		requestedPanelId?: string | null;
 		onrequestedpanelhandled?: (panelId: string) => void;
 		onpanelerror?: ExtensionPanelHostErrorHandler;
-		onruntimeretry?: () => void;
+		runtimeAutofixing?: boolean;
+		onruntimeautofix?: () => void;
 	}
 
 	let {
@@ -107,7 +108,8 @@
 		requestedPanelId = null,
 		onrequestedpanelhandled,
 		onpanelerror = () => undefined,
-		onruntimeretry,
+		runtimeAutofixing = false,
+		onruntimeautofix,
 	}: Props = $props();
 
 	let preferences: InspectorPanelPreferences = $state({
@@ -748,15 +750,19 @@
 		>
 			<p class="text-fg-secondary text-sm font-medium">Workstream inspector did not start</p>
 			<p class="text-fg-tertiary mt-1 text-xs leading-relaxed">{message}</p>
-			{#if onruntimeretry}
+			{#if runtimeAutofixing}
+				<p class="text-fg-tertiary mt-3 flex h-8 items-center gap-2 text-xs" role="status">
+					<BusyIcon size={12} />
+					An agent reads the error
+				</p>
+			{:else if onruntimeautofix}
 				<Button
 					variant="secondary"
 					bordered
 					class="border-surface-150-border bg-surface-150 hover:bg-surface-150-hover mt-3 h-8 px-3 text-xs"
-					data-testid="inspector-runtime-retry"
-					onclick={onruntimeretry}
+					onclick={onruntimeautofix}
 				>
-					Retry
+					Autofix
 				</Button>
 			{/if}
 		</div>

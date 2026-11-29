@@ -12,4 +12,5 @@ export type ChatSessionSummary = Readonly<{
 	startedAt: string;
 	origin: AgentSessionOrigin;
 	latestProfile: AgentRunProfile | null;
+	userPrompted: boolean;
 }>;

@@ -21,6 +21,7 @@ describe('activateExtensionsHook', () => {
 			currentWorkstreamId: () => WORKSTREAM.id,
 			creationContext: null,
 			onCreationAnnounced: () => undefined,
+			onAutofix: () => undefined,
 		});
 
 		expect(cancel).toBeTypeOf('function');

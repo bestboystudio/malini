@@ -20,6 +20,7 @@ import {
 	type LaunchedApp,
 	launchMalini,
 	openWorkstream,
+	releaseAutofix,
 	seedWorkstream,
 	showInspector,
 	temporaryRoot,
@@ -300,7 +301,7 @@ test('a local extension that fails while Malini warms the last workstream says s
 	}
 });
 
-test('the inspector says it did not start when the warm-up ahead of it hangs', async () => {
+test('the inspector says it did not start when the warm-up ahead of it hangs, and Autofix starts it again once its agent stops', async () => {
 	test.setTimeout(120_000);
 	const root = temporaryRoot();
 	const home = join(root, 'extension-home');
@@ -343,8 +344,10 @@ test('the inspector says it did not start when the warm-up ahead of it hangs', a
 			timeout: 30_000,
 		});
 		await captureFlow(app, 'inspector-runtime-error-closed');
-		await failure.getByRole('button', { name: 'Retry' }).click();
-		await expect(failure).toHaveCount(0);
+		await failure.getByRole('button', { name: 'Autofix' }).click();
+		await expect(failure.getByRole('status')).toHaveText('An agent reads the error');
+		releaseAutofix(app);
+		await expect(failure).toHaveCount(0, { timeout: 30_000 });
 		await expect(failure).toContainText(/did not become ready within 15 seconds/u, {
 			timeout: 30_000,
 		});

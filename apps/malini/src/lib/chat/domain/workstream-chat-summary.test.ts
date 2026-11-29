@@ -29,6 +29,7 @@ const runningChat: SessionRecord = {
 	startedAt: '2026-10-14T10:00:00.000Z',
 	origin: 'user',
 	latestProfile: null,
+	userPrompted: false,
 };
 
 describe('the unread mark of a workstream', () => {

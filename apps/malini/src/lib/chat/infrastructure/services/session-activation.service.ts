@@ -55,6 +55,7 @@ class SessionActivationService {
 				startedAt: summary.startedAt,
 				origin: summary.origin,
 				latestProfile: summary.latestProfile,
+				userPrompted: summary.userPrompted,
 			});
 			this.ensureRecord(summary.id, workstreamId);
 		}
@@ -326,6 +327,7 @@ class SessionActivationService {
 		workstreamId: string;
 		setup: ChatSetup;
 		activate: boolean;
+		displayName?: string;
 	}): Promise<SessionId> {
 		const { workstreamId, setup } = input;
 		const { selection } = setup;
@@ -344,6 +346,7 @@ class SessionActivationService {
 			workstreamId,
 			provider: selection.provider,
 			model: selection.model,
+			...(input.displayName ? { displayName: input.displayName } : {}),
 		});
 		writeChatModelSnapshot(sessionId, { role, selection });
 		writeChatSetup(sessionId, setup);

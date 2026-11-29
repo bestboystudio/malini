@@ -303,6 +303,7 @@ describe('sessions', () => {
 			startedAt: '2026-07-10T00:00:00Z',
 			origin: 'user',
 			latestProfile: null,
+			userPrompted: false,
 		});
 		expect(latestSessionForWorkstream(db, 'workstream-list')?.id).toBe('session-stale');
 		db.close();
@@ -378,6 +379,31 @@ describe('sessions', () => {
 		run(db, "UPDATE agent_runs SET obsoleted_at = '2026-07-10T00:00:02Z' WHERE id = 'run-undone'");
 		finished('run-without-profile');
 		expect(latest()).toEqual({ effort: 'high', mode: 'agent', access: 'auto' });
+		db.close();
+	});
+
+	it('counts a chat as prompted by the user only once a prompt Malini did not write runs in it', () => {
+		const db = openMigratedDatabase(':memory:');
+		seedWorkstream(db, 'workstream-prompted');
+		insertSession(db, session('session-autofix', 'workstream-prompted'));
+		const sent = (id: string, automated: boolean) =>
+			insertRun(db, {
+				id,
+				sessionId: 'session-autofix',
+				prompt: 'p',
+				startedAt: '2026-07-10T00:00:00Z',
+				completedAt: null,
+				summary: null,
+				error: null,
+				automated,
+			});
+		const prompted = () => listSessionSummaries(db, 'workstream-prompted')[0]?.userPrompted;
+
+		expect(prompted()).toBe(false);
+		sent('run-autofix', true);
+		expect(prompted()).toBe(false);
+		sent('run-reply', false);
+		expect(prompted()).toBe(true);
 		db.close();
 	});
 

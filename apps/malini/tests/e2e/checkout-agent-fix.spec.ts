@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
@@ -9,9 +9,9 @@ import {
 	expectCleanConsole,
 	invoke,
 	launchMalini,
-	listSessions,
 	openWorkstream,
-	promptsOf,
+	promptContaining,
+	releaseAutofix,
 	seedWorkstream,
 	type LaunchedApp,
 } from './harness';
@@ -62,16 +62,6 @@ async function breakHead(app: LaunchedApp, workstreamId: string): Promise<Broken
 	};
 }
 
-async function fixTurnPrompt(page: Page, workstreamId: string): Promise<string | null> {
-	for (const session of await listSessions(page, workstreamId)) {
-		for (const prompt of await promptsOf(page, session.id)) {
-			const text = prompt['text'];
-			if (typeof text === 'string' && text.includes(FIX_PROMPT)) return text;
-		}
-	}
-	return null;
-}
-
 test('an agent fixes a checkout git cannot read, and Malini reads it again once the turn ends', async () => {
 	test.setTimeout(180_000);
 	const app = await launchMalini({ allowedDiagnostics: [HEAD_GONE] });
@@ -80,11 +70,11 @@ test('an agent fixes a checkout git cannot read, and Malini reads it again once 
 		const broken = await breakHead(app, 'e2e-agent-fix-ws');
 		await captureFlow(app, 'checkout-agent-fix-broken');
 
-		await setupSteps(page).getByRole('button', { name: 'Ask an agent' }).click();
+		await setupSteps(page).getByRole('button', { name: 'Autofix' }).click();
 		const fixing = page.getByRole('status', { name: /An agent is fixing the checkout/u });
 		await expect(fixing).toBeVisible();
-		await expect.poll(() => fixTurnPrompt(page, broken.workstreamId)).not.toBeNull();
-		const prompt = (await fixTurnPrompt(page, broken.workstreamId)) ?? '';
+		await expect.poll(() => promptContaining(page, broken.workstreamId, FIX_PROMPT)).not.toBeNull();
+		const prompt = (await promptContaining(page, broken.workstreamId, FIX_PROMPT)) ?? '';
 		expect(prompt).toContain(`\`${broken.worktree}\``);
 		expect(prompt).toContain(`\`${broken.basePath}\``);
 		expect(prompt).toContain('`malini/e2e-agent-fix-ws`');
@@ -93,7 +83,7 @@ test('an agent fixes a checkout git cannot read, and Malini reads it again once 
 		await captureFlow(app, 'checkout-agent-fixing');
 
 		broken.restore();
-		writeFileSync(join(app.home, 'release-checkout-fix'), '');
+		releaseAutofix(app);
 		await expect(fixing).toHaveCount(0, { timeout: 30_000 });
 		await expect
 			.poll(() =>
@@ -102,7 +92,7 @@ test('an agent fixes a checkout git cannot read, and Malini reads it again once 
 			.toMatchObject({ state: 'healthy', said: null });
 		await expect(page.getByRole('status', { name: /^Needs you/u })).toHaveCount(0);
 		await expect(page.getByText('Git cannot read this checkout')).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Ask an agent' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Autofix', exact: true })).toHaveCount(0);
 		await captureFlow(app, 'checkout-agent-fixed');
 		expectCleanConsole(app);
 	} finally {

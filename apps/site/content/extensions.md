@@ -84,3 +84,5 @@ With no tab left, the inspector folds to its short list.
 
 The inspector's extensions are built into Malini, on the MIT licensed `@malini/extension-api` in [`packages/extension-api`](https://github.com/bestboyhq/malini/tree/main/packages/extension-api).
 An extension there declares its panels, commands, settings and workflows in `manifest.json` with `apiVersion: 1`, and an automation in a repository's `.malini/workspace.json` runs its commands and workflows when a workstream is created or a frontend resource becomes ready.
+When the inspector cannot start, such as on a `.malini/workspace.json` it cannot read, it says why with **Autofix**, and so does its toast.
+Autofix gives the error to an agent in a chat of its own, **Autofix: inspector**, and Malini starts the inspector again once that agent stops.
