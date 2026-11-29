@@ -67,7 +67,8 @@ async function keepInFrame(response: Response): Promise<Response> {
 }
 
 function stillResponse(still: Buffer | null): Response {
-	if (still === null) return new Response('This page painted nothing.', { status: 404 });
+	if (still === null)
+		return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
 	return new Response(new Uint8Array(still), {
 		headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' },
 	});
