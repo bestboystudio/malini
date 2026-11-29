@@ -175,8 +175,17 @@ function isErrorLike(value: unknown): boolean {
 }
 
 function consoleErrorMessage(values: readonly unknown[]): string {
-	const message = values.map(safeString).filter(Boolean).join(' ');
+	const message = values.map(consoleValue).filter(Boolean).join(' ');
 	return message || 'console.error called without details';
+}
+
+function consoleValue(value: unknown): string {
+	if (typeof value !== 'object' || value === null) return safeString(value);
+	try {
+		return JSON.stringify(value);
+	} catch {
+		return safeString(value);
+	}
 }
 
 export function captureRendererError(

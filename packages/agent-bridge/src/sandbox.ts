@@ -104,7 +104,14 @@ const SHARED_FOLDERS = [
 ];
 const SHARED_HOME_FOLDERS = ['', 'Library', '.config', '.local', '.local/share', '.local/state'];
 
-const CACHES = ['Library/Caches', '.cache', '.npm', 'Library/pnpm/store'];
+const CACHES = [
+	'Library/Caches',
+	'.cache',
+	'.npm',
+	'Library/pnpm/store',
+	'.bun/install/cache',
+	'.yarn/berry',
+];
 const PNPM_LINK_PROBES = 'Library/pnpm/_tmp_';
 const TEMP_FOLDERS = ['/private/tmp', '/private/var/folders'];
 const DEVICES = [
