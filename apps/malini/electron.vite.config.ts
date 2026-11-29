@@ -137,5 +137,9 @@ export default defineConfig({
 			fs: { allow: [workspaceRoot] },
 			...(rendererPort ? { port: rendererPort, strictPort: true } : {}),
 		},
+		build: {
+			sourcemap: 'hidden',
+			rollupOptions: { output: { sourcemapExcludeSources: true } },
+		},
 	},
 });

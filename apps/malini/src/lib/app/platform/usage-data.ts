@@ -1,6 +1,7 @@
 import { app, net, type BrowserWindow } from 'electron';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, cpus, totalmem } from 'node:os';
+import type { ToastDiagnosticLevel } from '$contract/diagnostics';
 import type { ImportSource } from '$contract/repositories';
 import { RUN_FAILURE_KINDS } from '$contract/agent';
 import { isPausedRunEvent, runEnding } from '$contract/agent-state-machine';
@@ -23,7 +24,7 @@ import type { ErrorFacts } from '$main/errors';
 import type { CommandOutcome, StartedCommand } from '$main/ipc/registry';
 import { failureLevel } from '$main/diagnostics/main-diagnostics';
 import { thrownDetail } from '$main/diagnostics/thrown';
-import { throwSites } from '$main/diagnostics/throw-site';
+import { stackSites, throwSites } from '$main/diagnostics/throw-site';
 import { currentEnvironment } from '$main/process/environment';
 import { isDogfoodWindow } from '$main/url-scheme';
 import { localDate, shiftDate } from '$lib/stats/stats.platform';
@@ -100,6 +101,7 @@ export interface UsageData {
 	share(shared: boolean): void;
 	step(step: UsageStep): void;
 	focusLeftWindow(loss: FocusLeftWindow): void;
+	toastShown(level: ToastDiagnosticLevel, stack: string): void;
 	shutdown(): Promise<void>;
 }
 
@@ -144,6 +146,11 @@ const REPORT_CHECK_MS = 60 * 60_000;
 const DAY_MS = 86_400_000;
 const ERROR_SITES = 5;
 const ERROR_KIND = /^[A-Za-z][\w-]{0,39}$/u;
+const MAX_TOAST_STACK_CHARS = 8000;
+const TOAST_PLUMBING = [
+	'packages/hyper-ui/src/components/toast/',
+	'lib/shared/errors/toast-recorder.ts',
+];
 
 export function startUsageData(context: MainContext, deps: UsageDataDeps = {}): UsageData {
 	const now = deps.now ?? ((): Date => new Date());
@@ -159,6 +166,7 @@ export function startUsageData(context: MainContext, deps: UsageDataDeps = {}): 
 			share: setShare,
 			step: () => undefined,
 			focusLeftWindow: () => undefined,
+			toastShown: () => undefined,
 			shutdown: () => Promise.resolve(),
 		};
 	const storedFirstOpen = getSetting(context.db, FIRST_OPEN_SETTING);
@@ -310,9 +318,9 @@ export function startUsageData(context: MainContext, deps: UsageDataDeps = {}): 
 		shape: ErrorShape,
 		error?: unknown,
 		extra: ErrorFacts = {},
+		stack: string[] = stackOf(error),
 	): void => {
 		if (!shared()) return;
-		const stack = stackOf(error);
 		const facts = sendableFacts({ ...factsOf(error), ...extra });
 		const key = [headline, ...stack, JSON.stringify(facts)].join('\n');
 		const known = unsent.get(key);
@@ -440,12 +448,27 @@ export function startUsageData(context: MainContext, deps: UsageDataDeps = {}): 
 	const countTool = (event: ToolEvent | null): void => {
 		if (event !== null) count(event.name, { ...event.props, phase: phase() });
 	};
+	const reportFailedStep = (outcome: CommandOutcome, step: string): void => {
+		const kind = `setup-${step}`;
+		if (outcome.ok) {
+			report('setup step', `setup step failed: ${step}`, { name: 'SetupStep', code: null, kind });
+			return;
+		}
+		if (failureLevel(outcome.error) === 'error') return;
+		const { name, code } = outcome.failure;
+		report(
+			'setup step',
+			`setup step failed: ${step} ${described(outcome.failure)}`,
+			{ name, code, kind },
+			outcome.error,
+		);
+	};
 	const countSetupStep = (outcome: CommandOutcome): void => {
 		const props = setupStep(outcome);
 		if (props === null) return;
 		const at = phase();
-		if (at === 'setup' || props['outcome'] === 'failed')
-			count('setup_step', { ...props, phase: at });
+		if (at === 'setup' || props.outcome === 'failed') count('setup_step', { ...props, phase: at });
+		if (props.outcome === 'failed') reportFailedStep(outcome, props.step);
 	};
 	let createdCloneUrl: string | null = null;
 	const rememberSource = ({ command, args }: StartedCommand): void => {
@@ -525,10 +548,25 @@ export function startUsageData(context: MainContext, deps: UsageDataDeps = {}): 
 			after ? { view_change: after.change, view_change_ms: after.ms } : {},
 		);
 
+	const toastShown = (level: ToastDiagnosticLevel, stack: string): void => {
+		if (level !== 'error' && level !== 'warning') return;
+		const sites = toastSites(stack);
+		const origin = sites[0] && moduleOf(sites[0]);
+		report(
+			'toast',
+			`${level} toast${origin ? `: ${origin}` : ''}`,
+			{ name: 'Toast', code: level, kind: origin ? `toast-${origin}`.slice(0, 40) : 'toast' },
+			undefined,
+			{},
+			sites,
+		);
+	};
+
 	return {
 		share,
 		step,
 		focusLeftWindow,
+		toastShown,
 		shutdown: async () => {
 			clearInterval(reportTimer);
 			stopStarted();
@@ -617,6 +655,16 @@ function described(error: ErrorShape): string {
 
 function stackOf(error: unknown): string[] {
 	return throwSites(error, ERROR_SITES);
+}
+
+function toastSites(stack: string): string[] {
+	return stackSites(stack.slice(0, MAX_TOAST_STACK_CHARS), Number.POSITIVE_INFINITY)
+		.filter((site) => !TOAST_PLUMBING.some((plumbing) => site.includes(plumbing)))
+		.slice(0, ERROR_SITES);
+}
+
+function moduleOf(site: string): string | null {
+	return /([^/.:]+)[^/]*$/u.exec(site)?.[1] ?? null;
 }
 
 function systemDetails(context: MainContext): ErrorSystem {
