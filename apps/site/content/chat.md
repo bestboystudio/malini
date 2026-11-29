@@ -330,7 +330,7 @@ The report and the browser keep one variant selected.
 Choose a variant in the report, and a browser tab on one of its pages moves to that variant; flip the strip, and the report's tab and its **Go with** button follow.
 Pick one, say why if you like, and the agent builds on it; **None fit** asks for new ones.
 Every pick stays in the chat as a step, with what lost and why; click any variant in it to open it in the gallery.
-The pull request description lists which variant won over which, never your reason: what you type stays in the chat.
+The pull request never names a variant or quotes your reason: the options and the pick stay in the chat.
 Variants and prototypes stay in the workstream's `.context` folder and never reach your code.
 Once you pick one, the agent builds it into the real thing and removes what it replaces.
 
