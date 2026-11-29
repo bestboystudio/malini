@@ -21,7 +21,6 @@
 	import { relativizeWorkstreamPath } from '$shared/markdown/workstream-path';
 	import {
 		backgroundAgentSummary,
-		blockedLabel,
 		compactionLabel,
 		isCompaction,
 		summarizeLiveToolInput,
@@ -44,7 +43,7 @@
 		outputLength?: number | null;
 		fullOutput?: FullToolOutput | null;
 		onloadfulloutput?: (() => void) | undefined;
-		blockedReason?: string | null;
+		blocked?: string | null;
 	}
 
 	let {
@@ -60,7 +59,7 @@
 		outputLength = null,
 		fullOutput = null,
 		onloadfulloutput,
-		blockedReason = null,
+		blocked = null,
 	}: Props = $props();
 	let expanded = $state(false);
 	let contentMounted = $state(false);
@@ -174,7 +173,7 @@
 	<div class="text-sm">
 		<ToolImageRow {workstreamId} image={imageRead} {status} {durationLabel} {onopenimage} />
 	</div>
-{:else if editPath && blockedReason === null && (actionKind === 'edit' || actionKind === 'read')}
+{:else if editPath && blocked === null && (actionKind === 'edit' || actionKind === 'read')}
 	<FileToolRow
 		verb={displayName}
 		icon={actionKind === 'edit' ? 'pencil' : 'note'}
@@ -226,13 +225,13 @@
 				detail={description ? label : null}
 				emphasized={description !== null}
 			/>
-			{#if blockedReason}
+			{#if blocked}
 				<span
 					class="text-3xs text-fg-tertiary/70 shrink-0 font-mono"
 					data-testid="tool-blocked"
 					in:revealFade
 				>
-					{blockedLabel(blockedReason)}
+					{blocked}
 				</span>
 			{:else}
 				{@render duration()}

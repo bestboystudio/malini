@@ -253,15 +253,17 @@ After a command that worked, the agent hears each block once per chat; after one
 The card lists each folder or socket the sandbox blocked while that command ran, such as Docker's, and what opening it lets a command do; what other commands hit stays off it.
 **Allow once** opens it for that command, and the same card comes back the next time it asks.
 **Always allow** keeps it open for the chat, the repository or every repository, until you revoke it in Settings, Agent access.
-The command still runs in the sandbox, and a folder you open keeps its git hooks, git config, `.claude/settings.json`, `.mcp.json` and program folders such as `~/.cargo/bin` closed, so `brew install` and `cargo install` ask to run outside.
+The command still runs in the sandbox, and a folder you open keeps its git hooks, git config, `.claude/settings.json`, `.mcp.json` and program folders such as `~/.cargo/bin` closed, so `brew install` and `cargo install` wait for you to run them outside.
 Malini never offers your files in those folders, your credentials or a folder that holds them, its own data, the workstream or a folder every app shares.
 A Chrome that a command starts in the sandbox needs `--no-sandbox`, and opening folders does not change that, so the agent hears it and uses Malini's browser to look at pages.
-An agent that asks to leave before it tries a command in the sandbox goes back to try it there first, without a card, since what you opened may be all it needs.
+An agent that asks to leave before it tries a command in the sandbox runs it there first, without a card, since what you opened may be all it needs.
 
-When Malini sees nothing it can open, the chat asks to run the command outside instead.
-**Allow for this chat** runs every later one in that chat outside without asking, after a restart too, until you revoke it in Settings, Agent access, and a new chat asks again.
+When Malini sees nothing it can open, it keeps the command in the sandbox without asking, and the agent carries on with the rest of the task.
+Under the turn's report, **Kept in the sandbox** lists each such command with **Run outside**.
+It runs the command in the workstream outside the sandbox, where it can read and change anything on your Mac, shows its output there, and the agent reads that output with your next prompt.
+A chat you let out before with **Allow for this chat** runs every command outside without asking until you revoke it in Settings, Agent access.
 **Full access** runs it outside without asking.
-An approval lets out that one call: a command inside the sandbox cannot let itself out.
+A command inside the sandbox cannot let itself out.
 
 ## Reports
 

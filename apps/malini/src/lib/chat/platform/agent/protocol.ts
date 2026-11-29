@@ -309,6 +309,7 @@ export type BridgeEvent =
 			parentToolCallId?: string;
 			error: string;
 			autoModeReason?: string;
+			keptInSandbox?: boolean;
 			ts?: number;
 	  }
 	| {
@@ -815,6 +816,7 @@ export function decodeBridgeEvent(value: unknown): Decoded<BridgeEvent> {
 					...optional('parentToolCallId', f.optionalString('parentToolCallId')),
 					error: f.string('error'),
 					...optional('autoModeReason', f.optionalString('autoModeReason')),
+					...optional('keptInSandbox', f.optionalBoolean('keptInSandbox')),
 					...optional('ts', f.optionalNumber('ts')),
 				});
 			case 'command.completed':

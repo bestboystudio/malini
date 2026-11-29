@@ -42,6 +42,7 @@ export type ToolAggregate = {
 	status: 'running' | 'completed' | 'failed';
 	error?: string;
 	autoModeReason?: string;
+	keptInSandbox?: true;
 };
 
 export function stableToolKey(
@@ -367,11 +368,12 @@ export function outlivesHandoff(tool: ToolAggregate, carried: ReadonlySet<string
 const TOOL_USE_ERROR_WRAPPER = /^\s*<tool_use_error>([\s\S]*)<\/tool_use_error>\s*$/u;
 
 export function toolFailure(
-	event: Readonly<{ error: string; autoModeReason?: string }>,
-): Pick<ToolAggregate, 'error' | 'autoModeReason'> {
+	event: Readonly<{ error: string; autoModeReason?: string; keptInSandbox?: boolean }>,
+): Pick<ToolAggregate, 'error' | 'autoModeReason' | 'keptInSandbox'> {
 	return {
 		error: event.error.replace(TOOL_USE_ERROR_WRAPPER, '$1'),
 		...(event.autoModeReason ? { autoModeReason: event.autoModeReason } : {}),
+		...(event.keptInSandbox ? { keptInSandbox: true } : {}),
 	};
 }
 

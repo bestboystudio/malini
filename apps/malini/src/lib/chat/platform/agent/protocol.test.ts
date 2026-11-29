@@ -194,6 +194,12 @@ describe('event frames', () => {
 		});
 	});
 
+	it('keeps that Malini kept a failed call in its sandbox', () => {
+		const kept = { type: 'tool.failed', runId: 'r', name: 'Bash', error: 'x', keptInSandbox: true };
+
+		expect(decode(kept)).toEqual(kept);
+	});
+
 	it('keeps that auto mode could not check a call it asks about', () => {
 		const unchecked = {
 			type: 'approval.requested',

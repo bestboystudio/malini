@@ -67,6 +67,7 @@ export type AgentEvent =
 			parentToolCallId?: string;
 			error: string;
 			autoModeReason?: string;
+			keptInSandbox?: boolean;
 			ts?: number;
 	  }
 	| {

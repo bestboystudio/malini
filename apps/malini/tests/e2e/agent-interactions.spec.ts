@@ -80,6 +80,49 @@ test('a permission request waits for the user, hands the agent their decision, a
 	}
 });
 
+test('a command the sandbox keeps asks nothing, waits under the report with Run outside, and the agent reads what it printed outside', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-sandbox-kept-ws',
+			'Sandbox kept workstream',
+		);
+		await openWorkstream(page, workstreamId);
+
+		await sendPrompt(page, 'SANDBOX_KEPT');
+		await expectAssistantReply(page);
+		await expect(page.getByRole('group', { name: 'Permission decision' })).toHaveCount(0);
+		const kept = page.getByRole('region', { name: 'Kept in the sandbox' });
+		await expect(kept).toContainText('echo "315 of 315 pass"');
+		await openActivityGroups(page);
+		await expect(page.getByTestId('tool-blocked')).toHaveText('kept in the sandbox');
+		await captureFlow(app, 'sandbox-kept');
+
+		await kept.getByRole('button', { name: /^Run .* outside the sandbox$/u }).click();
+		await expect(kept.getByRole('log', { name: 'Output' })).toContainText('315 of 315 pass', {
+			timeout: 20_000,
+		});
+		await expect(kept.getByTestId('shell-run-status')).toHaveText('exit 0');
+		await expect(kept.getByRole('button', { name: /outside the sandbox$/u })).toHaveCount(0);
+		await captureFlow(app, 'sandbox-kept-ran-outside');
+
+		await sendPrompt(page, 'ECHO_SHELL_RUNS what did it print?');
+		await expect(page.getByTestId('chat-message-bubble').last()).toContainText(
+			'You ran: exited 0 315 of 315 pass',
+			{ timeout: 30_000 },
+		);
+
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
 test('a command that asks to leave the sandbox can be allowed for the rest of the chat, listed in Settings until revoked', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();

@@ -149,10 +149,14 @@ export function failureSpans(text: string): readonly FailureSpan[] {
 		.filter((span) => span.text !== '');
 }
 
-export function blockedLabel(autoModeReason: string): string {
-	return autoModeReason === 'Classifier unavailable'
+export function blockedLabel(
+	tool: Readonly<{ autoModeReason?: string; keptInSandbox?: true }>,
+): string | null {
+	if (tool.keptInSandbox) return 'kept in the sandbox';
+	if (tool.autoModeReason === undefined) return null;
+	return tool.autoModeReason === 'Classifier unavailable'
 		? 'not checked'
-		: `blocked · ${autoModeReason}`;
+		: `blocked · ${tool.autoModeReason}`;
 }
 
 export function shellExitCode(error: string | null | undefined): number | null {

@@ -123,8 +123,10 @@ const RETRY_BLOCKED_CALL = {
 	hookSpecificOutput: { hookEventName: 'PermissionDenied', retry: true },
 } as const;
 const QUIET_REWRITE_RETRIES = 3;
-const RUN_IT_INSIDE_FIRST =
-	'Malini has not seen this command run in its sandbox in this chat. Run it again without dangerouslyDisableSandbox: the sandbox may allow what it needs now, and when it blocks something, Malini asks the user to open just that.';
+const RAN_INSIDE_FIRST =
+	'Malini ran this command in its sandbox, since it has not seen it run there in this chat. When it failed because of the sandbox, run it again with `dangerouslyDisableSandbox: true`.';
+const KEPT_IN_THE_SANDBOX =
+	"Malini kept this command in its sandbox, since the sandbox blocked nothing Malini can open for it. The user gets a Run outside button for it in this chat, and Malini hands you its output with the user's next prompt. Carry on with the rest of the task without it, and say in your report what it did not check.";
 const KEPT_BLOCKED_MESSAGE =
 	'The user kept this call blocked. Carry on with the rest of the task without it.';
 const PLAN_HANDOFF_MESSAGE =
@@ -265,6 +267,7 @@ export class ClaudeSession implements ProviderHandle {
 	readonly #blocked = new Map<string, Blocked>();
 	readonly #told = new Set<string>();
 	readonly #needs = new Map<string, readonly SandboxGrant[]>();
+	readonly #ranInside = new Set<string>();
 	readonly #commands = new Map<string, { started: number; release: () => void }>();
 	#places: SandboxPlaces | null = null;
 	#grants: readonly SandboxGrant[] = [];
@@ -1015,9 +1018,17 @@ export class ClaudeSession implements ProviderHandle {
 			const leaving = leavesTheSandbox(toolName, input);
 			const command = String(input['command']);
 			const blocked = leaving ? this.#grantable(command) : [];
-			if (leaving && blocked.length === 0 && this.#places && !this.#needs.has(command)) {
-				keepLatest(this.#needs, command, [], MAX_COMMANDS);
-				return { behavior: 'deny', message: RUN_IT_INSIDE_FIRST };
+			if (leaving && blocked.length === 0 && this.#places) {
+				if (!this.#needs.has(command)) {
+					keepLatest(this.#needs, command, [], MAX_COMMANDS);
+					this.#ranInside.add(toolCallId);
+					return {
+						behavior: 'allow',
+						updatedInput: { ...input, dangerouslyDisableSandbox: false },
+					};
+				}
+				this.#active?.transcript.markKeptInSandbox(toolCallId);
+				return { behavior: 'deny', message: KEPT_IN_THE_SANDBOX };
 			}
 			const resolution = await this.#interactions.requestApproval({
 				runId,
@@ -1229,6 +1240,7 @@ export class ClaudeSession implements ProviderHandle {
 			const running = this.#commands.get(input.tool_use_id);
 			this.#commands.delete(input.tool_use_id);
 			running?.release();
+			const ranInside = this.#ranInside.delete(input.tool_use_id);
 			const toolInput = isRecord(input.tool_input) ? input.tool_input : {};
 			const command = toolInput['command'];
 			const inside =
@@ -1252,7 +1264,12 @@ export class ClaudeSession implements ProviderHandle {
 				this.#told.add(key);
 				return told && event === 'PostToolUse' ? [] : [denial];
 			});
-			const additionalContext = sandboxBlockedContext(reported);
+			const additionalContext = [
+				ranInside ? RAN_INSIDE_FIRST : null,
+				sandboxBlockedContext(reported),
+			]
+				.filter((note) => note !== null)
+				.join('\n');
 			if (!additionalContext) return {};
 			return {
 				hookSpecificOutput:
