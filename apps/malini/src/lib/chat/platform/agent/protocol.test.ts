@@ -194,10 +194,12 @@ describe('event frames', () => {
 		});
 	});
 
-	it('keeps that Malini kept a failed call in its sandbox', () => {
-		const kept = { type: 'tool.failed', runId: 'r', name: 'Bash', error: 'x', keptInSandbox: true };
+	it('keeps where Malini ran a call that asked to leave its sandbox', () => {
+		const kept = { type: 'tool.failed', runId: 'r', name: 'Bash', error: 'x', sandbox: 'kept' };
+		const inside = { type: 'tool.completed', runId: 'r', name: 'Bash', sandbox: 'inside' };
 
 		expect(decode(kept)).toEqual(kept);
+		expect(decode(inside)).toEqual(inside);
 	});
 
 	it('keeps that auto mode could not check a call it asks about', () => {

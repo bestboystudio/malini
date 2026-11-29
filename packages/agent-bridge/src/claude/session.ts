@@ -1022,12 +1022,13 @@ export class ClaudeSession implements ProviderHandle {
 				if (!this.#needs.has(command)) {
 					keepLatest(this.#needs, command, [], MAX_COMMANDS);
 					this.#ranInside.add(toolCallId);
+					this.#active?.transcript.markSandbox(toolCallId, 'inside');
 					return {
 						behavior: 'allow',
 						updatedInput: { ...input, dangerouslyDisableSandbox: false },
 					};
 				}
-				this.#active?.transcript.markKeptInSandbox(toolCallId);
+				this.#active?.transcript.markSandbox(toolCallId, 'kept');
 				return { behavior: 'deny', message: KEPT_IN_THE_SANDBOX };
 			}
 			const resolution = await this.#interactions.requestApproval({

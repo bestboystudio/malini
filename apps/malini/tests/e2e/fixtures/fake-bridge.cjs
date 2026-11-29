@@ -1360,7 +1360,11 @@ const respond = async (sessionId, runId, prompt) => {
 			runId,
 			name: 'Bash',
 			toolCallId: 'inside-1',
-			input: { command },
+			input: {
+				command,
+				description: 'Run the suite outside the sandbox',
+				dangerouslyDisableSandbox: true,
+			},
 		});
 		event({
 			type: 'tool.failed',
@@ -1368,6 +1372,7 @@ const respond = async (sessionId, runId, prompt) => {
 			name: 'Bash',
 			toolCallId: 'inside-1',
 			error: 'Exit code 1\n314 of 315 pass',
+			sandbox: 'inside',
 		});
 		event({
 			type: 'tool.started',
@@ -1382,7 +1387,7 @@ const respond = async (sessionId, runId, prompt) => {
 			name: 'Bash',
 			toolCallId: 'kept-1',
 			error: 'Malini kept this command in its sandbox.',
-			keptInSandbox: true,
+			sandbox: 'kept',
 		});
 		return completeRun(sessionId, runId, 'done', [], [], '\n\nOne test needs Core Audio.');
 	}

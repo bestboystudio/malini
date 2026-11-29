@@ -58,7 +58,7 @@ export type KeptCommand = Readonly<{ command: string; toolCallId: string }>;
 export function keptCommands(items: readonly RunTimelineItem[]): KeptCommand[] {
 	const kept = new Map<string, string>();
 	for (const item of items) {
-		if (item.kind !== 'tool' || !item.tool.keptInSandbox || !item.tool.toolCallId) continue;
+		if (item.kind !== 'tool' || item.tool.sandbox !== 'kept' || !item.tool.toolCallId) continue;
 		const command = commandFromTool(item);
 		if (command !== null) kept.set(command, item.tool.toolCallId);
 	}

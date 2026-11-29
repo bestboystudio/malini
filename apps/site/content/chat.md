@@ -257,6 +257,7 @@ The command still runs in the sandbox, and a folder you open keeps its git hooks
 Malini never offers your files in those folders, your credentials or a folder that holds them, its own data, the workstream or a folder every app shares.
 A Chrome that a command starts in the sandbox needs `--no-sandbox`, and opening folders does not change that, so the agent hears it and uses Malini's browser to look at pages.
 An agent that asks to leave before it tries a command in the sandbox runs it there first, without a card, since what you opened may be all it needs.
+Its row says `ran in the sandbox`, whatever the agent wrote about it.
 
 When Malini sees nothing it can open, it keeps the command in the sandbox without asking, and the agent carries on with the rest of the task.
 Under the turn's report, **Kept in the sandbox** lists each such command with **Run outside**.

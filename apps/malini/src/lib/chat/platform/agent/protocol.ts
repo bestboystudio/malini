@@ -297,6 +297,7 @@ export type BridgeEvent =
 			runId: string;
 			name: string;
 			output?: unknown;
+			sandbox?: 'kept' | 'inside';
 			toolCallId?: string;
 			parentToolCallId?: string;
 			ts?: number;
@@ -309,7 +310,7 @@ export type BridgeEvent =
 			parentToolCallId?: string;
 			error: string;
 			autoModeReason?: string;
-			keptInSandbox?: boolean;
+			sandbox?: 'kept' | 'inside';
 			ts?: number;
 	  }
 	| {
@@ -635,6 +636,12 @@ function runFailure(value: Record<string, unknown> | undefined): RunFailure | un
 	};
 }
 
+function toolSandbox(f: Fields): 'kept' | 'inside' | undefined {
+	const sandbox = f.optionalString('sandbox');
+	if (sandbox === undefined || sandbox === 'kept' || sandbox === 'inside') return sandbox;
+	throw new BridgeProtocolError('bad-frame', `unknown sandbox place \`${sandbox}\``);
+}
+
 function optional<T>(key: string, value: T | undefined): Record<string, T> {
 	const fields: Record<string, T> = {};
 	if (value !== undefined) fields[key] = value;
@@ -803,6 +810,7 @@ export function decodeBridgeEvent(value: unknown): Decoded<BridgeEvent> {
 					runId: f.string('runId'),
 					name: f.string('name'),
 					...optional('output', f.optionalValue('output')),
+					...optional('sandbox', toolSandbox(f)),
 					...optional('toolCallId', f.optionalString('toolCallId')),
 					...optional('parentToolCallId', f.optionalString('parentToolCallId')),
 					...optional('ts', f.optionalNumber('ts')),
@@ -816,7 +824,7 @@ export function decodeBridgeEvent(value: unknown): Decoded<BridgeEvent> {
 					...optional('parentToolCallId', f.optionalString('parentToolCallId')),
 					error: f.string('error'),
 					...optional('autoModeReason', f.optionalString('autoModeReason')),
-					...optional('keptInSandbox', f.optionalBoolean('keptInSandbox')),
+					...optional('sandbox', toolSandbox(f)),
 					...optional('ts', f.optionalNumber('ts')),
 				});
 			case 'command.completed':

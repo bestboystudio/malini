@@ -9,7 +9,7 @@ import type {
 	SDKTaskProgressMessage,
 	SDKTaskStartedMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentEvent, BackgroundTask, BackgroundTaskKind } from '../types.js';
+import type { AgentEvent, BackgroundTask, BackgroundTaskKind, ToolSandbox } from '../types.js';
 import { isRecord } from '../type-guards.js';
 import { endsWithReport } from './instructions.js';
 import { AUTO_MODE_UNAVAILABLE, autoModeCategory } from './permissions.js';
@@ -37,7 +37,7 @@ export class ClaudeTranscript {
 	#heldReply: AssistantMessage | null = null;
 	readonly #toolNames = new Map<string, { name: string; input: unknown }>();
 	readonly #autoModeBlocks = new Map<string, string>();
-	readonly #keptInSandbox = new Set<string>();
+	readonly #sandbox = new Map<string, ToolSandbox>();
 	readonly #failureNotes = new Map<string, string>();
 	readonly #streamBlocks = new Map<number, StreamBlock>();
 	readonly #unsettledBlocks = new Map<string, StreamBlock>();
@@ -144,8 +144,8 @@ export class ClaudeTranscript {
 		this.#autoModeBlocks.set(toolCallId, AUTO_MODE_UNAVAILABLE);
 	}
 
-	markKeptInSandbox(toolCallId: string): void {
-		this.#keptInSandbox.add(toolCallId);
+	markSandbox(toolCallId: string, sandbox: ToolSandbox): void {
+		this.#sandbox.set(toolCallId, sandbox);
 	}
 
 	noteFailure(toolCallId: string, note: string): void {
@@ -591,7 +591,8 @@ export class ClaudeTranscript {
 			const parent = parentToolUseId ? { parentToolCallId: parentToolUseId } : {};
 			const autoModeReason = this.#autoModeBlocks.get(toolCallId);
 			this.#autoModeBlocks.delete(toolCallId);
-			const keptInSandbox = this.#keptInSandbox.delete(toolCallId);
+			const sandbox = this.#sandbox.get(toolCallId);
+			this.#sandbox.delete(toolCallId);
 			const note = this.#failureNotes.get(toolCallId);
 			this.#failureNotes.delete(toolCallId);
 			if (block['is_error'] === true && !handedOffPlan) {
@@ -602,7 +603,7 @@ export class ClaudeTranscript {
 					toolCallId,
 					error: note ?? (output || `${name} failed`),
 					...(autoModeReason ? { autoModeReason } : {}),
-					...(keptInSandbox ? { keptInSandbox } : {}),
+					...(sandbox ? { sandbox } : {}),
 					...parent,
 				});
 			} else {
@@ -612,12 +613,13 @@ export class ClaudeTranscript {
 					name,
 					output,
 					toolCallId,
+					...(sandbox ? { sandbox } : {}),
 					...parent,
 				});
 				const path = editedPath(name, tool?.input);
 				if (path) this.#emit({ type: 'file.changed', runId: this.#runId, path, ...parent });
 			}
-			if (name === 'Bash' && !autoModeReason && !keptInSandbox && isRecord(tool?.input)) {
+			if (name === 'Bash' && !autoModeReason && sandbox !== 'kept' && isRecord(tool?.input)) {
 				const command = tool.input['command'];
 				if (typeof command === 'string') {
 					this.#emit({

@@ -20,6 +20,8 @@ export type RunFailure = {
 	status?: number;
 };
 
+export type ToolSandbox = 'kept' | 'inside';
+
 export type AgentEvent =
 	| { type: 'run.started'; runId: string; sessionId: string }
 	| { type: 'user.message'; runId: string; text: string }
@@ -61,6 +63,7 @@ export type AgentEvent =
 			runId: string;
 			name: string;
 			output?: unknown;
+			sandbox?: ToolSandbox;
 			toolCallId?: string;
 			parentToolCallId?: string;
 			ts?: number;
@@ -73,7 +76,7 @@ export type AgentEvent =
 			parentToolCallId?: string;
 			error: string;
 			autoModeReason?: string;
-			keptInSandbox?: boolean;
+			sandbox?: ToolSandbox;
 			ts?: number;
 	  }
 	| {

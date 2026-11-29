@@ -32,6 +32,7 @@
 		fullOutput?: FullToolOutput | null;
 		onloadfulloutput?: (() => void) | undefined;
 		blocked?: string | null;
+		ranInSandbox?: boolean;
 	}
 
 	let {
@@ -47,6 +48,7 @@
 		fullOutput = null,
 		onloadfulloutput,
 		blocked = null,
+		ranInSandbox = false,
 	}: Props = $props();
 	let expanded = $state(false);
 
@@ -109,10 +111,21 @@
 			>
 				{blocked}
 			</span>
-		{:else if exitLabel}
-			<span class="text-3xs text-error-content shrink-0 font-mono tabular-nums" in:revealFade>
-				{exitLabel}
-			</span>
+		{:else}
+			{#if ranInSandbox}
+				<span
+					class="text-3xs text-fg-tertiary/70 shrink-0 font-mono"
+					data-testid="tool-ran-in-sandbox"
+					in:revealFade
+				>
+					ran in the sandbox
+				</span>
+			{/if}
+			{#if exitLabel}
+				<span class="text-3xs text-error-content shrink-0 font-mono tabular-nums" in:revealFade>
+					{exitLabel}
+				</span>
+			{/if}
 		{/if}
 	</Button>
 

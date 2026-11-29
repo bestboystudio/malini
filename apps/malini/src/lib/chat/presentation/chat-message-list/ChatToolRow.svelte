@@ -39,6 +39,7 @@
 	const drawAsCommand = $derived(everCommand || isCommandTool(item));
 	const waiting = $derived(item.tool.status === 'running' && transcript.waitingForUser);
 	const blocked = $derived(blockedLabel(item.tool));
+	const ranInSandbox = $derived(item.tool.sandbox === 'inside');
 	const outputLength = $derived(truncatedOutputLength(item.tool));
 	const toolCallId = $derived(item.tool.toolCallId ?? null);
 	const fullOutput = $derived(
@@ -61,6 +62,7 @@
 			output={item.tool.output}
 			error={item.tool.error ?? null}
 			{blocked}
+			{ranInSandbox}
 			{outputLength}
 			{fullOutput}
 			onloadfulloutput={toolCallId === null ? undefined : loadFullOutput}

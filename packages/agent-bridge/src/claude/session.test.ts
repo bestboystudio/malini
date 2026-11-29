@@ -257,7 +257,10 @@ function bashCall(
 	return copy;
 }
 
-function rejected(toolUseId: string): SDKMessage {
+function failedTool(
+	toolUseId: string,
+	content = "The user doesn't want to proceed with this tool use.",
+): SDKMessage {
 	return {
 		type: 'user',
 		message: {
@@ -267,7 +270,7 @@ function rejected(toolUseId: string): SDKMessage {
 					type: 'tool_result',
 					tool_use_id: toolUseId,
 					is_error: true,
-					content: "The user doesn't want to proceed with this tool use.",
+					content,
 				},
 			],
 		},
@@ -1557,6 +1560,7 @@ describe('ClaudeSession', () => {
 	});
 
 	it('runs an exit in the sandbox when Malini never saw that command run there, and says so', async () => {
+		const script = recordedScript('readAndBash');
 		const leaving = { command: 'docker ps', dangerouslyDisableSandbox: true };
 		const hook = {
 			session_id: READ_AND_BASH_SESSION,
@@ -1567,6 +1571,8 @@ describe('ClaudeSession', () => {
 		};
 		const { session, claude, events } = harness([
 			[
+				...script.slice(0, 1),
+				bashCall(script, 'toolu_unseen', leaving),
 				{ hook: { ...hook, hook_event_name: 'PreToolUse', tool_input: leaving } },
 				askedToLeave('docker ps', 'toolu_unseen'),
 				{
@@ -1577,7 +1583,8 @@ describe('ClaudeSession', () => {
 						error: 'Exit code 1',
 					},
 				},
-				...recordedScript('readAndBash'),
+				failedTool('toolu_unseen', 'Exit code 1'),
+				...script.slice(1),
 			],
 		]);
 
@@ -1596,6 +1603,12 @@ describe('ClaudeSession', () => {
 				additionalContext: expect.stringContaining('Malini ran this command in its sandbox'),
 			},
 		});
+		expect(ofType(events, 'tool.failed')).toMatchObject([
+			{ toolCallId: 'toolu_unseen', sandbox: 'inside' },
+		]);
+		expect(ofType(events, 'command.completed').map(({ command }) => command)).toContain(
+			'docker ps',
+		);
 	});
 
 	it('keeps a repeated exit in the sandbox without a card when it blocked nothing Malini can open', async () => {
@@ -1607,7 +1620,7 @@ describe('ClaudeSession', () => {
 				...script.slice(0, 1),
 				bashCall(script, 'toolu_kept', leaving),
 				askedToLeave('pnpm test:e2e', 'toolu_kept'),
-				rejected('toolu_kept'),
+				failedTool('toolu_kept'),
 				...script.slice(1),
 			],
 		]);
@@ -1620,7 +1633,7 @@ describe('ClaudeSession', () => {
 		expect(claude.runs[0]?.interrupted).toBe(false);
 		expect(ofType(events, 'approval.requested')).toEqual([]);
 		expect(ofType(events, 'tool.failed')).toMatchObject([
-			{ toolCallId: 'toolu_kept', keptInSandbox: true },
+			{ toolCallId: 'toolu_kept', sandbox: 'kept' },
 		]);
 		expect(ofType(events, 'command.completed').map(({ command }) => command)).not.toContain(
 			'pnpm test:e2e',
@@ -2691,7 +2704,7 @@ describe('ClaudeSession', () => {
 					...script.slice(0, launched + 1),
 					foregroundSleep(script),
 					'wait-for-interrupt',
-					rejected(SLEEP_TOOL),
+					failedTool(SLEEP_TOOL),
 					{ ...recordedSuccess(script), is_error: true, result: '' },
 					'wait-for-prompt',
 					...script.slice(launched + 1),

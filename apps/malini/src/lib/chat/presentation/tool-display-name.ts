@@ -1,5 +1,6 @@
 import { toolTarget } from '$lib/chat/domain/tool-target';
 import { mcpServerDisplayName, withoutPluginPrefix } from '$lib/chat/domain/mcp-server';
+import type { ToolSandbox } from '$lib/chat/domain/events';
 import {
 	isMaliniAction,
 	maliniToolApproval,
@@ -150,9 +151,9 @@ export function failureSpans(text: string): readonly FailureSpan[] {
 }
 
 export function blockedLabel(
-	tool: Readonly<{ autoModeReason?: string; keptInSandbox?: true }>,
+	tool: Readonly<{ autoModeReason?: string; sandbox?: ToolSandbox }>,
 ): string | null {
-	if (tool.keptInSandbox) return 'kept in the sandbox';
+	if (tool.sandbox === 'kept') return 'kept in the sandbox';
 	if (tool.autoModeReason === undefined) return null;
 	return tool.autoModeReason === 'Classifier unavailable'
 		? 'not checked'

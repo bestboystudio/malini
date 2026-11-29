@@ -101,6 +101,11 @@ test('a command the sandbox keeps asks nothing, waits under the report with Run 
 		await expect(kept).toContainText('echo "315 of 315 pass"');
 		await openActivityGroups(page);
 		await expect(page.getByTestId('tool-blocked')).toHaveText('kept in the sandbox');
+		await expect(
+			page
+				.getByRole('button', { name: 'Expand output for Run the suite outside the sandbox' })
+				.getByTestId('tool-ran-in-sandbox'),
+		).toHaveText('ran in the sandbox');
 		await captureFlow(app, 'sandbox-kept');
 
 		await kept.getByRole('button', { name: /^Run .* outside the sandbox$/u }).click();
