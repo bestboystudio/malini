@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { app, nativeImage, type BrowserWindow } from 'electron';
+import { app, nativeImage, webContents, type BrowserWindow } from 'electron';
 import { DEFAULT_BROWSER_PROFILE } from '$contract/browser';
 import {
 	BROWSER_RESIZE_REQUESTED_CHANNEL,
@@ -10,11 +10,12 @@ import {
 	CHAT_AGENT_EVENT_CHANNEL,
 	REPOSITORIES_WORKSTREAM_REMOVED_CHANNEL,
 } from '$contract/events';
+import type { FocusLeftWindow, FocusLossArgs, ViewChange } from '$contract/system';
 import type { MainContext } from '$main/context';
 import { resolveWorkstreamCheckoutCanonical } from '$main/git/paths';
 import { listElementThreads, threadWorkstreamId } from '$lib/chat/chat.platform';
 import { getWorkstream, listWorkstreams } from '$shared/repositories/repositories.platform';
-import type { BrowserPlatform } from '../browser.platform';
+import type { BrowserModule } from '../browser.platform';
 import { readBounds, readBrowserProfile, readPick, readRequestId, readTab, readUrl } from './args';
 import {
 	answerPermissionRequests,
@@ -24,6 +25,8 @@ import {
 	createElectronView,
 	watchRendererReset,
 } from './electron-view';
+import { focusHolder, focusThief, viewChanges } from './focus-holder';
+import type { PageView } from './page';
 import { pageStills } from './page-stills';
 import { browserProfileInheritance } from './profiles';
 import { movesPin, startElementThread, threadPin } from './threads';
@@ -34,11 +37,12 @@ export interface BrowserDeps {
 	getMainWindow(): BrowserWindow | null;
 }
 
-export function registerBrowser(context: MainContext, deps: BrowserDeps): BrowserPlatform {
+export function registerBrowser(context: MainContext, deps: BrowserDeps): BrowserModule {
 	const { commands, events, db, checkoutsRoot, appDataRoot } = context;
 	const worktree = (workstreamId: string): string =>
 		resolveWorkstreamCheckoutCanonical(checkoutsRoot, workstreamId);
-	const stills = pageStills(join(appDataRoot, 'page-stills'), deps.getMainWindow);
+	const changes = viewChanges();
+	const stills = pageStills(join(appDataRoot, 'page-stills'), deps.getMainWindow, changes.note);
 	const serveFiles = serveWorktreeFiles((host) => {
 		const workstream = listWorkstreams(db).find(({ id }) => id.toLowerCase() === host);
 		try {
@@ -59,7 +63,8 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 	const views = new BrowserViews<BrowserWindow>({
 		getMainWindow: deps.getMainWindow,
 		onScreen: (window) => !app.isHidden() && !window.isMinimized(),
-		createView: (events, profile) => createElectronView(events, sessionFor(profile)),
+		createView: (events, profile) =>
+			noted(createElectronView(events, sessionFor(profile)), changes.note),
 		imageFromPng: (png) => nativeImage.createFromBuffer(png),
 		watchRendererReset,
 		workstreamExists: (workstreamId) => getWorkstream(db, workstreamId) !== null,
@@ -120,5 +125,47 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 		if (workstreamId) views.showThreads(workstreamId);
 	});
 
-	return views;
+	const focusLoss = ({ blurredAt, userMayHaveLeft }: FocusLossArgs): FocusLeftWindow | null => {
+		const window = deps.getMainWindow();
+		if (!window || window.isDestroyed()) return null;
+		const holder = focusHolder({
+			windowFocused: window.isFocused(),
+			focused: webContents.getFocusedWebContents(),
+			renderer: window.webContents,
+			devtools: window.webContents.devToolsWebContents,
+			isStill: stills.holds,
+			heldByUser: (contents) => views.heldByUser(contents),
+		});
+		const thief = focusThief(holder, userMayHaveLeft);
+		return thief === null
+			? null
+			: { cause: `window_to_${thief}`, after: changes.before(blurredAt) };
+	};
+
+	return { platform: views, focusLoss };
+}
+
+function noted(
+	view: PageView<BrowserWindow>,
+	note: (change: ViewChange) => void,
+): PageView<BrowserWindow> {
+	return {
+		...view,
+		placeIn: (window, layer) => {
+			note(layer === 'front' ? 'view_front' : 'view_back');
+			view.placeIn(window, layer);
+		},
+		setVisible: (visible) => {
+			note(visible ? 'view_shown' : 'view_hidden');
+			view.setVisible(visible);
+		},
+		removeFrom: (window) => {
+			note('view_removed');
+			view.removeFrom(window);
+		},
+		close: () => {
+			note('view_closed');
+			view.close();
+		},
+	};
 }

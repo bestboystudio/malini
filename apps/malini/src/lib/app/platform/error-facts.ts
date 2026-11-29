@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { CHECKOUT_FINDINGS } from '$contract/repositories';
+import { VIEW_CHANGES } from '$contract/system';
 import type { ErrorFacts } from '$main/errors';
 import {
 	GH_SAID,
@@ -24,6 +25,8 @@ const CLOSED_FACTS: ReadonlyMap<string, FactCheck> = new Map<string, FactCheck>(
 	['finding', oneOf(CHECKOUT_FINDINGS)],
 	['exit', (value) => Number.isInteger(value)],
 	['template', (value) => typeof value === 'string' && isGitMessageTemplate(value)],
+	['view_change', oneOf(VIEW_CHANGES)],
+	['view_change_ms', (value) => Number.isInteger(value)],
 ]);
 
 export function sendableFacts(facts: ErrorFacts): ErrorFacts {

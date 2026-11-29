@@ -95,6 +95,31 @@ export const USAGE_STEPS = {
 	],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
+export const FOCUS_THIEVES = ['still', 'view', 'none', 'app'] as const;
+
+export type FocusThief = (typeof FOCUS_THIEVES)[number];
+
+export const VIEW_CHANGES = [
+	'still_added',
+	'still_shot',
+	'still_removed',
+	'view_front',
+	'view_back',
+	'view_shown',
+	'view_hidden',
+	'view_removed',
+	'view_closed',
+] as const;
+
+export type ViewChange = (typeof VIEW_CHANGES)[number];
+
+export type FocusLossArgs = Readonly<{ blurredAt: number; userMayHaveLeft: boolean }>;
+
+export type FocusLeftWindow = Readonly<{
+	cause: `window_to_${FocusThief}`;
+	after: Readonly<{ change: ViewChange; ms: number }> | null;
+}>;
+
 export type UsageStepName = keyof typeof USAGE_STEPS;
 
 export type UsageStepValue<Step extends UsageStepName> = (typeof USAGE_STEPS)[Step][number];

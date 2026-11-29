@@ -15,6 +15,7 @@ import type {
 	ThemeMode,
 	UnreadChatsArgs,
 } from '$contract/commands';
+import type { FocusLeftWindow, FocusLossArgs } from '$contract/system';
 import { CONTRACT_REFERENCE } from '$contract/contract-reference.generated';
 import { APP_STARTED_CHANNEL } from '$contract/events';
 import type { MainContext } from '$main/context';
@@ -60,6 +61,7 @@ export interface AppDeps {
 	readonly usageAccount?: () => Promise<string | null>;
 	readonly profilePublished?: () => boolean;
 	readonly freshInstall?: boolean;
+	readonly focusLoss?: (args: FocusLossArgs) => FocusLeftWindow | null;
 }
 
 export function registerApp(context: MainContext, deps: AppDeps): AppPlatform {
@@ -79,6 +81,15 @@ export function registerApp(context: MainContext, deps: AppDeps): AppPlatform {
 		if (!isUsageStep(args))
 			throw new AppError('invalid-argument', 'invalid args: not a usage step');
 		usageData.step(args);
+	});
+	context.commands.define('app.report-focus-loss', (args: unknown): FocusLeftWindow | null => {
+		const loss =
+			deps.focusLoss?.({
+				blurredAt: requireNumber(args, 'blurredAt'),
+				userMayHaveLeft: requireBoolean(args, 'userMayHaveLeft'),
+			}) ?? null;
+		if (loss) usageData.focusLeftWindow(loss);
+		return loss;
 	});
 	context.commands.define('app.problem-report', () => readProblemReport(context, new Date()));
 	context.commands.define('app.report-problem', (args: unknown) => reportProblem(args));
@@ -326,6 +337,13 @@ function requireString(args: unknown, key: string): string {
 	const value = typeof args === 'object' && args !== null ? Reflect.get(args, key) : undefined;
 	if (typeof value !== 'string')
 		throw new AppError('invalid-argument', `invalid args: \`${key}\` must be a string`);
+	return value;
+}
+
+function requireNumber(args: unknown, key: string): number {
+	const value = typeof args === 'object' && args !== null ? Reflect.get(args, key) : undefined;
+	if (typeof value !== 'number' || !Number.isFinite(value))
+		throw new AppError('invalid-argument', `invalid args: \`${key}\` must be a number`);
 	return value;
 }
 

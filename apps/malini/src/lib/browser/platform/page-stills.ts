@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { nativeTheme, WebContentsView, type BrowserWindow } from 'electron';
+import type { ViewChange } from '$contract/system';
 import { captureFrame, within } from './automation';
 import { MALINI_WORLD_ID } from './page';
 
@@ -17,9 +18,17 @@ const SETTLE = 'document.fonts.ready.then(() => new Promise((done) => setTimeout
 export type PageStills = Readonly<{
 	still(pageUrl: string, file: string): Promise<Buffer | null>;
 	forget(workstreamId: string): Promise<void>;
+	holds(contents: unknown): boolean;
 }>;
 
-export function pageStills(root: string, getWindow: () => BrowserWindow | null): PageStills {
+type StillTrack = Readonly<{ made: WeakSet<object>; note(change: ViewChange): void }>;
+
+export function pageStills(
+	root: string,
+	getWindow: () => BrowserWindow | null,
+	note: (change: ViewChange) => void,
+): PageStills {
+	const track: StillTrack = { made: new WeakSet(), note };
 	// ponytail: one capture at a time, so a long chat fills its thumbnails one after another; run a few at once if that feels slow
 	let queue: Promise<unknown> = Promise.resolve();
 	const capturing = new Map<string, Promise<Buffer | null>>();
@@ -27,7 +36,7 @@ export function pageStills(root: string, getWindow: () => BrowserWindow | null):
 	const capture = async (path: string, pageUrl: string, turn: Promise<unknown>) => {
 		try {
 			await turn;
-			const still = await shoot(pageUrl, getWindow());
+			const still = await shoot(pageUrl, getWindow(), track);
 			if (still === null) return null;
 			await mkdir(dirname(path), { recursive: true });
 			await writeFile(path, still);
@@ -59,10 +68,16 @@ export function pageStills(root: string, getWindow: () => BrowserWindow | null):
 		},
 		forget: (workstreamId) =>
 			rm(join(root, workstreamId.toLowerCase()), { recursive: true, force: true }),
+		holds: (contents) =>
+			typeof contents === 'object' && contents !== null && track.made.has(contents),
 	};
 }
 
-async function shoot(pageUrl: string, window: BrowserWindow | null): Promise<Buffer | null> {
+async function shoot(
+	pageUrl: string,
+	window: BrowserWindow | null,
+	track: StillTrack,
+): Promise<Buffer | null> {
 	if (window === null || window.isDestroyed()) return null;
 	const view = new WebContentsView({
 		webPreferences: {
@@ -75,11 +90,13 @@ async function shoot(pageUrl: string, window: BrowserWindow | null): Promise<Buf
 		},
 	});
 	const contents = view.webContents;
+	track.made.add(contents);
 	contents.setAudioMuted(true);
 	contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 	contents.on('will-navigate', (event) => event.preventDefault());
 	view.setBounds({ x: 0, y: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT });
 	view.setVisible(false);
+	track.note('still_added');
 	window.contentView.addChildView(view, 0);
 	try {
 		await within(contents.loadURL(pageUrl), LOAD_MS);
@@ -87,9 +104,11 @@ async function shoot(pageUrl: string, window: BrowserWindow | null): Promise<Buf
 			contents.executeJavaScriptInIsolatedWorld(MALINI_WORLD_ID, [{ code: SETTLE }]),
 			SETTLE_MS,
 		);
+		track.note('still_shot');
 		const image = await captureFrame(contents);
 		return image && image.resize({ width: STILL_WIDTH, quality: 'good' }).toJPEG(STILL_QUALITY);
 	} finally {
+		track.note('still_removed');
 		if (!window.isDestroyed()) window.contentView.removeChildView(view);
 		contents.close();
 	}
