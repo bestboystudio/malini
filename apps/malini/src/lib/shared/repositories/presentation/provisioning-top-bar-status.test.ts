@@ -112,7 +112,7 @@ describe('the provisioning top bar status', () => {
 	it('sends a failed setup step to the top bar with the action of that step', () => {
 		const handlers = {
 			onCheckoutAction: vi.fn(),
-			onAutofixInstall: vi.fn(),
+			onRetryInstall: vi.fn(),
 			onDismissInstall: vi.fn(),
 		};
 		const done = {
@@ -135,7 +135,7 @@ describe('the provisioning top bar status', () => {
 			state: 'failed',
 			label: 'Install failed',
 			detail: 'ENOENT',
-			action: 'autofix-install',
+			action: 'retry-install',
 		} as const;
 
 		expect(setupStepTopBarStatus([done], 'malini/ws-a', handlers)).toBeNull();
@@ -151,18 +151,18 @@ describe('the provisioning top bar status', () => {
 		void signIn?.action?.onInvoke();
 		expect(handlers.onCheckoutAction).toHaveBeenCalledExactlyOnceWith('sign-in');
 
-		const autofix = setupStepTopBarStatus([done, install], 'malini/ws-a', handlers);
-		expect(autofix?.action?.label).toBe('Autofix');
-		void autofix?.action?.onInvoke();
-		void autofix?.secondaryAction?.onInvoke();
-		expect(handlers.onAutofixInstall).toHaveBeenCalledOnce();
+		const retry = setupStepTopBarStatus([done, install], 'malini/ws-a', handlers);
+		expect(retry?.action?.label).toBe('Retry');
+		void retry?.action?.onInvoke();
+		void retry?.secondaryAction?.onInvoke();
+		expect(handlers.onRetryInstall).toHaveBeenCalledOnce();
 		expect(handlers.onDismissInstall).toHaveBeenCalledOnce();
 	});
 
 	it('shows a checkout Malini mends as setup in progress, with the clone percent', () => {
 		const handlers = {
 			onCheckoutAction: vi.fn(),
-			onAutofixInstall: vi.fn(),
+			onRetryInstall: vi.fn(),
 			onDismissInstall: vi.fn(),
 		};
 		const mending = {

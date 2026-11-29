@@ -19,7 +19,6 @@ export class SessionSummaryMapper {
 			startedAt: raw.startedAt,
 			origin: raw.origin,
 			latestProfile: raw.latestProfile,
-			userPrompted: raw.userPrompted,
 		};
 	}
 }

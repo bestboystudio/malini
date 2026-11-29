@@ -243,7 +243,6 @@ export interface AgentSessionSummary {
 	startedAt: string;
 	origin: AgentSessionOrigin;
 	latestProfile: AgentRunProfile | null;
-	userPrompted: boolean;
 }
 
 export interface ClosedAgentSessionSummary {

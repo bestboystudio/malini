@@ -3,7 +3,7 @@
 	import type { ExtensionPanelRegistration, ExtensionWorkstream } from '@malini/extension-api';
 	import type { WorkstreamChangeTotals } from '$shared/repositories/repositories.api';
 	import { page } from '$shared/router/state';
-	import { dismissExtensionRuntimeToastCommand } from '../application/commands/dismiss-extension-runtime-toast.command';
+	import { retryExtensionRuntimeCommand } from '../application/commands/retry-extension-runtime.command';
 	import { activateExtensionsHook } from '../application/hooks/activate-extensions.hook';
 	import { extensionActivationRetryQuery } from '../application/queries/extension-activation-retry.query.svelte';
 	import { extensionPanelContextQuery } from '../application/queries/extension-panel-context.query.svelte';
@@ -22,8 +22,7 @@
 		changeTotals: WorkstreamChangeTotals | null;
 		creationContext: (workstreamId: string) => WorkstreamCreatedAutomationContext | null;
 		oncreationannounced: (workstreamId: string) => void;
-		autofixing: boolean;
-		onautofix: (workstreamId: string, said: string) => void;
+		onruntimeretry: () => void;
 		builtInPanels?: readonly ExtensionPanelRegistration[];
 		panelActions?: readonly InspectorPanelAction[];
 		tabActions?: (panelId: string, shownPanelId: string | null) => readonly InspectorPanelAction[];
@@ -38,8 +37,7 @@
 		changeTotals,
 		creationContext,
 		oncreationannounced,
-		autofixing,
-		onautofix,
+		onruntimeretry,
 		builtInPanels = [],
 		panelActions = [],
 		tabActions = () => [],
@@ -75,14 +73,12 @@
 			currentWorkstreamId: () => workstreamId,
 			creationContext: untrack(() => creationContext(nextWorkstream.id)),
 			onCreationAnnounced: oncreationannounced,
-			onAutofix: onautofix,
 		});
 	});
 
-	function autofixRuntime(): void {
-		if (!runtimeError) return;
-		dismissExtensionRuntimeToastCommand(workstreamId);
-		onautofix(workstreamId, runtimeError);
+	function onRuntimeRetry(): void {
+		retryExtensionRuntimeCommand(workstreamId);
+		onruntimeretry();
 	}
 </script>
 
@@ -94,8 +90,7 @@
 	context={panelContext}
 	{ready}
 	{runtimeError}
-	runtimeAutofixing={autofixing}
-	onruntimeautofix={autofixRuntime}
+	onruntimeretry={onRuntimeRetry}
 	{panelActions}
 	{tabActions}
 	{belowGutter}

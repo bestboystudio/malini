@@ -343,7 +343,6 @@ function hydrateSummaries(summaries: readonly ChatSessionSummary[]): void {
 			startedAt: summary.startedAt,
 			origin: summary.origin,
 			latestProfile: summary.latestProfile,
-			userPrompted: summary.userPrompted,
 		});
 	}
 }

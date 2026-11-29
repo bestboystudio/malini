@@ -11,8 +11,6 @@ import {
 	git,
 	invoke,
 	launchMalini,
-	promptContaining,
-	releaseAutofix,
 	seedWorkstream,
 	type LaunchedApp,
 } from './harness';
@@ -111,14 +109,6 @@ async function baseBranches(page: Page): Promise<Record<string, string>> {
 		'repositories.list-workstreams',
 	);
 	return Object.fromEntries(listed.map(({ id, baseBranch }) => [id, baseBranch]));
-}
-
-async function workstreamName(page: Page, workstreamId: string): Promise<string | undefined> {
-	const listed = await invoke<{ id: string; name: string }[]>(
-		page,
-		'repositories.list-workstreams',
-	);
-	return listed.find(({ id }) => id === workstreamId)?.name;
 }
 
 async function storedDefaultBranch(page: Page, fullName: string): Promise<string | undefined> {
@@ -481,7 +471,7 @@ test('an empty repository says so in the copy step and starts once it has a comm
 	}
 });
 
-test('a dependency install that fails says why, Autofix runs it again once its agent stops, and an unknown project says none was installed', async () => {
+test('a dependency install that fails says why and retries, and an unknown project says none was installed', async () => {
 	test.setTimeout(180_000);
 	const app = await launchMalini({ allowedDiagnostics: [/e2e install failure/u] });
 	try {
@@ -508,23 +498,10 @@ test('a dependency install that fails says why, Autofix runs it again once its a
 
 		const suggestions = page.getByRole('group', { name: 'Quick suggestions' });
 		await expect(suggestions).toBeVisible();
-		const named = await workstreamName(page, installing);
-		await expect(failed.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-		await failed.getByRole('button', { name: 'Autofix' }).click();
-		await expect(steps.filter({ hasText: 'Fixing the install' })).toContainText(
-			'An agent reads the error',
-		);
-		await expect(suggestions).toHaveCount(0);
-		const fix = "Malini's dependency install failed";
-		await expect.poll(() => promptContaining(page, installing, fix)).not.toBeNull();
-		expect(await promptContaining(page, installing, fix)).toContain('e2e install failure');
-		await captureFlow(app, 'workstream-dependency-install-autofixing');
 		writeFileSync(succeeds, '');
 		writeFileSync(held, '');
-		releaseAutofix(app);
-		await expect(steps.filter({ hasText: 'Checking dependencies' })).toBeVisible({
-			timeout: 30_000,
-		});
+		await failed.getByRole('button', { name: 'Retry' }).click();
+		await expect(steps.filter({ hasText: 'Checking dependencies' })).toBeVisible();
 		await expect(suggestions).toHaveCount(0);
 		rmSync(held);
 		await expect(steps.filter({ hasText: 'Checked dependencies' })).toContainText('All in place', {
@@ -532,8 +509,6 @@ test('a dependency install that fails says why, Autofix runs it again once its a
 		});
 		await expect(failed).toHaveCount(0);
 		await expect(suggestions).toBeVisible();
-		await expect(page.getByRole('tab', { name: 'Autofix: install' })).toBeVisible();
-		expect(await workstreamName(page, installing)).toBe(named);
 		await expect(workstreamRow(page, installing)).toHaveAttribute('aria-current', 'page');
 
 		await newWorkstream(page, 'unknown');

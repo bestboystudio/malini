@@ -209,7 +209,6 @@ describe('session commands', () => {
 				startedAt: expect.any(String),
 				origin: 'user',
 				latestProfile: null,
-				userPrompted: false,
 			},
 		]);
 

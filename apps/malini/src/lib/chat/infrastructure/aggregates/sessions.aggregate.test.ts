@@ -204,7 +204,6 @@ describe('SessionsAggregate', () => {
 			status: 'idle',
 			startedAt: '2026-07-18T01:00:00.000Z',
 			latestProfile: null,
-			userPrompted: false,
 		});
 
 		expect(sessionsAggregate.getSession(sessionId)).toMatchObject({
@@ -237,7 +236,6 @@ describe('SessionsAggregate', () => {
 			status: 'running',
 			startedAt: '2026-07-18T01:00:00.000Z',
 			latestProfile: null,
-			userPrompted: false,
 		});
 		expect(sessionsAggregate.getSession(approvalSessionId)?.status).toBe('waiting_for_approval');
 
@@ -261,7 +259,6 @@ describe('SessionsAggregate', () => {
 			status: 'running',
 			startedAt: '2026-07-18T01:00:00.000Z',
 			latestProfile: null,
-			userPrompted: false,
 		});
 		expect(sessionsAggregate.getSession(completedSessionId)).toMatchObject({
 			status: 'completed',
@@ -578,7 +575,6 @@ describe('SessionsAggregate', () => {
 			status: 'idle',
 			startedAt: '2026-07-18T08:00:00.000Z',
 			latestProfile: null,
-			userPrompted: false,
 		});
 
 		expect(upgraded).toMatchObject({
@@ -599,7 +595,6 @@ describe('SessionsAggregate', () => {
 			status: 'idle',
 			startedAt: '2026-07-18T08:00:00.000Z',
 			latestProfile: null,
-			userPrompted: false,
 		});
 		sessionsAggregate.applyEvent(
 			env('sess-automation', 'run-automation', 1, {
@@ -619,7 +614,6 @@ describe('SessionsAggregate', () => {
 			startedAt: '2026-07-18T09:00:00.000Z',
 			origin: 'automation',
 			latestProfile: null,
-			userPrompted: false,
 		});
 
 		expect(sessionsAggregate.getSession('sess-automation')).toMatchObject({

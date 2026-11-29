@@ -2,7 +2,7 @@ import type { CheckoutFinding, CheckoutRestore } from '$contract/repositories';
 
 type Line = Readonly<{ label: string; detail: string }>;
 
-export type CheckoutActionKind = 'repair' | 'sign-in' | 'autofix' | 'reveal' | 'report';
+export type CheckoutActionKind = 'repair' | 'sign-in' | 'ask-agent' | 'reveal' | 'report';
 
 export type CheckoutAction = Readonly<{ kind: CheckoutActionKind; label: string }>;
 
@@ -163,7 +163,7 @@ export function checkoutFindingCopy(
 			return {
 				busy: { label: 'An agent is fixing the checkout', detail: 'In this folder' },
 				broken: { label: 'Git cannot read this checkout', detail: 'Git gave no reason' },
-				action: { kind: 'autofix', label: 'Autofix' },
+				action: { kind: 'ask-agent', label: 'Ask an agent' },
 				secondaryAction: { kind: 'report', label: 'Report' },
 				waiting: 'Sends once the checkout works',
 			};

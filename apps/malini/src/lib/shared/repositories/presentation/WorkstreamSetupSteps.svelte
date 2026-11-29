@@ -13,19 +13,19 @@
 	import { removeFailedWorkstreamCommand } from '$shared/repositories/application/commands/remove-failed-workstream.command';
 	import { retryProvisioningCommand } from '$shared/repositories/application/commands/retry-provisioning.command';
 	import { runCheckoutActionCommand } from '$shared/repositories/application/commands/run-checkout-action.command';
+	import { seedWorkstreamDependenciesCommand } from '$shared/repositories/application/commands/seed-workstream-dependencies.command';
 	import { githubSignInQuery } from '$shared/repositories/application/queries/github-sign-in.query.svelte';
 	import { provisioningRecordQuery } from '$shared/repositories/application/queries/provisioning-record.query.svelte';
 	import { provisioningRetryingQuery } from '$shared/repositories/application/queries/provisioning-retrying.query.svelte';
 	import { workstreamByIdQuery } from '$shared/repositories/application/queries/workstream-by-id.query.svelte';
 	import { workstreamSetupStepsQuery } from '$shared/repositories/application/queries/workstream-setup-steps.query.svelte';
 	import type { CheckoutActionKind } from '$shared/repositories/domain/checkout-finding-copy';
-	import type { SetupFixing } from '$shared/repositories/domain/workstream-setup-steps';
 	import GitHubDeviceCode from './GitHubDeviceCode.svelte';
 
 	interface Props {
 		workstreamId: string;
-		fixing: SetupFixing;
-		onautofix: (subject: 'checkout' | 'install') => void;
+		agentFixing: boolean;
+		onaskagent: () => void;
 		onreport: () => void;
 		children: Snippet;
 	}
@@ -38,9 +38,9 @@
 	const RAIL_INSET_PX = 16;
 	const SUGGESTIONS_REACH_PX = 38;
 
-	let { workstreamId, fixing, onautofix, onreport, children }: Props = $props();
+	let { workstreamId, agentFixing, onaskagent, onreport, children }: Props = $props();
 
-	const steps = $derived(workstreamSetupStepsQuery.data(workstreamId, fixing));
+	const steps = $derived(workstreamSetupStepsQuery.data(workstreamId, agentFixing));
 	const signIn = $derived(githubSignInQuery.data);
 	const settled = $derived(provisioningRecordQuery.data(workstreamId) === null);
 	const setupBusy = $derived(steps.some((step) => step.state === 'busy'));
@@ -71,10 +71,7 @@
 	});
 
 	function onCheckoutAction(kind: CheckoutActionKind): void {
-		runCheckoutActionCommand(workstreamId, kind, {
-			onAutofix: () => onautofix('checkout'),
-			onReport: onreport,
-		});
+		runCheckoutActionCommand(workstreamId, kind, { onAskAgent: onaskagent, onReport: onreport });
 	}
 
 	function arrive(
@@ -184,8 +181,10 @@
 						</span>
 					{/key}
 				</span>
-				{#if kind === 'autofix-install'}
-					{@render stepAction('Autofix', 'Autofix', () => onautofix('install'))}
+				{#if kind === 'retry-install'}
+					{@render stepAction('Retry', 'Retry', () =>
+						seedWorkstreamDependenciesCommand(workstreamId),
+					)}
 				{:else if kind === 'retry-setup'}
 					{@render stepAction(
 						retrying ? 'Retrying…' : 'Retry',

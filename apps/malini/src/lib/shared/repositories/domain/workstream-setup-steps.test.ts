@@ -21,7 +21,7 @@ const settled: WorkstreamSetupInput = {
 	repository: 'bestboyhq/platform',
 	checkout: { state: 'healthy', finding: null, repairable: false, said: null, restored: null },
 	clonePercent: null,
-	fixing: { checkout: false, install: false },
+	agentFixing: false,
 };
 
 function provisioning(
@@ -76,13 +76,6 @@ describe('workstream setup steps', () => {
 		expect(
 			labels({ ...settled, install: { ...install, status: 'failed', detail: 'ENOENT' } }),
 		).toContain('failed | Install failed | ENOENT');
-		expect(
-			labels({
-				...settled,
-				install: { ...install, status: 'failed', detail: 'ENOENT' },
-				fixing: { checkout: false, install: true },
-			}),
-		).toContain('busy | Fixing the install | An agent reads the error');
 	});
 
 	it('puts a broken checkout in the steps with the one action that fixes it', () => {
@@ -151,12 +144,12 @@ describe('workstream setup steps', () => {
 		expect(workstreamSetupSteps({ ...settled, checkout: unknown })[1]).toMatchObject({
 			state: 'failed',
 			detail: 'fatal: bad object HEAD',
-			action: 'autofix',
+			action: 'ask-agent',
 			secondaryAction: { kind: 'report', label: 'Report' },
 		});
-		expect(
-			labels({ ...settled, checkout: unknown, fixing: { checkout: true, install: false } }),
-		).toContain('busy | An agent is fixing the checkout | In this folder');
+		expect(labels({ ...settled, checkout: unknown, agentFixing: true })).toContain(
+			'busy | An agent is fixing the checkout | In this folder',
+		);
 	});
 
 	it('says a branch it did not make was picked up', () => {

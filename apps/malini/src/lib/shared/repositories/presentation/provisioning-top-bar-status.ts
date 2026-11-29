@@ -87,7 +87,7 @@ function failedSetupRemedy(failure: string, reconnect: boolean): string {
 
 export type SetupStepHandlers = Readonly<{
 	onCheckoutAction: (kind: CheckoutActionKind) => void;
-	onAutofixInstall: () => void;
+	onRetryInstall: () => void;
 	onDismissInstall: () => void;
 }>;
 
@@ -121,11 +121,11 @@ export function setupStepTopBarStatus(
 			action: null,
 		};
 	}
-	if (step.action === 'autofix-install') {
+	if (step.action === 'retry-install') {
 		return {
 			...status,
 			headline: { tone: 'needs-you', busy: false, label: 'Needs you', detail: step.label, tooltip },
-			action: action('Autofix', 'Autofix the dependency install', handlers.onAutofixInstall),
+			action: action('Retry', 'Retry the dependency install', handlers.onRetryInstall),
 			secondaryAction: {
 				...action('Dismiss', 'Dismiss the failed install', handlers.onDismissInstall),
 				tone: 'secondary',

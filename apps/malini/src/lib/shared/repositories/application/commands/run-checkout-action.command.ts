@@ -5,7 +5,7 @@ import { signInToGithubCommand } from './sign-in-to-github.command';
 
 export { runCheckoutActionCommand, type CheckoutAgentHandlers };
 
-type CheckoutAgentHandlers = Readonly<{ onAutofix: () => void; onReport: () => void }>;
+type CheckoutAgentHandlers = Readonly<{ onAskAgent: () => void; onReport: () => void }>;
 
 function runCheckoutActionCommand(
 	workstreamId: string,
@@ -19,8 +19,8 @@ function runCheckoutActionCommand(
 			return signInToGithubCommand();
 		case 'reveal':
 			return revealWorkstreamInFinderCommand(workstreamId);
-		case 'autofix':
-			return agent.onAutofix();
+		case 'ask-agent':
+			return agent.onAskAgent();
 		case 'report':
 			return agent.onReport();
 	}

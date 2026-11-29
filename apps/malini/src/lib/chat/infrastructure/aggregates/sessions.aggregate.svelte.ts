@@ -81,7 +81,6 @@ class SessionsAggregate {
 			startedAt: input.startedAt ?? new Date().toISOString(),
 			origin: input.origin ?? 'user',
 			latestProfile: null,
-			userPrompted: false,
 		};
 		this.sessionsById = {
 			...this.sessionsById,
@@ -106,7 +105,6 @@ class SessionsAggregate {
 		startedAt: string;
 		origin?: AgentSessionOrigin;
 		latestProfile: AgentRunProfile | null;
-		userPrompted: boolean;
 	}): SessionRecord {
 		const existing = this.ensureSession(input);
 		const hasLiveLifecycleEvidence = (this.envelopesBySession[input.sessionId] ?? []).some(
@@ -122,7 +120,6 @@ class SessionsAggregate {
 			startedAt: input.startedAt,
 			origin: input.origin ?? existing.origin,
 			latestProfile: input.latestProfile,
-			userPrompted: input.userPrompted,
 		};
 		this.sessionsById = { ...this.sessionsById, [input.sessionId]: next };
 		return next;

@@ -351,7 +351,6 @@ export function listSessionSummaries(
 		started_at: string;
 		origin: AgentSessionOrigin;
 		latest_profile: string | null;
-		user_prompted: number;
 	}>(
 		db,
 		`SELECT s.id, s.workstream_id, s.display_name, s.provider, s.model, s.origin,
@@ -361,9 +360,6 @@ export function listSessionSummaries(
 		            ORDER BY r.rowid DESC
 		            LIMIT 1
 		        ) AS latest_profile,
-		        EXISTS (
-		            SELECT 1 FROM agent_runs r WHERE r.session_id = s.id AND r.automated = 0
-		        ) AS user_prompted,
 		        s.status, s.started_at
 		 FROM agent_sessions s
 		 WHERE s.workstream_id = ? AND s.archived_at IS NULL ORDER BY s.rowid DESC`,
@@ -378,7 +374,6 @@ export function listSessionSummaries(
 		startedAt: row.started_at,
 		origin: row.origin,
 		latestProfile: storedProfile(row.latest_profile),
-		userPrompted: row.user_prompted === 1,
 	}));
 }
 

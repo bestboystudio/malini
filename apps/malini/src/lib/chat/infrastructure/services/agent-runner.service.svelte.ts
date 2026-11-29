@@ -18,7 +18,6 @@ type StartSessionInput = {
 	workstreamId: string;
 	provider: string;
 	model: string;
-	displayName?: string;
 };
 
 type SendPromptInput = {
@@ -62,7 +61,6 @@ export class AgentRunner {
 			workstreamId: input.workstreamId,
 			provider: input.provider,
 			model: requestedModel,
-			...(input.displayName ? { displayName: input.displayName } : {}),
 		};
 
 		const sessionId = await foregroundActivity.track(FOREGROUND_ACTIVITY.startingAgent, () =>

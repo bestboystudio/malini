@@ -16,9 +16,7 @@ Two agents never edit one checkout, so they never clobber each other.
 
 A new workstream opens on what Malini did to set it up, one step a line: **Made a fresh copy**, then **Checked dependencies** with what it found.
 A step still running shows a spinner.
-A failed install has **Autofix** on its line: an agent reads the error in a chat of its own, **Autofix: install**, fixes the cause in the checkout, and Malini installs again once it stops.
-An agent whose fix lies outside the checkout changes nothing and says what blocks it in that chat.
-A copy that fails says **Copy failed** with the reason, **Retry** and **Remove**.
+A failed install has **Retry** on its line, and a copy that fails says **Copy failed** with the reason, **Retry** and **Remove**.
 The copy starts from the default branch origin names at that moment, so a `master` repository or a renamed branch needs nothing from you.
 A workstream started before origin renamed its default branch moves to the new name the next time Malini fetches it, as long as the new branch holds every commit of the old one.
 An empty repository says so in the copy step, and **Retry** works once it has a first commit.
@@ -89,7 +87,7 @@ The rest takes one button, and Malini goes on by itself once the cause is gone:
 | Git waits for the Xcode license                        | **Accept license**        | Accepts it, after macOS asks for your password                            |
 | macOS blocks the folder                                | **Open Privacy settings** | Opens Full Disk Access and goes on once Malini can read the folder        |
 | The disk is full                                       | **Open Storage settings** | Opens Storage and goes on once there is room                              |
-| Anything else                                          | **Autofix**               | Starts a chat whose agent fixes the checkout and keeps every file         |
+| Anything else                                          | **Ask an agent**          | Starts a chat whose agent fixes the checkout and keeps every file         |
 
 When git says something Malini does not know, the step shows git's own line, such as `fatal: bad object HEAD`, and **Report** opens a problem report with that line filled in.
 Malini never makes the folder that holds every workstream again on its own, since you may have moved it: move it back, and each workstream works again.

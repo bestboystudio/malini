@@ -21,7 +21,7 @@ export type WorkstreamSetupStep = Readonly<{
 	state: 'done' | 'busy' | 'failed' | 'skipped';
 	label: string;
 	detail: string | null;
-	action: 'retry-setup' | 'autofix-install' | CheckoutActionKind | null;
+	action: 'retry-setup' | 'retry-install' | CheckoutActionKind | null;
 	actionLabel?: string;
 	secondaryAction?: CheckoutAction;
 	clonePercent?: number;
@@ -35,10 +35,8 @@ export type WorkstreamSetupInput = Readonly<{
 	repository: string;
 	checkout: CheckoutHealth;
 	clonePercent: number | null;
-	fixing: SetupFixing;
+	agentFixing: boolean;
 }>;
-
-export type SetupFixing = Readonly<{ checkout: boolean; install: boolean }>;
 
 export function workstreamSetupSteps(input: WorkstreamSetupInput): readonly WorkstreamSetupStep[] {
 	if (input.provisioning) return [copyStepInProgress(input.provisioning)];
@@ -46,7 +44,7 @@ export function workstreamSetupSteps(input: WorkstreamSetupInput): readonly Work
 	return [
 		copyStep(input),
 		...(checkout ? [checkout] : []),
-		...(input.install ? [installStep(input.install, input.fixing.install)] : []),
+		...(input.install ? [installStep(input.install)] : []),
 	];
 }
 
@@ -59,7 +57,7 @@ function checkoutStep({
 	checkout,
 	repository,
 	clonePercent,
-	fixing,
+	agentFixing,
 }: WorkstreamSetupInput): WorkstreamSetupStep | null {
 	const step = { key: 'checkout', action: null } as const;
 	if (checkout.state === 'healthy') {
@@ -69,7 +67,7 @@ function checkoutStep({
 	}
 	const finding = checkout.finding ?? 'unknown';
 	const copy = checkoutFindingCopy(finding, repository);
-	if (checkout.state === 'repairing' || fixing.checkout) {
+	if (checkout.state === 'repairing' || agentFixing) {
 		const percent = CLONING_FINDINGS.has(finding) ? clonePercent : null;
 		if (percent === null) return { ...step, state: 'busy', ...copy.busy };
 		const detail = `${copy.busy.detail}. ${percent}%`;
@@ -108,16 +106,8 @@ function copyStep(input: WorkstreamSetupInput): WorkstreamSetupStep {
 		: { ...step, label: 'Picked up your branch', detail: null };
 }
 
-function installStep(install: WorkstreamInstallRecord, fixing: boolean): WorkstreamSetupStep {
+function installStep(install: WorkstreamInstallRecord): WorkstreamSetupStep {
 	const step = { key: 'install', label: 'Checked dependencies', action: null } as const;
-	if (fixing && install.status === 'failed') {
-		return {
-			...step,
-			state: 'busy',
-			label: 'Fixing the install',
-			detail: 'An agent reads the error',
-		};
-	}
 	switch (install.status) {
 		case 'running':
 			return { ...step, state: 'busy', label: 'Checking dependencies', detail: null };
@@ -133,7 +123,7 @@ function installStep(install: WorkstreamInstallRecord, fixing: boolean): Workstr
 				state: 'failed',
 				label: 'Install failed',
 				detail: install.detail,
-				action: 'autofix-install',
+				action: 'retry-install',
 			};
 	}
 }

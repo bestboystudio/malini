@@ -18,7 +18,6 @@ export type SessionRecord = {
 	startedAt: string;
 	origin: AgentSessionOrigin;
 	latestProfile: AgentRunProfile | null;
-	userPrompted: boolean;
 };
 
 export function sessionStateFromReported(value: string): SessionState {

@@ -1,8 +1,8 @@
 import { extensionRuntimeStore } from '../../infrastructure/stores/extension-runtime.store.svelte';
-import { dismissExtensionRuntimeToastCommand } from './dismiss-extension-runtime-toast.command';
+import { dismissExtensionReadinessToastCommand } from './dismiss-extension-readiness-toast.command';
 
 export function focusExtensionWorkstreamCommand(workstreamId: string): void {
-	dismissExtensionRuntimeToastCommand();
+	dismissExtensionReadinessToastCommand();
 	extensionRuntimeStore.error = null;
 	if (!workstreamId) {
 		extensionRuntimeStore.readinessDeadline?.cancel();

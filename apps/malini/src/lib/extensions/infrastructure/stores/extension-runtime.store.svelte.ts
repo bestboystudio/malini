@@ -23,7 +23,7 @@ class ExtensionRuntimeStore {
 	requestedWorkstreamFingerprint: string | null = null;
 	requestedInBackground = false;
 	readinessDeadline: ExtensionWorkstreamReadinessDeadline | null = null;
-	runtimeToast: { workstreamId: string; id: ToastId } | null = null;
+	readinessToast: { workstreamId: string; id: ToastId } | null = null;
 	#lease = $state.raw<{
 		coordinator: ExtensionRuntimeCoordinator;
 		release(): Promise<void>;
