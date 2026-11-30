@@ -264,10 +264,10 @@ test('Make default copies your widget into this workstream and asks this chat, a
 
 		await board.getByRole('button', { name: 'Options for Rooms' }).click();
 		const menu = page.getByRole('menu');
-		await page.keyboard.down('Meta');
+		await page.keyboard.down('ControlOrMeta');
 		await expect(menu.getByRole('menuitem', { name: 'Make default in a new chat' })).toBeVisible();
 		await captureFlow(app, 'widget-make-default-command');
-		await page.keyboard.up('Meta');
+		await page.keyboard.up('ControlOrMeta');
 		await menu.getByRole('menuitem', { name: 'Make default for this repository' }).click();
 		await expect(
 			page.getByText(/Make the "Rooms" widget a default for this repository/u),
@@ -289,7 +289,7 @@ test('Make default copies your widget into this workstream and asks this chat, a
 
 		await board.getByRole('button', { name: 'New widget' }).click();
 		await field.fill('rooms booked today');
-		await field.press('Meta+Enter');
+		await field.press('ControlOrMeta+Enter');
 		await expect
 			.poll(
 				() =>
