@@ -98,14 +98,18 @@ test('leaving a workstream while its @todos load frees the composer and keeps th
 		await openWorkstream(page, left.workstreamId);
 
 		const input = page.getByTestId('chat-composer-input');
+		const send = page.getByTestId('chat-composer-submit');
 		await openPicker(page);
 		await page.getByTestId('chat-context-todos').click();
 		await page.keyboard.type('Work through ', { delay: 10 });
-		await page.getByTestId('chat-composer-submit').click();
-		await expect(input).toHaveAttribute('aria-disabled', 'true');
+		await send.click();
+		await expect(send).toBeDisabled();
 
 		await workstreamLink(page, other.workstreamId).click();
-		await expect(input).toHaveAttribute('aria-disabled', 'false', { timeout: 5_000 });
+		await expect(input).toHaveText('');
+		await input.click();
+		await page.keyboard.type('Next', { delay: 10 });
+		await expect(send).toBeEnabled({ timeout: 5_000 });
 		releaseGitStatus();
 
 		await workstreamLink(page, left.workstreamId).click();

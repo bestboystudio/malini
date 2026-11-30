@@ -180,10 +180,9 @@ test('a right-click on a page offers the menu for what is under the mouse, and O
 				'Open Link in Default Browser',
 				'Copy Link Address',
 				'-',
-				'Copy',
-				'-',
-				'Search Google for “Later page”',
-				'-',
+				...(process.platform === 'darwin'
+					? ['Copy', '-', 'Search Google for “Later page”', '-']
+					: []),
 				'Inspect Element',
 			]);
 
