@@ -133,7 +133,11 @@ export async function registerModules(
 
 	await resolveBootEnvironment(context);
 
-	const { platform: browser, focusLoss } = registerBrowser(context, {
+	const {
+		platform: browser,
+		focusLoss,
+		stopServingFiles,
+	} = registerBrowser(context, {
 		getMainWindow: options.getMainWindow,
 		sealer: shellHost,
 	});
@@ -226,6 +230,7 @@ export async function registerModules(
 			await chat.deliver({ ...wake, kind: 'report' });
 		},
 		brainWorkstream: () => brain.workstream(),
+		leases: agentRunLeases,
 	});
 	const brain = registerBrain(context, {
 		gh: repositories.gh,
@@ -258,7 +263,7 @@ export async function registerModules(
 			brain.dispose();
 			initiatives.dispose();
 			widgets.dispose();
-			repositories.watchers.dispose();
+			await repositories.watchers.dispose();
 			repositories.checkoutHealth.dispose();
 			const overlapsSettled = repositories.overlaps.dispose();
 			repositories.cancelGitHubSignIn();
@@ -280,6 +285,7 @@ export async function registerModules(
 			}
 			await app.shutdownUsageData();
 			await app.windowStateSaved();
+			stopServingFiles();
 		})();
 		return shuttingDown;
 	};

@@ -56,7 +56,7 @@ test('Open in your browser hands the host the page of its own tab, a worktree pa
 			'e2e-browser-open-outside-ws',
 			'Open outside',
 		);
-		const report = join(realpathSync(seeded.worktree), 'report.html');
+		const report = join(realpathSync.native(seeded.worktree), 'report.html');
 		writeFileSync(
 			report,
 			'<!doctype html><title>Weekly report</title><h1 id="totals">All green</h1>',

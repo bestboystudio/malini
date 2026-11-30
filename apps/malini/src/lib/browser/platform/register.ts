@@ -61,7 +61,9 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 		resolveWorkstreamCheckoutCanonical(checkoutsRoot, workstreamId);
 	const changes = viewChanges();
 	const stills = pageStills(join(appDataRoot, 'page-stills'), changes.note);
+	let servingFiles = true;
 	const worktreeOfHost = (host: string): string | null => {
+		if (!servingFiles) return null;
 		const workstream = listWorkstreams(db).find(({ id }) => id.toLowerCase() === host);
 		try {
 			return workstream ? worktree(workstream.id) : null;
@@ -91,7 +93,10 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 	);
 	const views = new BrowserViews<BrowserWindow>({
 		getMainWindow: deps.getMainWindow,
-		onScreen: (window) => !app.isHidden() && !window.isMinimized(),
+		onScreen: (window) =>
+			(process.platform === 'darwin' ? !app.isHidden() : window.isVisible()) &&
+			!window.isMinimized(),
+		detachedViewsPaint: process.platform === 'darwin',
 		createView: (events, profile, guest) =>
 			noted(
 				createElectronView(
@@ -195,7 +200,13 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 			: { cause: `window_to_${thief}`, after: changes.before(blurredAt) };
 	};
 
-	return { platform: views, focusLoss };
+	return {
+		platform: views,
+		focusLoss,
+		stopServingFiles: () => {
+			servingFiles = false;
+		},
+	};
 }
 
 function noted(

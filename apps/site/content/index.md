@@ -3,7 +3,7 @@ title: What Malini is
 description: Malini is the missing abstraction layer for building with agents, free and open source. Run as many agents as you want. Malini handles the chores, so you only review pull requests and the gains compound.
 ---
 
-Malini is the missing abstraction layer for building with agents, as a Mac app.
+Malini is the missing abstraction layer for building with agents, on macOS, Windows and Linux.
 Each task you start is a **workstream**: its own git worktree, its own branch, and its own agent chats.
 Agents write the code, and Malini owns git: it commits, opens the pull request, fixes red checks, answers reviews, and merges.
 It runs on Claude Code today.
@@ -37,10 +37,12 @@ A Bestboy account comes in only if you publish your stats to a [public profile](
 - [Updates and compatibility](/malini/docs/updates.md): how Malini updates itself and keeps your automations working.
 - [Public profile](/malini/docs/profile.md): publish your stats to a profile at bestboy.dev, and share cards of it.
 
+Shortcuts in these docs are the Mac's; on Windows and Linux, **Ctrl** takes the place of **⌘**.
+
 ## Where your code goes
 
-Your code leaves your Mac only through your own Claude Code, to Anthropic or the provider you pick, and the GitHub CLI, to GitHub.
-Malini makes twelve calls of its own: update checks to GitHub Releases, usage data to Logdash, stored in the EU, [the GitHub CLI from GitHub and Claude Code from Anthropic](/malini/docs/install.md) when this Mac lacks a working one, each checked against its published checksum, the model lists of DeepSeek and OpenCode from models.dev, one-token messages to opencode.ai when you save an OpenCode key, to learn whether it runs Go or Console, the usage of an OpenCode Go key from opencode.ai while you use it or point at the composer's gauge, the chats you run on a DeepSeek or OpenCode key, which Malini passes to that provider with your key, [the extension marketplace](/malini/docs/extensions.md#what-reaches-bestboydev) at bestboy.dev while Extensions or Profile is open in Settings or something is installed, only after you turn on **Publish my stats**, [the numbers on your profile](/malini/docs/profile.md) at bestboy.dev, [the projects you turn on](/malini/docs/profile.md#projects-on-bestboy) in Settings, Profile, to bestboy.dev, and, only after you sign in with ChatGPT, [OpenAI](/malini/docs/chat.md#chatgpt-plan), which runs the GPT models your plan covers.
+Your code leaves your computer only through your own Claude Code, to Anthropic or the provider you pick, and the GitHub CLI, to GitHub.
+Malini makes thirteen calls of its own: update checks to GitHub Releases, usage data to Logdash, stored in the EU, [the GitHub CLI from GitHub and Claude Code from Anthropic](/malini/docs/install.md) when this computer lacks a working one, and Git for Windows from GitHub when a Windows PC has no git, each checked against its published checksum, the model lists of DeepSeek and OpenCode from models.dev, one-token messages to opencode.ai when you save an OpenCode key, to learn whether it runs Go or Console, the usage of an OpenCode Go key from opencode.ai while you use it or point at the composer's gauge, the chats you run on a DeepSeek or OpenCode key, which Malini passes to that provider with your key, [the extension marketplace](/malini/docs/extensions.md#what-reaches-bestboydev) at bestboy.dev while Extensions or Profile is open in Settings or something is installed, only after you turn on **Publish my stats**, [the numbers on your profile](/malini/docs/profile.md) at bestboy.dev, [the projects you turn on](/malini/docs/profile.md#projects-on-bestboy) in Settings, Profile, to bestboy.dev, and, only after you sign in with ChatGPT, [OpenAI](/malini/docs/chat.md#chatgpt-plan), which runs the GPT models your plan covers.
 Usage data counts the days Malini runs, the agent runs it finishes and the profiles you publish, and names the errors it hits: which command failed on which version and commit, the kind of failure, such as `network`, the files and lines in Malini's own code it passed through, how many times it repeated, and a fingerprint that stays the same for the same failure from one version to the next.
 Each error also says what was going on, and a real one reads:
 
@@ -56,7 +58,7 @@ GPU process gone: crashed, SIGABRT {
     "agent_runs": 2
   },
   "device": { "chip": "Apple M3 Pro", "memory": "18 GB", "arch": "arm64" },
-  "os": "macOS 27.0.1",
+  "os": "macOS 27.0.1 arm64",
   "last_commands": ["chat.send-prompt", "browser.show"]
 }
 ```
@@ -77,20 +79,20 @@ Until your first prompt runs, it counts each step on the way: the way in you pic
 After that, it counts only the steps that fail.
 For every agent run it counts whether it finished, failed, was cancelled or was cut short, and for a failure the kind, such as a usage limit.
 It marks the first run that changed a file, your first **Draft** or **Merge** press and your first pull request, and counts each press and each time a ship stops on something, such as a missing GitHub permission.
-While you are signed in to Bestboy, each count carries your Bestboy account, as a hash Malini makes on your Mac, so we see which accounts use Malini on which days.
+While you are signed in to Bestboy, each count carries your Bestboy account, as a hash Malini makes on your computer, so we see which accounts use Malini on which days.
 Signed out, each count carries a random ID made for this install instead, also as a hash, so we can count the days Malini is used.
-That ID is not linked to you, your Mac or your account, and turning the switch off deletes it, so turning it back on starts a new one.
+That ID is not linked to you, your computer or your account, and turning the switch off deletes it, so turning it back on starts a new one.
 Once you answer where you heard about Malini, after your first merge, each count carries the option you picked, never the words you typed for somewhere else.
 Once a day it also sends a few counts about the day before: workstreams started, prompts, merges, workstreams archived without a merge, the prompts and minutes a typical merge took, and roughly how long you have used Malini.
 Settings, Privacy, **Yesterday's numbers** shows those counts exactly as Malini sends them.
-It never contains your code, what your prompts say, paths on your Mac, keys, or error messages beyond that template, and Logdash stores no IP address.
+It never contains your code, what your prompts say, paths on your computer, keys, or error messages beyond that template, and Logdash stores no IP address.
 **What are we working on?** says so.
 Turn it off under Settings, Privacy, **Share usage stats**, or set `DO_NOT_TRACK=1` in your shell.
 Turning the switch off sends one last count that says so, with no account, no ID and nothing else, so we know how many people the numbers leave out; after that, nothing.
 
 **Help and feedback** at the bottom of the sidebar holds **Report a problem**, which files an issue on [bestboyhq/malini](https://github.com/bestboyhq/malini/issues) through your GitHub CLI, under your own GitHub account.
 The issue is public, so anyone can read it, and you can follow up on it on GitHub.
-It holds what you write and the facts you leave on below it: the Malini and macOS versions, how many repositories, prompts and merges you have, and the last command that failed in the past day, with the name and kind of its error.
+It holds what you write and the facts you leave on below it: the Malini and OS versions, how many repositories, prompts and merges you have, and the last command that failed in the past day, with the name and kind of its error.
 It never holds error messages, paths, code or chats.
 You can switch off any fact, and nothing goes until you press **File issue**.
 **Join the Discord** only opens bestboy.dev/malini/discord in your browser, which sends you on to the Bestboy Discord.

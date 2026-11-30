@@ -34,7 +34,7 @@ let scratch: string;
 let base: string;
 let checkout: string;
 let widgets: WidgetsPlatform;
-let ghAnswer: (args: readonly string[]) => GhResult;
+let ghAnswer: (args: readonly string[]) => GhResult | Promise<GhResult>;
 const gh = vi.fn(async (args: readonly string[], _options?: { cwd?: string; timeoutMs?: number }) =>
 	ghAnswer(args),
 );
@@ -85,7 +85,7 @@ afterEach(async () => {
 	widgets.dispose();
 	await api.close();
 	context.db.close();
-	rmSync(scratch, { recursive: true, force: true });
+	rmSync(scratch, { recursive: true, force: true, maxRetries: 10 });
 });
 
 type SignIn = {
@@ -981,10 +981,14 @@ describe('readings', () => {
 			});
 			return ghAnswer(args);
 		});
+		let saved = 0;
+		context.events.subscribe('widgets:board-changed', () => {
+			saved += 1;
+			if (saved === 2) release();
+		});
 		const first = widgets.save(WORKSTREAM, deploy);
 		await vi.waitFor(() => expect(gh).toHaveBeenCalledTimes(1));
 		const second = widgets.save(WORKSTREAM, deploy);
-		setTimeout(() => release(), 200);
 		const [left, right] = await Promise.all([first, second]);
 		expect(left.reading).toEqual(right.reading);
 		expect(gh).toHaveBeenCalledTimes(1);
@@ -1026,6 +1030,26 @@ describe('watching', () => {
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(log).not.toHaveBeenCalled();
 		await context.commands.call('widgets.watch', { ...gone, watching: false });
+	});
+
+	it('reads a changed source again rather than joining the read of the old one', async () => {
+		let finishOld = (): void => undefined;
+		const oldRead = new Promise<void>((resolve) => (finishOld = resolve));
+		ghAnswer = async (args) => {
+			if (args[3] === 'repos/old') await oldRead;
+			const value = args[3] === 'repos/old' ? 1 : 2;
+			return { stdout: JSON.stringify({ value }), stderr: '', code: 0 };
+		};
+		const rooms = (github: string) =>
+			widgets.save(WORKSTREAM, { id: 'rooms', title: 'Rooms', source: { github } });
+
+		const old = rooms('repos/old');
+		await vi.waitFor(() => expect(gh.mock.calls.map(([args]) => args[3])).toContain('repos/old'));
+		const changed = rooms('repos/new');
+		finishOld();
+
+		expect((await old).reading.data).toMatchObject({ value: 1 });
+		expect((await changed).reading.data).toMatchObject({ value: 2 });
 	});
 
 	it('reads a placed widget again once its interval passes, until the workstream is removed', async () => {

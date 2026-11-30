@@ -131,7 +131,7 @@ export class WidgetBoards {
 	readonly #context: WidgetsContext;
 	readonly #deps: WidgetsDeps;
 	readonly #locations = new Map<string, Promise<Location>>();
-	readonly #reads = new Map<string, Promise<WidgetReading>>();
+	readonly #reads = new Map<string, { fingerprint: string; read: Promise<WidgetReading> }>();
 	readonly #shared = new Map<string, Promise<string>>();
 	readonly #watches = new Map<string, Watch>();
 	readonly #skipped = new Set<string>();
@@ -323,12 +323,16 @@ export class WidgetBoards {
 	): Promise<void> {
 		const { origin } = new URL(source.url);
 		const scopes = [...(this.#grant(origin)?.scopes ?? []), ...(source.oauth?.scopes ?? [])];
+		let watched: Array<Opened | null>;
 		try {
 			const grant = await signIn(
 				source.url,
 				[...new Set(scopes)],
 				this.#deps,
 				AbortSignal.any([signal, AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)]),
+			);
+			watched = await Promise.all(
+				[...this.#watches.keys()].map((id) => this.#open(id).catch(() => null)),
 			);
 			this.#saveGrant(origin, grant);
 		} catch (error) {
@@ -344,9 +348,6 @@ export class WidgetBoards {
 			this.#emitReading(opened.board, widget);
 			return;
 		}
-		const watched = await Promise.all(
-			[...this.#watches.keys()].map((id) => this.#open(id).catch(() => null)),
-		);
 		void this.#read(opened, widget);
 		for (const board of watched) {
 			for (const each of board?.widgets ?? []) {
@@ -530,16 +531,20 @@ export class WidgetBoards {
 	#read(opened: Opened, widget: WidgetDefinition): Promise<WidgetReading> {
 		const key = readKey(opened.board, widget.id);
 		const running = this.#reads.get(key);
-		if (running) return running;
-		const read = (async () => {
+		if (running?.fingerprint === widget.fingerprint) return running.read;
+		let read: Promise<WidgetReading> | undefined;
+		read = (async () => {
+			try {
+				await running?.read;
+			} catch {}
 			try {
 				await this.#fetch(opened, widget);
 			} finally {
-				this.#reads.delete(key);
+				if (this.#reads.get(key)?.read === read) this.#reads.delete(key);
 			}
 			return this.#emitReading(opened.board, widget);
 		})();
-		this.#reads.set(key, read);
+		this.#reads.set(key, { fingerprint: widget.fingerprint, read });
 		this.#emitReading(opened.board, widget);
 		return read;
 	}

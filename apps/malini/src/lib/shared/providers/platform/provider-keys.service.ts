@@ -6,6 +6,7 @@ import type {
 	ProviderPlan,
 } from '$contract/agent';
 import type { MaliniDatabase } from '$main/db/driver';
+import { osFor } from '$shared/os/os.platform';
 import { newestModels } from '$shared/providers/domain/model-catalog';
 import {
 	CLAUDE_PROVIDER,
@@ -108,9 +109,10 @@ export class ProviderKeys {
 		}
 		const cipher = await this.#cipher();
 		if (!cipher.isEncryptionAvailable()) {
+			const os = osFor(process.platform);
 			throw new ProviderError(
 				'keychain-locked',
-				'Malini cannot reach the macOS keychain to seal the API key. Unlock it, then save again.',
+				`Malini cannot reach ${os.secretStore} to seal the API key. ${os.unlockSecretStore}, then save again.`,
 			);
 		}
 		const plan = provider.id === OPENCODE_PROVIDER_ID ? await this.#askPlan(key) : null;
@@ -238,7 +240,7 @@ export class ProviderKeys {
 		if (!cipher.isEncryptionAvailable()) {
 			throw new ProviderError(
 				'keychain-locked',
-				`The ${provider.name} API key cannot be read because the macOS keychain is locked.`,
+				`The ${provider.name} API key cannot be read because ${osFor(process.platform).secretStore} is locked.`,
 			);
 		}
 		try {

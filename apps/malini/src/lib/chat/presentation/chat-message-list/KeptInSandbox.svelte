@@ -28,6 +28,7 @@
 			sessionId: transcript.sessionId,
 			anchor: { message, block: 0 },
 			command,
+			language: 'bash',
 		});
 	}
 </script>

@@ -6,6 +6,7 @@
 	import { Icon, type IconName } from '$hyper-ui/icons';
 	import { glyphs } from '$hyper-ui/icons/glyphs.generated';
 	import { GitHubUserAvatar } from '$shared/repositories/repositories.api';
+	import { osQuery } from '$shared/os/os.api';
 
 	interface Props {
 		widgets: readonly WidgetDefinition[];
@@ -44,7 +45,7 @@
 		}
 		if (event.key !== 'Enter' || event.isComposing || wanted.trim() === '') return;
 		event.preventDefault();
-		onnew?.(`${PROMPT}${wanted.trim()}`, event.metaKey);
+		onnew?.(`${PROMPT}${wanted.trim()}`, osQuery.data.primaryHeld(event));
 		close();
 	}
 

@@ -1,12 +1,14 @@
 import { on } from 'svelte/events';
 import { createSubscriber } from 'svelte/reactivity';
+import { osQuery } from '$shared/os/os.api';
 
 let held = false;
 
 const subscribe = createSubscriber((update) => {
 	const track = (event: KeyboardEvent | PointerEvent): void => {
-		if (event.metaKey === held) return;
-		held = event.metaKey;
+		const primary = osQuery.data.primaryHeld(event);
+		if (primary === held) return;
+		held = primary;
 		update();
 	};
 	const release = (): void => {

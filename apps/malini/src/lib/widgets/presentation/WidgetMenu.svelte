@@ -15,6 +15,7 @@
 	import { DropdownLayer } from '$hyper-ui/components/dropdown-layer';
 	import { Icon } from '$hyper-ui/icons';
 	import { sourceLine, updatedLabel } from '$lib/widgets/domain/widget-text';
+	import { osQuery } from '$shared/os/os.api';
 	import { commandKeyHeld } from '$shared/shell/command-key.svelte';
 
 	interface Props {
@@ -87,7 +88,7 @@
 				role="menuitem"
 				focusOnHover={false}
 				class="gap-2.5"
-				onclick={(event) => onshare(widget, event.metaKey)}
+				onclick={(event) => onshare(widget, osQuery.data.primaryHeld(event))}
 			>
 				<Icon name={inNewChat ? 'branch' : 'users'} size={14} class="text-fg-tertiary shrink-0" />
 				{inNewChat ? 'Make default in a new chat' : 'Make default for this repository'}

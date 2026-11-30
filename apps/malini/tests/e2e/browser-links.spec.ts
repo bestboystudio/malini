@@ -48,7 +48,7 @@ function frontPage(electronApp: ElectronApplication, url: string) {
 	const press = async (
 		element: string,
 		button: Button,
-		modifiers: readonly 'meta'[] = [],
+		modifiers: readonly ('meta' | 'control')[] = [],
 	): Promise<void> => {
 		await expect.poll(() => inPage('document.readyState')).toBe('complete');
 		const point = (await inPage(`(() => {
@@ -105,7 +105,7 @@ test('a link that asks for a new tab opens one beside its page, a background cli
 
 		await front.click();
 		await expect(inspector.getByRole('tab', { name: 'Front page', selected: true })).toBeVisible();
-		await web.press('#later', 'left', ['meta']);
+		await web.press('#later', 'left', [process.platform === 'darwin' ? 'meta' : 'control']);
 		await expect(inspector.getByRole('tab', { name: 'Later page' })).toBeVisible();
 		await expect(inspector.getByRole('tab', { name: 'Front page', selected: true })).toBeVisible();
 		await web.press('#later', 'middle');
@@ -180,10 +180,9 @@ test('a right-click on a page offers the menu for what is under the mouse, and O
 				'Open Link in Default Browser',
 				'Copy Link Address',
 				'-',
-				'Copy',
-				'-',
-				'Search Google for “Later page”',
-				'-',
+				...(process.platform === 'darwin'
+					? ['Copy', '-', 'Search Google for “Later page”', '-']
+					: []),
 				'Inspect Element',
 			]);
 

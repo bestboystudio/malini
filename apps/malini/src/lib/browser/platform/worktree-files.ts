@@ -1,9 +1,9 @@
 import { realpath, stat } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { net, protocol, type CustomScheme, type Session } from 'electron';
 import { BROWSER_WORKTREE_SCHEME, stillPageUrl } from '$contract/browser';
-import { isInsideDirectory } from '$main/fs/paths';
+import { isAtOrInsideDirectory, isInsideDirectory } from '$main/fs/paths';
 import { AGENT_ATTACHMENTS_PATH } from '$main/git/paths';
 import { BrowserError } from '../browser.platform';
 import type { PageStills } from './page-stills';
@@ -109,10 +109,8 @@ export async function worktreeFile(worktree: string, pathname: string): Promise<
 		const file = (await stat(target)).isDirectory()
 			? await realpath(join(target, 'index.html'))
 			: target;
-		const inside = relative(root, file);
 		return isInsideDirectory(root, file) &&
-			inside !== APP_MANAGED_DIR &&
-			!inside.startsWith(`${APP_MANAGED_DIR}/`) &&
+			!isAtOrInsideDirectory(join(root, APP_MANAGED_DIR), file) &&
 			(await stat(file)).isFile()
 			? file
 			: null;
