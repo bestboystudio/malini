@@ -268,8 +268,12 @@ test('a launch stops what its archived workstreams and the trash left running, n
 	const anotherMalinis = runFrom(join(workstreams, '01JANOTHERMALINISWORKSTREAM'));
 	const app = await launchMalini({ profile });
 	try {
-		await expect.poll(() => archived.signalCode, { timeout: 15_000 }).toBe('SIGTERM');
-		await expect.poll(() => trashed.signalCode, { timeout: 15_000 }).toBe('SIGTERM');
+		const stopped = process.platform === 'win32' ? 1 : 'SIGTERM';
+		for (const child of [archived, trashed]) {
+			await expect
+				.poll(() => child.signalCode ?? child.exitCode, { timeout: 15_000 })
+				.toBe(stopped);
+		}
 		await app.page.waitForTimeout(1_000);
 		expect(anotherMalinis.exitCode ?? anotherMalinis.signalCode).toBeNull();
 		expectCleanConsole(app);
