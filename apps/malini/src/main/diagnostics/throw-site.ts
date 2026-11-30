@@ -39,8 +39,8 @@ function frameOrigin(frame: string): Origin | null {
 	const match = FRAME_LOCATION.exec(frame);
 	if (!match?.[1]) return null;
 	if (SERVED.test(match[1])) return { file: new URL(match[1]).pathname, line: null };
-	const file = forwardSlashes(match[1].startsWith('file://') ? fileURLToPath(match[1]) : match[1]);
-	if (file.includes('/node_modules/')) return null;
+	const file = localPath(match[1]);
+	if (file === null || file.includes('/node_modules/')) return null;
 	const line = Number(match[2]);
 	const map = sourceMapOf(file);
 	if (map === null) return { file, line };
@@ -48,6 +48,15 @@ function frameOrigin(frame: string): Origin | null {
 	return 'fileName' in origin
 		? { file: forwardSlashes(resolve(dirname(file), origin.fileName)), line: origin.lineNumber }
 		: null;
+}
+
+function localPath(location: string): string | null {
+	if (!location.startsWith('file://')) return forwardSlashes(location);
+	try {
+		return forwardSlashes(fileURLToPath(location));
+	} catch {
+		return null;
+	}
 }
 
 function forwardSlashes(path: string): string {

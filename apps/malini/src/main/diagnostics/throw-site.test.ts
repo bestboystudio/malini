@@ -63,6 +63,14 @@ describe('throw site', () => {
 		]);
 	});
 
+	it('skips a frame whose file URL this OS cannot read, past it to the next app line', () => {
+		const error = thrownAt(
+			'show (file:///a/apps/malini/src/lib/chat/a%2Fb.ts:3:1)',
+			'run (/a/apps/malini/src/main/git/run.ts:12:3)',
+		);
+		expect(throwSite(error)).toBe('main/git/run.ts:12');
+	});
+
 	it('has no site for a throw that never passed through app code', () => {
 		expect(throwSite(thrownAt('node:fs:448:20'))).toBeNull();
 		expect(throwSite('a string')).toBeNull();
