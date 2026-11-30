@@ -183,7 +183,7 @@ describe('updates', () => {
 		const downloads = vi.spyOn(autoUpdater, 'downloadUpdate').mockResolvedValue([]);
 		const commands = new CommandRegistry();
 		const events = createEventBus({ forwardToWindows: false });
-		startUpdates({ commands, events }, () => undefined);
+		startUpdates({ commands, events }, () => undefined, 'darwin');
 
 		await vi.waitFor(() => expect(downloads).toHaveBeenCalledTimes(1));
 		squirrel.emit('update-downloaded');
