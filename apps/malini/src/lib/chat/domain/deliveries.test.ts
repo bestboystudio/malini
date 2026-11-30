@@ -9,6 +9,7 @@ import {
 	reportForStarter,
 	reportMedia,
 	workstreamReport,
+	wakeBody,
 	type DeliveryItem,
 } from './deliveries';
 import { parseTurnReport } from './turn-report';
@@ -114,6 +115,20 @@ describe('deliveryBatch', () => {
 		]);
 		expect(batch.reports).toEqual([]);
 		expect(batch.automated).toBe(false);
+	});
+});
+
+describe('wakeBody', () => {
+	it('gives the user what a wake reports, without the lines meant for the agent', () => {
+		const wake = (items: readonly DeliveryItem[]) => wakeBody(deliveryBatch(items).prompt);
+		expect(wake([item('report', 'Merge, the automation you ran, failed.')])).toBe(
+			'Merge, the automation you ran, failed.',
+		);
+		expect(
+			wake([item('report', 'Api report', { report: report('api') }), item('prompt', 'Go on')]),
+		).toBe('Api report\n\nGo on');
+		expect(wakeBody('Malini woke you: thanks')).toBeNull();
+		expect(wake([item('prompt', 'Rename the button')])).toBeNull();
 	});
 });
 

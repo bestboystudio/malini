@@ -5,32 +5,45 @@ description: The tools the agent gets in a Malini chat - a browser it shares wit
 
 In a Malini chat, the agent has Claude Code's own tools plus Malini's.
 Malini's tools reach Claude Code through an MCP server named `malini`, so their full names start with `mcp__malini__`.
+Every prompt carries the browser tools a chat uses on most pages.
+The rest, such as `browser_hover` and every tool past the browser, load through Claude Code's tool search the first time the agent reaches for one, so a chat that never needs them never pays for them.
 
 ## Browser
 
 The agent drives the same browser tabs you see in the inspector, and the tabs it opens show up beside yours.
 A tab shows up as soon as the agent starts opening its page, and a page that does not load says why, such as `ERR_CONNECTION_REFUSED` while your dev server starts.
+Pages see Chrome running in Electron: its user agent names Electron but not Malini, so a Cloudflare check lets the page through without a click.
+A site that takes Electron for its own desktop app, such as Microsoft Teams, may send the tab there instead of showing its web page.
 
-| Tool                 | What it does                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------------- |
-| `browser_open`       | Opens a web page or a file from the worktree.                                                 |
-| `browser_snapshot`   | Reads the page and its iframes as text, with a ref such as `@e3` for each element it can use. |
-| `browser_screenshot` | Captures the view, the whole page, or one element.                                            |
-| `browser_click`      | Clicks an element with the mouse.                                                             |
-| `browser_hover`      | Moves the mouse over an element, for menus and tooltips.                                      |
-| `browser_type`       | Types into a field or picks an option, optionally pressing Enter.                             |
-| `browser_press`      | Presses a key or a shortcut, such as `Escape` or `Meta+a`.                                    |
-| `browser_scroll`     | Scrolls the page or the element under the mouse.                                              |
-| `browser_wait`       | Waits for text or an element to show or go, or for a number of seconds.                       |
-| `browser_evaluate`   | Runs JavaScript in the page and returns the result.                                           |
-| `browser_console`    | Reads what the page logged to its console since it loaded.                                    |
-| `browser_upload`     | Picks files from the worktree for a file field, or for the button that opens a file chooser.  |
-| `browser_dialog`     | Answers the alert or confirm dialog the page waits on: OK or Cancel.                          |
-| `browser_back`       | Goes back one page.                                                                           |
-| `browser_forward`    | Goes forward one page.                                                                        |
-| `browser_reload`     | Reloads the page.                                                                             |
-| `browser_resize`     | Sets the page's width, and its height while you do not see the tab.                           |
-| `browser_close`      | Closes the tab it opened, and its page.                                                       |
+A link that asks for a new tab, a Cmd-click, a middle-click or a Shift-click opens a new tab beside its page, in the same profile.
+A Cmd-click or a middle-click opens it behind the page, as in Chrome, and the others bring it to the front.
+A sign-in window, such as the one **Continue with Google** opens, becomes a tab too, still talks to the page that opened it, and closes its tab once it is done.
+While the agent acts on a page, a link it clicks opens in the same tab, so the agent sees where it went.
+A right-click on a page shows the menu Chrome shows there: Back, Forward and Reload, the link and image items, Cut, Copy and Paste, spelling suggestions, **Search Google** for the selection, and **Inspect Element**, which opens DevTools in a window of its own.
+**Open in your browser** in the toolbar opens the page in your default browser, and a file from the worktree opens as the file itself, never one outside the worktree.
+The address field shows the page's host and path, and a click in it brings back the whole address, with the caret where you clicked, so a drag selects text and never drags the address out.
+Hover on the address field and the globe becomes **Reload**.
+
+| Tool                 | What it does                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `browser_open`       | Opens a web page or a file from the worktree.                                                  |
+| `browser_snapshot`   | Reads the page and its iframes as text, with a ref such as `@e3` for each element it can use.  |
+| `browser_screenshot` | Captures the view, the whole page, or one element.                                             |
+| `browser_click`      | Clicks an element with the mouse.                                                              |
+| `browser_hover`      | Moves the mouse over an element, for menus and tooltips.                                       |
+| `browser_type`       | Types into a field or picks an option, optionally pressing Enter.                              |
+| `browser_press`      | Presses a key or a shortcut, such as `Escape` or `Meta+a`, or holds a key down, as games need. |
+| `browser_scroll`     | Scrolls the page or the element under the mouse.                                               |
+| `browser_wait`       | Waits for text or an element to show or go, or for a number of seconds.                        |
+| `browser_evaluate`   | Runs JavaScript in the page and returns the result.                                            |
+| `browser_console`    | Reads what the page logged to its console since it loaded.                                     |
+| `browser_upload`     | Picks files from the worktree for a file field, or for the button that opens a file chooser.   |
+| `browser_dialog`     | Answers the alert or confirm dialog the page waits on: OK or Cancel.                           |
+| `browser_back`       | Goes back one page.                                                                            |
+| `browser_forward`    | Goes forward one page.                                                                         |
+| `browser_reload`     | Reloads the page.                                                                              |
+| `browser_resize`     | Sets the page's width, and its height while you do not see the tab.                            |
+| `browser_close`      | Closes the tab it opened, and its page.                                                        |
 
 Every tool works while you do not see the tab, look at another workstream, or keep Malini behind other windows.
 The agent names an element by a ref from its last `browser_snapshot` or by a CSS selector.
@@ -64,13 +77,34 @@ Once a page has served its purpose, such as after the agent checked or captured 
 It closes only the tab it opened, never one of yours, and the tab stays closed after Malini restarts.
 A page you should look at or use, such as a prototype or the variants the agent asks you to pick from, stays open.
 
-You can also pick an element on a page and ask for a change right there.
-Malini starts a thread of its own for it, on the model you pick in that box, and remembers that model for the next one; your chat stays as it was.
-A pin on the element spins while the thread works, turns amber when it needs you, green when it is done and red when it fails.
-Click the pin for your prompt and the thread's outcome.
-**Open chat** shows the thread in a tab of its own until you switch away, and **Dismiss** removes the pin and stops the thread.
+You can also pick a part of a page for the chat.
+**Pick an element** in the toolbar starts pick mode: click an element, or drag an area where the page has no elements to click, such as a game's canvas or a video.
+Escape leaves pick mode.
+A small box at the pick takes your comment, and **Add to chat**, or Cmd+Return, puts the pick in the composer of the chat you have open, without sending it.
+Escape or a click outside the box goes back to picking.
+Each pick is one chip in the composer, and its × removes it before you send.
+The agent gets a screenshot of the pick, the page address and your comment, and for an element also its selector, its tag, its text and the start of its markup.
+On a web site, the personal data in that text and markup is hidden from the agent as everywhere else, and gray boxes cover it in the screenshot.
+On a web site, gray boxes cover the personal data in that screenshot, as in the agent's own screenshots.
 A page that asks for your microphone or camera asks you first, and Malini remembers your answer until it quits.
+A page can lock your cursor when you click it, as games do, and Escape unlocks it.
 The agent's screenshots work while Malini is hidden, minimized, or behind other windows, so you can keep working elsewhere.
+The agent reads a copy at the page's own size in CSS pixels, at most 1,280 on its long edge, and the file it embeds in the chat keeps every pixel.
+
+### Pages side by side
+
+Drag a browser tab onto the right half of the page you see, and the two pages share one tab, side by side.
+A tab that already shows pages side by side brings all of them.
+Without a drag, right-click the tab, or reach it with the arrow keys and press Shift+F10, and pick **Move beside** the page you see.
+Each page keeps its own address bar, and its close button closes only that page.
+Closing the shared tab closes every page in it.
+
+A page beside another one keeps its own cookies, so it can be signed in to the same site as another account.
+The first time a place beside a page opens, it copies the cookies of your other tabs, and starts signed in where they are.
+After that it keeps its own: sign it in as someone else, and your other tabs stay as they were.
+Its sign-ins stay after you close it or restart Malini, and the next page you drag into the same place gets them back.
+It copies cookies only, so a site that keeps its sign-in elsewhere starts signed out there.
+The agent's browser tools work on a page beside another one as on any tab, and the agent never puts pages side by side itself.
 
 ### Screenshots in your theme
 
@@ -80,6 +114,51 @@ The agent is told the theme too, so it switches anything else it captures, such 
 Commands the agent runs see it as `MALINI_THEME`, `light` or `dark`.
 Any other screenshot, recording, or image the agent makes goes under `.context/` in the worktree, which Malini keeps out of git, so it shows in the chat and stays with the workstream.
 The agent gives each capture a new name and leaves it there, and Malini keeps its own copy of whatever a chat shows until the workstream is deleted.
+
+### Dark pages
+
+While Malini is dark, a white web site in the browser turns dark too, in Malini's own background and text colors.
+A cream or gray page lands on the same colors, not a brown or blue cousin of them.
+A page with its own dark theme keeps it.
+A dark logo on a clear background turns light, and a photo keeps its colors.
+The contrast button in the browser toolbar, **Dark pages**, turns it off or on for the site you see, and Malini remembers your choice after it restarts.
+It starts on for web sites and off for local addresses, such as `localhost`, a `.local` or `.test` name, or a private IP, since that is usually your own app.
+In Malini's light theme, every page looks the way its site made it.
+A page inside an iframe stays light, and a site with unusual styles can come out a little rough.
+
+### Forms that fill themselves
+
+Save your details once in **Settings > Autofill**: your name, email, phone, company, job title, address, website, LinkedIn and GitHub.
+Malini seals them with your Mac's keychain and keeps them on this Mac.
+Click an empty field that asks for one of them, or press the Down arrow in it, and **Fill in my details** shows under it, with the fields it fills.
+Pick it, and Malini fills every empty field of that form it knows.
+The page gets nothing before you pick it.
+Right-click a field for **Fill In My Details** in the page menu too.
+
+When you send a form on an https site with details that differ from the saved ones, a bar above the page asks **Save these details?**, each value partly hidden.
+**Save** keeps them, **Not now** keeps nothing, and **Never on this site** stops asking there.
+**Settings > Autofill** lists those sites, and **Ask again** undoes it.
+Malini does not ask on a local address, a plain http page, or a form with a password, card or code field, and it keeps only what you typed yourself.
+
+The agent never fills a form with your details and never teaches Malini new ones, and it reads them as `[your details hidden]` on every page.
+Passwords and payment cards are not part of autofill.
+A form inside an iframe gets no help, and neither does one a site sends without submitting it.
+
+### Personal data the agent does not see
+
+On a web site, the agent does not see the emails, phone numbers, card numbers or IBANs on a page.
+It also does not see what a field holds when the field asks for a name, an address, a birthday, an ID number, a card, a username or a password.
+The page you see stays as it is: only what the agent reads changes.
+In text, the agent reads a marker instead, such as `[email hidden]` or `[address hidden]`: in a snapshot, a script's result, the console, a dialog, and a page's title and address.
+In a screenshot, a gray box covers each one, in the image the agent reads and in the file it saves, and the agent hears that the boxes are there.
+Pages inside an iframe get the boxes too, and an iframe Malini cannot read is covered whole.
+When Malini cannot find them on a page, it takes no screenshot, and the agent hears to try again.
+The details you saved for autofill stay hidden on every page.
+
+A local address, such as `localhost`, a `.local` or `.test` name, or a private IP, shows the agent the rest, since it is usually your own app on made-up data.
+The eye button in the browser toolbar, **Hide personal data from agents**, turns it off or on for the site you see, and Malini remembers your choice after it restarts.
+The agent hears that you chose this, that it must not work around a hidden value, and that it asks you when the task needs one.
+Malini reads text, so text drawn in a canvas or an image shows, and a script can still rebuild a value piece by piece.
 
 ## Secrets
 
@@ -126,9 +205,9 @@ The agent reads the name, and its commands get the value, as with a secret you s
 Some files only you should write.
 The agent never reads or writes those, so it opens the file for you instead.
 
-| Tool         | What it does                                                                                  |
-| ------------ | --------------------------------------------------------------------------------------------- |
-| `files_open` | Opens a file in a tab beside the chat, where you edit it, at the line the agent names if any. |
+| Tool         | What it does                                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `files_open` | Opens a file in a tab beside the chat, where you edit it, at the line the agent names if any; while you type a draft, the tab opens behind the chat. |
 
 - The path is absolute, under `~/`, or relative to the worktree, and the agent says in its report what goes in the file.
 - The tab opens kept, not as a preview, so the next file you open never replaces it.
@@ -142,15 +221,18 @@ The agent never reads or writes those, so it opens the file for you instead.
 
 The agent makes a [widget](/malini/docs/widgets.md) for your board when you ask for one, or for numbers you want to keep an eye on.
 
-| Tool           | What it does                                                                                         |
-| -------------- | ---------------------------------------------------------------------------------------------------- |
-| `widgets_save` | Writes a widget file in the worktree, `.malini/widgets/<id>.json`, with your GitHub login as author. |
+| Tool           | What it does                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| `widgets_save` | Saves a widget in your own widgets, puts it first on your board, two cells by one, and reads it at once. |
 
-- The widget names a `github` source, a `gh api` path with an optional jq `select`, or a `command` that prints JSON.
-- The agent gets back the file's path, the widget and, for a `github` source, its first reading.
-- It never runs a `command`: the agent runs the command itself and passes what it printed as a `sample`, which the chat shows until you pin the widget.
-- The chat shows the widget as a card in its three sizes, with **Pin to my panel**.
-- The file reaches your team through the pull request, as a suggestion on their boards.
+- The widget names an `http` source, one request to a service's own API, or a `github` source, a `gh api` path, each with an optional jq `select`.
+- An `http` source that needs a sign-in names `oauth` with read scopes, and you press **Connect** on the tile.
+  The agent never puts a key or a token in a header, and Malini refuses an API with no OAuth sign-in.
+- A `command` or an `mcp` source is refused: widgets run no scripts and call no MCP tools.
+- The agent learns the answer's shape from the API's docs, or from the service's MCP server, so its `select` fits it.
+- The agent gets back the widget and its first reading.
+- An id the repository already shares from its default branch is refused, since that widget changes through a pull request.
+- The chat shows the widget as a card with the live tile, **On your board** and **Remove**.
 
 ## MCP servers
 
@@ -269,7 +351,7 @@ Merge still waits for checks, fixes what fails and resolves conflicts first, and
 
 ## You decide how often it asks
 
-- The read tools, `automations_list`, `events_list`, `repositories_list` and `workstreams_list`, run without asking, and so do `files_open`, which only opens a file for you, `widgets_save`, which only writes a file in the worktree, `secrets_request`, which only asks you, `workstreams_create` and `workstreams_send`.
+- The read tools, `automations_list`, `events_list`, `repositories_list` and `workstreams_list`, run without asking, and so do `files_open`, which only opens a file for you, `widgets_save`, which only changes your own board, `secrets_request`, which only asks you, `workstreams_create` and `workstreams_send`.
 - Nothing inside the chat's own work asks: archiving a workstream it started, or one those started in turn, and running an automation in its own workstream or in one it started go through without asking.
 - **Merge**, **Open draft** that opens a pull request, and any automation whose Thens reach either always ask, since [shipping is your call](#shipping-is-your-call).
   **Open draft** that pushes to the open draft of a workstream in the chat's own work runs without asking.

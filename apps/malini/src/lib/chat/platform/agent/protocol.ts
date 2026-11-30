@@ -28,6 +28,8 @@ import type { SkillRecord, SkillSource, TurnedOffSkills } from '$contract/skills
 import type { MaliniEditReview } from '$contract/approvals';
 import { MaliniError, SHARED_ERROR_VERDICTS, type ErrorVerdicts } from '$main/errors';
 
+const MAX_KEY_HOLD_SECONDS = 30;
+
 export type {
 	AgentQuestionAnswer,
 	AgentReasoningEffort,
@@ -295,6 +297,7 @@ export type BridgeEvent =
 			runId: string;
 			name: string;
 			output?: unknown;
+			sandbox?: 'kept' | 'inside';
 			toolCallId?: string;
 			parentToolCallId?: string;
 			ts?: number;
@@ -307,6 +310,7 @@ export type BridgeEvent =
 			parentToolCallId?: string;
 			error: string;
 			autoModeReason?: string;
+			sandbox?: 'kept' | 'inside';
 			ts?: number;
 	  }
 	| {
@@ -488,7 +492,7 @@ export type BrowserRequestAction =
 	| { action: 'click'; selector: string }
 	| { action: 'hover'; selector: string }
 	| { action: 'type'; selector: string; text: string; submit: boolean }
-	| { action: 'press'; key: string }
+	| { action: 'press'; key: string; holdSeconds: number }
 	| { action: 'scroll'; x: number; y: number; selector?: string }
 	| { action: 'wait'; seconds: number; gone: boolean; text?: string; selector?: string }
 	| { action: 'evaluate'; script: string }
@@ -630,6 +634,12 @@ function runFailure(value: Record<string, unknown> | undefined): RunFailure | un
 		...(typeof resetsAt === 'string' && !Number.isNaN(Date.parse(resetsAt)) ? { resetsAt } : {}),
 		...(typeof status === 'number' && Number.isInteger(status) ? { status } : {}),
 	};
+}
+
+function toolSandbox(f: Fields): 'kept' | 'inside' | undefined {
+	const sandbox = f.optionalString('sandbox');
+	if (sandbox === undefined || sandbox === 'kept' || sandbox === 'inside') return sandbox;
+	throw new BridgeProtocolError('bad-frame', `unknown sandbox place \`${sandbox}\``);
 }
 
 function optional<T>(key: string, value: T | undefined): Record<string, T> {
@@ -800,6 +810,7 @@ export function decodeBridgeEvent(value: unknown): Decoded<BridgeEvent> {
 					runId: f.string('runId'),
 					name: f.string('name'),
 					...optional('output', f.optionalValue('output')),
+					...optional('sandbox', toolSandbox(f)),
 					...optional('toolCallId', f.optionalString('toolCallId')),
 					...optional('parentToolCallId', f.optionalString('parentToolCallId')),
 					...optional('ts', f.optionalNumber('ts')),
@@ -813,6 +824,7 @@ export function decodeBridgeEvent(value: unknown): Decoded<BridgeEvent> {
 					...optional('parentToolCallId', f.optionalString('parentToolCallId')),
 					error: f.string('error'),
 					...optional('autoModeReason', f.optionalString('autoModeReason')),
+					...optional('sandbox', toolSandbox(f)),
 					...optional('ts', f.optionalNumber('ts')),
 				});
 			case 'command.completed':
@@ -1253,8 +1265,16 @@ function decodeBrowserRequest(
 		case 'click':
 		case 'hover':
 			return { ok: true, value: { ...base, action, selector: f.string('selector') } };
-		case 'press':
-			return { ok: true, value: { ...base, action, key: f.string('key') } };
+		case 'press': {
+			const holdSeconds = f.optionalNumber('holdSeconds') ?? 0;
+			if (!(holdSeconds >= 0 && holdSeconds <= MAX_KEY_HOLD_SECONDS)) {
+				return {
+					ok: false,
+					error: `${type}: \`holdSeconds\` must be from 0 to ${MAX_KEY_HOLD_SECONDS}`,
+				};
+			}
+			return { ok: true, value: { ...base, action, key: f.string('key'), holdSeconds } };
+		}
 		case 'evaluate':
 			return { ok: true, value: { ...base, action, script: f.string('script') } };
 		case 'scroll':

@@ -35,6 +35,7 @@ Each is a [workstream](/malini/docs/workstreams.md) with one repository and one 
 - Steering or stopping keeps what the agent already wrote, marked **Run cancelled**.
 
 A run stays open while its background commands and subagents run, and you can stop each one.
+A background command runs as long as the agent's timeout for it, at most 12 hours, so a dev server lasts the working day; then Claude Code stops it and tells the agent.
 A prompt sent while a run only waits on them takes the run over, and they keep running, unless you changed the access, mode, report or skills: then Claude Code restarts and they stop.
 A turn that ends with its report while only background commands run, such as a dev server, shows that report at once and ships its commit.
 Its chat, tab, top bar and sidebar row then read as done, not running, while the commands go on.
@@ -43,6 +44,17 @@ A prompt you send during that wait gets its answer, and the chat still works unt
 A command that an earlier turn reported and left running never keeps a later turn working, so a question about a running dev server gets its answer as done.
 When the agent goes on once one of them ends, the end of that turn counts as a turn too: it reports, ships its commit, and hands the chat what waited for it.
 Whatever closes that run later, stopping it, quitting, a crash, merging main into the workstream or archiving it, leaves it done, and Malini does not resume it on the next start.
+
+## Your draft keeps the cursor
+
+What you type lands in the composer.
+A run starting or ending, a chat loading, a question, a secret request or a file the agent opens never takes the cursor from a draft.
+
+- A question or an automation's request that arrives while the draft has text waits in a row under it, **1 question needs you**, until you press **Answer**.
+- A file the agent opens while you type opens as a tab beside the chat, not in front of it.
+- **↵** pressed while a chat still loads sends once it is ready.
+- When a document, a menu or a dialog you opened closes, the cursor is back in the composer.
+- **↵**, **⌫** and the arrows edit the draft after a click elsewhere; a control you reached with **Tab** keeps them.
 
 ## Limits and outages
 
@@ -104,6 +116,7 @@ For one command, the agent gets the full output when it writes `RTK_DISABLED=1` 
 It applies to chats and agent automations, not to the **Run** button or to workstream installs.
 The filters are those of the open-source [RTK](https://github.com/rtk-ai/rtk) (Apache-2.0), built into Malini, so a note in the output can start with `[rtk]`.
 It is on until you turn it off, and the next prompt of every chat follows it.
+The Stats panel's **Kept out of context** card counts what it trimmed in the last 90 days, on your Mac: the tokens your agents did not read, and the commands that saved the most.
 
 ## Plan first
 
@@ -117,8 +130,8 @@ Each row shows the icon of the provider that runs it.
 A model that more than one provider runs has a chevron: point at it, or press →, to see who runs it, such as Claude and OpenCode for Opus 5.5, or ChatGPT and OpenCode for GPT-6 Luna, with what each one needs, and pick one.
 The row names the model the provider you picked runs, so a family two providers sell at different versions shows the one you will get.
 Type in it to filter by model or provider, and press Enter to pick the first match.
-Typing also finds earlier versions of the Claude models Claude Code offers, under **Earlier versions** with the month each came out, so `opus` finds Opus 4.8 and Opus 4.5.
-An earlier version you pick runs through Claude Code like the newest one, and stays in the list right under its family.
+Typing also finds every earlier version a provider still sells, under **Earlier versions** with the month each came out and the icon of the provider that runs it, so `opus` finds Opus 4.8 and Opus 4.5, and `hy` finds OpenCode's Hy3.
+An earlier version you pick runs like the newest one, and stays in the list right under its family.
 **Save Opus 5.5 · Max as a preset** under **Presets**, at the bottom of the model menu below the models, keeps the model with its effort, and the preset shows there as **Opus 5.5 Max**.
 Picking a preset sets both its model and its effort in the chat, and you can still change the effort afterwards.
 Hover a preset and click the **×** at the end of its row to remove it.
@@ -132,10 +145,13 @@ Connecting runs the prompt, and **Cancel** or Escape puts it back in the compose
 It waits under its strip while you switch chats or restart Malini, the sidebar marks its workstream **Needs you**, and an edited prompt rewinds its checkpoint, then waits the same way.
 You can also save either key in **Settings → Providers**; Malini seals it with your Mac's keychain, your Windows account or your Linux keyring, and never shows it again.
 The key never leaves Malini: Claude Code talks to a server Malini runs on your computer that only Malini's own runs can call, and that server adds the key and talks to DeepSeek or OpenCode.
-OpenCode sells Go, a subscription, and Console, credits per request, and one key covers either: saving it sends OpenCode one-token messages that answer Go or Console, and Malini lists only that plan's models.
+OpenCode sells Go, a subscription, and Console, credits per request, and one key covers either: saving it sends OpenCode one-token messages that answer Go or Console.
+A Console key lists Console's models.
+A Go key lists Go's models and Console's too: a model Go sells runs on your subscription, and a model only Console sells, such as Gemini 4 Neon, uses your Console credits.
+The picker puts those under **On Console credits**, marks an earlier version **Credits**, and the menu a model runs on names OpenCode's **Your Go plan** or **Console credits**.
 **Check again** beside the model count asks again after you change plans, and the card names the plan only for Go: **Key saved. Your Go plan.**
 DeepSeek's and OpenCode's models, and Claude's earlier versions, come from [models.dev](https://models.dev), which Malini reads at launch and at most once an hour as you open the picker or **Settings → Providers**, so a new model shows up without an update.
-Each model says whether it reads images and how much context it holds; Malini lists only models that can use tools, and leaves out free ones, which OpenCode keeps to its own apps.
+Each model says whether it reads images and how much context it holds; Malini lists only models that can use tools, and lists OpenCode's free models only on Go, since OpenCode keeps them to its own apps on Console.
 
 ## ChatGPT plan
 
@@ -187,6 +203,7 @@ See [how often Malini's tools ask](/malini/docs/agent-tools.md#you-decide-how-of
 When auto mode blocks a call, the chat asks you instead of failing it, with the reason auto mode gave.
 **Allow once** lets Claude retry that exact call.
 **Always allow** also adds a permission rule for it to your Claude Code settings, so auto mode lets it through from then on.
+For a `git`, `gh`, `npm`, `pnpm`, `yarn` or `bun` command, the rule covers its verb, such as `Bash(git restore:*)`, so every later `git restore` goes through; any other command is allowed only as written.
 **Keep blocked** leaves the block in place, and the agent carries on without it.
 
 When auto mode cannot check a call because Anthropic's safety check is down, the chat does not ask you right away.
@@ -198,6 +215,9 @@ Calls that wait in other chats show as one **calls waiting** row above the compo
 
 A hook of yours that rewrites a command, such as RTK's, makes auto mode refuse the call once, since its review no longer covers what runs.
 Malini lets Claude send the rewritten call again at once, and it never counts as an outage.
+Each such call costs one more model call, so a turn gets three of these retries, subagents included.
+After that, the chat asks about each rewritten call, and the card names the hook as the cause.
+Turn the hook off, or leave auto mode, to stop the cards.
 
 A chat also answers for the automations it runs.
 When an automation it ran in another workstream asks for permission or asks a question, the request takes this chat's composer slot, named after the automation.
@@ -231,18 +251,22 @@ Tools keep state of their own outside your files, and the sandbox opens general 
 Malini records each one in Settings, Agent access, and every later command keeps it.
 When a command needs anything else the sandbox blocks, Malini reads what it blocked from the macOS log, and the chat asks you to open just that.
 What Chrome and Electron look up and do without stays out of what the agent hears, so a command that worked never sends it to ask you.
+After a command that worked, the agent hears each block once per chat; after one that failed, it hears every block that command hit.
 The card lists each folder or socket the sandbox blocked while that command ran, such as Docker's, and what opening it lets a command do; what other commands hit stays off it.
 **Allow once** opens it for that command, and the same card comes back the next time it asks.
 **Always allow** keeps it open for the chat, the repository or every repository, until you revoke it in Settings, Agent access.
-The command still runs in the sandbox, and a folder you open keeps its git hooks, git config, `.claude/settings.json`, `.mcp.json` and program folders such as `~/.cargo/bin` closed, so `brew install` and `cargo install` ask to run outside.
+The command still runs in the sandbox, and a folder you open keeps its git hooks, git config, `.claude/settings.json`, `.mcp.json` and program folders such as `~/.cargo/bin` closed, so `brew install` and `cargo install` wait for you to run them outside.
 Malini never offers your files in those folders, your credentials or a folder that holds them, its own data, the workstream or a folder every app shares.
 A Chrome that a command starts in the sandbox needs `--no-sandbox`, and opening folders does not change that, so the agent hears it and uses Malini's browser to look at pages.
-An agent that asks to leave before it tries a command in the sandbox goes back to try it there first, without a card, since what you opened may be all it needs.
+An agent that asks to leave before it tries a command in the sandbox runs it there first, without a card, since what you opened may be all it needs.
+Its row says `ran in the sandbox`, whatever the agent wrote about it.
 
-When Malini sees nothing it can open, the chat asks to run the command outside instead.
-**Allow for this chat** runs every later one in that chat outside without asking, after a restart too, until you revoke it in Settings, Agent access, and a new chat asks again.
+When Malini sees nothing it can open, it keeps the command in the sandbox without asking, and the agent carries on with the rest of the task.
+Under the turn's report, **Kept in the sandbox** lists each such command with **Run outside**.
+It runs the command in the workstream outside the sandbox, where it can read and change anything on your Mac, shows its output there, and the agent reads that output with your next prompt.
+A chat you let out before with **Allow for this chat** runs every command outside without asking until you revoke it in Settings, Agent access.
 **Full access** runs it outside without asking.
-An approval lets out that one call: a command inside the sandbox cannot let itself out.
+A command inside the sandbox cannot let itself out.
 
 ### The sandbox on Linux
 
@@ -303,7 +327,8 @@ Every turn ends with a report: **Done** or **Waiting on you**, with the commit a
 The agent decides what is not yours and asks the rest in the question panel, each option with what it leads to and its pick first, so **Waiting on you** lists only what you do, such as pick a variant or sign in.
 Before you see a reply that might ask you something in text, the provider's small model reads it.
 One that does goes back to the agent once, to ask in the panel or decide, and you see only the rewrite.
-The report shows the moment the agent writes it, and its **Outcome** and **Needs** lines never stream in as text.
+A question your prompt tells it to ask in text passes, and so do a pick of the variants it shows and a push or merge Malini asks you to approve.
+The report shows whole the moment the reply is final, and its **Outcome** and **Needs** lines never show as text.
 While the run still goes after it, for a background agent or a hook, the report shows a clock, **Still running**, and lists what it asks of you under **Over to you after** until the run ends.
 A run you stop, or one that fails, keeps its report, with the failure under it.
 What changed and what was verified read as one line each, with an icon for each, and a longer write-up waits under the **Details** row, which says how many words it holds.
@@ -313,7 +338,7 @@ A note the agent adds after its report, when a background command ends or anothe
 A report shows the moment its turn answers, while a background agent still runs, and the run's status line stays under it.
 When the agent goes on in that run and reports again, the new report takes the card, and the earlier one moves into the card's list of earlier turns.
 A **Your turn** list, unread marks, a sound, and a notification tell you which workstream needs you, [the ones a chat started](#work-a-chat-starts) included.
-Malini's menu bar icon counts the chats you have not read yet, and shows nothing when you are caught up.
+Malini's menu bar icon counts the chats you have not read yet in a badge on its bottom-right corner, up to 99+, and drops the badge when you are caught up.
 Click it to open Malini, and right-click it for its menu.
 
 ### Next steps
@@ -335,6 +360,8 @@ Recordings play side by side on one timeline: click either one to play or pause 
 ### Variants
 
 When you ask for options, or the direction is open, the agent makes two to four variants.
+It offers one set at a time, for one choice: it settles the other choices itself, or offers the next set once you pick.
+Each variant is the screen on its own, with no label or notes on it; its name and note sit in the report.
 It does not wait to be asked: when its answer proposes something you will see, even an answer to a question, it builds the prototype in the same turn instead of offering to.
 Each one copies your product's look, sits in the screen around it and shows your real content.
 Each variant is a tab under the report's frame, and the before and after sits past a divider; the variant you chose keeps its ring while you look at the evidence.
@@ -351,19 +378,22 @@ The report and the browser keep one variant selected.
 Choose a variant in the report, and a browser tab on one of its pages moves to that variant; flip the strip, and the report's tab and its **Go with** button follow.
 Pick one, say why if you like, and the agent builds on it; **None fit** asks for new ones.
 Every pick stays in the chat as a step, with what lost and why; click any variant in it to open it in the gallery.
-The pull request description lists which variant won over which, never your reason: what you type stays in the chat.
+The pull request never names a variant or quotes your reason: the options and the pick stay in the chat.
 Variants and prototypes stay in the workstream's `.context` folder and never reach your code.
 Once you pick one, the agent builds it into the real thing and removes what it replaces.
 
-### Plain replies
+### Plain English
 
-**Settings → Models → Plain replies** has every agent write its replies in ASD-STE100 Simplified Technical English, the controlled English of aircraft manuals: common words, active voice, simple tenses, and one statement per sentence of 20 words or fewer.
-At the low and medium report resolutions, a reply also stays under 135 words, code, paths and the footer not counted.
+**Settings → Models → Plain English** has every agent write its chat replies in ASD-STE100 Simplified Technical English, the controlled English of aircraft manuals: common words, active voice, simple tenses, and one statement per sentence of 20 words or fewer.
+It is on until you turn it off, and the next prompt of every chat follows the switch.
+It sets how an agent writes, never how much: the report resolution sets how long a report is.
+It covers chat replies only.
+Docs, copy, code comments, commit messages and pull requests the agent writes keep the style their project asks for.
 Before you see a reply, the provider's small model, Haiku on a Claude plan, reads it beside your prompt.
 A reply that breaks a rule goes back to the agent once, with what to fix, and you see only the rewrite.
-Ask for another style or length in a prompt, such as "in detail" or "reply casually", and that reply keeps it.
+The rewrite changes the words and keeps every fact.
+Ask for another style in a prompt, such as "reply casually", and that reply keeps it.
 A reply that passes waits a few seconds for the check; one that goes back costs a rewrite.
-It is off until you turn it on, and the next prompt of every chat follows it.
 
 ## The lid closed
 
@@ -435,10 +465,12 @@ Old turns fold. Subagents get a line each. Files show their diff
 - Malini tells Claude that anything you give it can be private: a prompt, a note, an attachment, a page in Malini's browser, and what a command reads from your Mac or a device on it.
   Claude uses it for the task, and copies none of it into your code, a commit, a pull request or another service unless you ask for exactly that.
   A token or a password you give as text is a secret to Claude: it asks you to save it on a card, then uses its name.
+  On a web site, Claude does not see the [personal data](/malini/docs/agent-tools.md#personal-data-the-agent-does-not-see) on the page, such as emails, phone numbers and addresses, until you show it for that site.
 - Click an image, GIF, or video in a chat to open the gallery: videos play there with the same controls, plus a frame step, which fade once the pointer rests for 2 seconds, and Space plays or pauses them; every image and video of the chat sits in its strip.
   Pinch or Ctrl-scroll to zoom and drag to pan, and click the picture or press Escape to close it.
   Malini keeps a copy of every image and video a chat shows, so it still opens after the agent deletes or moves the file.
 - Thinking shows inline, step by step, with a diff for every file the chat changed.
+- Thinking streams in as the agent thinks, and its messages show whole once they are final, so text you see never changes or goes away.
 - A tool call's command, file, and duration fade in as they arrive.
 - The tool calls and thoughts between two of the agent's messages fold into one line, such as **Explored 4 files**, and the messages stay in view.
   The steps after its latest message show one row each, and fold as soon as its next message starts or the turn ends.

@@ -45,6 +45,10 @@ const ALL_TABLES = [
 	'automation_setups',
 	'automation_suggestions',
 	'brain_captures',
+	'browser_autofill',
+	'browser_autofill_never_sites',
+	'browser_profiles',
+	'browser_site_choices',
 	'chatgpt_account',
 	'claude_plan_usage',
 	'connected_repositories',
@@ -70,7 +74,7 @@ const ALL_TABLES = [
 	'shell_runs',
 	'skill_choices',
 	'widget_boards',
-	'widget_hidden',
+	'widget_connections',
 	'widget_placements',
 	'widget_readings',
 	'workstream_commit_runs',
@@ -1485,19 +1489,14 @@ describe('migrate', () => {
 		expect(
 			all(
 				db,
-				'SELECT widget_id, position, span_columns, span_rows, approved_fingerprint FROM widget_placements ORDER BY position',
+				'SELECT widget_id, position, span_columns, span_rows FROM widget_placements ORDER BY position',
 			),
 		).toEqual([
-			{
-				widget_id: 'plan',
-				position: 0,
-				span_columns: 12,
-				span_rows: 2,
-				approved_fingerprint: null,
-			},
-			{ widget_id: 'rooms', position: 1, span_columns: 2, span_rows: 1, approved_fingerprint: 'f' },
-			{ widget_id: 'ci', position: 2, span_columns: 1, span_rows: 1, approved_fingerprint: null },
+			{ widget_id: 'plan', position: 0, span_columns: 12, span_rows: 2 },
+			{ widget_id: 'rooms', position: 1, span_columns: 2, span_rows: 1 },
+			{ widget_id: 'ci', position: 2, span_columns: 1, span_rows: 1 },
 		]);
+		expect(tableNames(db)).not.toContain('widget_hidden');
 		expect(() =>
 			db.exec(`INSERT INTO widget_placements
 				(board, widget_id, position, span_columns, span_rows, placed_at)
@@ -1536,6 +1535,7 @@ describe('migrate', () => {
 				created_at: at,
 				updated_at: at,
 				note: null,
+				done: 0,
 			},
 		]);
 		expect(all(db, 'SELECT id, done, assignee FROM initiative_dependencies')).toEqual([
@@ -1558,6 +1558,31 @@ describe('migrate', () => {
 });
 
 describe('automation_runs', () => {
+	it('archives the chats that page threads started, as plain chats', () => {
+		const db = openDatabase(':memory:');
+		db.exec(SCHEMA);
+		const before = MIGRATIONS.findIndex((migration) =>
+			migration.includes("WHERE origin = 'thread'"),
+		);
+		for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
+		db.exec(`PRAGMA user_version = ${BASELINE_USER_VERSION + before};`);
+		seedWorkstream(db);
+		db.exec(`
+			INSERT INTO agent_sessions (id, workstream_id, status, started_at, origin) VALUES
+			  ('chat', 'w', 'idle', '2026-11-20T00:00:00Z', 'user'),
+			  ('thread', 'w', 'completed', '2026-11-20T00:00:00Z', 'thread');
+		`);
+
+		migrate(db);
+
+		const sessions = all(db, 'SELECT id, origin, archived_at FROM agent_sessions ORDER BY id');
+		expect(sessions).toEqual([
+			{ id: 'chat', origin: 'user', archived_at: null },
+			{ id: 'thread', origin: 'user', archived_at: expect.any(String) },
+		]);
+		db.close();
+	});
+
 	it('takes every status an automation run can have, and refuses any other', () => {
 		const db = openMigratedDatabase(':memory:');
 		const at = '2026-11-09T00:00:00Z';

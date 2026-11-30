@@ -107,6 +107,11 @@ function streamEndings(events: readonly AgentEvent[]): Map<string, string[]> {
 	return endings;
 }
 
+function streamedText(message: SDKMessage | undefined): string {
+	if (message?.type !== 'stream_event' || message.event.type !== 'content_block_delta') return '';
+	return message.event.delta.type === 'text_delta' ? message.event.delta.text : '';
+}
+
 function isStreamStop(message: SDKMessage): boolean {
 	return message.type === 'stream_event' && message.event.type === 'message_stop';
 }
@@ -137,14 +142,12 @@ describe('ClaudeTranscript', () => {
 		expect(transcript.cursor).not.toBeNull();
 	});
 
-	it('streams text and thinking under the content id of the message that finalizes them', () => {
+	it('streams thinking, and shows text only once its block is whole', () => {
 		const { events } = replayRecorded('readAndBash');
 
 		const [answer] = ofType(events, 'assistant.message');
-		const deltas = ofType(events, 'assistant.delta');
 		expect(answer?.text).toBe('`@malini/agent-bridge`');
-		expect(deltas.map(({ text }) => text).join('')).toBe(answer?.text);
-		expect(new Set(deltas.map(({ contentId }) => contentId))).toEqual(new Set([answer?.contentId]));
+		expect(ofType(events, 'assistant.delta')).toEqual([]);
 
 		const thoughts = ofType(events, 'thinking.message');
 		const thinkingDeltas = ofType(events, 'thinking.delta');
@@ -203,20 +206,32 @@ describe('ClaudeTranscript', () => {
 		expect(new Set(closed.map(({ contentId }) => contentId))).toEqual(announced);
 	});
 
-	it('shows only the rewrite of a reply the reply check sent back', () => {
+	it('never shows a reply the reply check sends back, only its rewrite', () => {
 		const { events } = replayRecorded('steRewrite');
 
-		const streamed = new Set(ofType(events, 'assistant.delta').map(({ contentId }) => contentId));
-		const [rejected, rewrite] = streamed;
-		expect(ofType(events, 'assistant.message').map(({ contentId }) => contentId)).toEqual([
-			rewrite,
-		]);
-		expect(ofType(events, 'stream.discarded')).toEqual([
-			{ type: 'stream.discarded', runId: 'run-1', contentIds: [rejected], toolCallIds: [] },
-		]);
+		const [rejected, rewrite] = recordedMessages('steRewrite').flatMap((message) =>
+			message.type === 'assistant'
+				? message.message.content.flatMap((block) => (block.type === 'text' ? [block.text] : []))
+				: [],
+		);
+		expect(rejected).not.toBe(rewrite);
+		expect(ofType(events, 'assistant.message').map(({ text }) => text)).toEqual([rewrite]);
+		expect(ofType(events, 'assistant.delta')).toEqual([]);
+		expect(ofType(events, 'stream.discarded')).toEqual([]);
 		for (const [id, endings] of streamEndings(events)) {
 			expect({ id, endings: endings.length }).toEqual({ id, endings: 1 });
 		}
+	});
+
+	it('sends no discard for text cut off before it shows', () => {
+		const messages = recordedMessages('steRewrite');
+		const cutOff = messages.findIndex((message) => streamedText(message) !== '');
+		const result = messages.filter((message) => message.type === 'result');
+		const { events } = replay([...messages.slice(0, cutOff + 1), ...result]);
+
+		expect(cutOff).toBeGreaterThan(-1);
+		expect(ofType(events, 'assistant.message')).toEqual([]);
+		expect(ofType(events, 'stream.discarded')).toEqual([]);
 	});
 
 	it.each(RECORDED_SCENARIOS)('ends every block streamed in %s exactly once', (scenario) => {
@@ -311,24 +326,24 @@ describe('ClaudeTranscript', () => {
 		const events: AgentEvent[] = [];
 		const transcript = new ClaudeTranscript('run-1', (event) => events.push(event));
 		for (const message of messages.slice(0, firstText + 1)) transcript.accept(message);
-		const streamed = ofType(events, 'assistant.delta');
 
 		transcript.interruptTurn();
+		const [settled] = ofType(events, 'assistant.message');
 		transcript.handOff('run-2');
 		for (const message of messages.slice(firstText + 1)) transcript.accept(message);
 
-		const contentId = streamed[0]?.contentId;
+		expect(settled).toEqual({
+			type: 'assistant.message',
+			runId: 'run-1',
+			contentId: expect.any(String),
+			text: streamedText(messages[firstText]),
+		});
 		expect(
-			ofType(events, 'assistant.message').filter((event) => event.contentId === contentId),
-		).toEqual([
-			{
-				type: 'assistant.message',
-				runId: 'run-1',
-				contentId,
-				text: streamed.map(({ text }) => text).join(''),
-			},
-		]);
-		expect(ofType(events, 'assistant.delta')).toEqual(streamed);
+			ofType(events, 'assistant.message').filter(
+				({ contentId }) => contentId === settled?.contentId,
+			),
+		).toEqual([settled]);
+		expect(ofType(events, 'assistant.delta')).toEqual([]);
 	});
 
 	it('finalizes each block under its own streamed id when a block before it never finalizes', () => {
@@ -342,10 +357,9 @@ describe('ClaudeTranscript', () => {
 		const { events } = replay(messages.filter((_, index) => index !== retryThought));
 
 		const [answer] = ofType(events, 'assistant.message');
-		const answerDeltas = ofType(events, 'assistant.delta');
-		expect(new Set(answerDeltas.map(({ contentId }) => contentId))).toEqual(
-			new Set([answer?.contentId]),
-		);
+		const discarded = ofType(events, 'stream.discarded').flatMap(({ contentIds }) => contentIds);
+		expect(answer?.text).toBeTruthy();
+		expect(discarded).not.toContain(answer?.contentId);
 		expect(ofType(events, 'stream.discarded').at(-1)).toEqual({
 			type: 'stream.discarded',
 			runId: 'run-1',

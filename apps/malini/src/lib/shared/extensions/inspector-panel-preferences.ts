@@ -56,6 +56,28 @@ function uniqueKnownIds(values: unknown, knownIds: ReadonlySet<string>): string[
 	return result;
 }
 
+function withNewPanels(order: readonly string[], panels: readonly InspectorPanel[]): string[] {
+	const afterOf = new Map(panels.map((panel) => [panel.id, panel.after]));
+	const result = [...order];
+	for (const panel of panels) {
+		if (!result.includes(panel.id)) {
+			result.splice(landingIndex(result, panel.after, afterOf), 0, panel.id);
+		}
+	}
+	return result;
+}
+
+function landingIndex(
+	order: readonly string[],
+	after: string | undefined,
+	afterOf: ReadonlyMap<string, string | undefined>,
+): number {
+	const at = after === undefined ? -1 : order.indexOf(after);
+	if (at < 0) return order.length;
+	const siblings = order.slice(at + 1).findIndex((id) => afterOf.get(id) !== after);
+	return siblings < 0 ? order.length : at + 1 + siblings;
+}
+
 function defaultActivePanelId(visible: readonly InspectorPanel[]): string | null {
 	const files = visible.find((panel) => panel.id === REPOSITORY_FILES_PANEL_ID);
 	return files?.id ?? visible[0]?.id ?? null;
@@ -68,7 +90,7 @@ export function defaultInspectorPanelPreferences(
 	const visible = ordered.filter((panel) => panel.defaultVisible !== false);
 	return {
 		version: INSPECTOR_PANEL_PREFERENCES_VERSION,
-		order: ordered.map((panel) => panel.id),
+		order: withNewPanels([], ordered),
 		hidden: ordered.filter((panel) => panel.defaultVisible === false).map((panel) => panel.id),
 		activeId: defaultActivePanelId(visible),
 	};
@@ -82,10 +104,7 @@ export function reconcileInspectorPanelPreferences(
 	const knownIds = new Set(orderedPanels.map((panel) => panel.id));
 	const savedOrder = uniqueKnownIds(preferences.order, knownIds);
 	const savedOrderSet = new Set(savedOrder);
-	const order = [
-		...savedOrder,
-		...orderedPanels.map((panel) => panel.id).filter((id) => !savedOrderSet.has(id)),
-	];
+	const order = withNewPanels(savedOrder, orderedPanels);
 	const hidden = uniqueKnownIds(preferences.hidden, knownIds);
 	for (const panel of orderedPanels) {
 		if (!savedOrderSet.has(panel.id) && panel.defaultVisible === false) hidden.push(panel.id);

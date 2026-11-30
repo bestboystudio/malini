@@ -21,14 +21,14 @@ describe('allowInUserSettings', () => {
 	});
 
 	it('creates the settings file with the rule when there is none', async () => {
-		await allowInUserSettings('mcp__ops__set_member_role');
+		await allowInUserSettings(['mcp__ops__set_member_role']);
 
 		expect(await read(join(home, 'claude', 'settings.json'))).toEqual({
 			permissions: { allow: ['mcp__ops__set_member_role'] },
 		});
 	});
 
-	it('adds the rule once, keeps everything else, and writes through a symlink', async () => {
+	it('adds each rule once, keeps everything else, and writes through a symlink', async () => {
 		vi.stubEnv('CLAUDE_CONFIG_DIR', home);
 		const dotfile = join(home, 'dotfiles-settings.json');
 		await writeFile(
@@ -37,12 +37,15 @@ describe('allowInUserSettings', () => {
 		);
 		await symlink(dotfile, settings());
 
-		await allowInUserSettings('WebFetch(domain:example.com)');
-		await allowInUserSettings('WebFetch(domain:example.com)');
+		await allowInUserSettings(['WebFetch(domain:example.com)']);
+		await allowInUserSettings(['Read', 'WebFetch(domain:example.com)', 'Bash(git restore:*)']);
 
 		expect(await read(dotfile)).toEqual({
 			model: 'opus',
-			permissions: { allow: ['Read', 'WebFetch(domain:example.com)'], deny: ['Bash(rm:*)'] },
+			permissions: {
+				allow: ['Read', 'WebFetch(domain:example.com)', 'Bash(git restore:*)'],
+				deny: ['Bash(rm:*)'],
+			},
 		});
 	});
 
@@ -50,7 +53,7 @@ describe('allowInUserSettings', () => {
 		vi.stubEnv('CLAUDE_CONFIG_DIR', home);
 		await writeFile(settings(), '{ "model": ');
 
-		await expect(allowInUserSettings('Read')).rejects.toThrow('is not valid JSON');
+		await expect(allowInUserSettings(['Read'])).rejects.toThrow('is not valid JSON');
 		expect(await readFile(settings(), 'utf8')).toBe('{ "model": ');
 	});
 });

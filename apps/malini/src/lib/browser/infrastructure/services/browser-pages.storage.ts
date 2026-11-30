@@ -1,4 +1,10 @@
-import { BROWSER_WORKTREE_SCHEME, type BrowserTabArgs } from '$contract/browser';
+import {
+	BROWSER_WORKTREE_SCHEME,
+	DEFAULT_BROWSER_PROFILE,
+	browserProfileName,
+	type BrowserTabArgs,
+} from '$contract/browser';
+import type { BrowserTab } from '../../domain/browser-tab';
 
 const LAST_PAGE_PREFIX = 'malini.browser.last-page:v2:';
 const TABS_PREFIX = 'malini.browser.tabs:v1:';
@@ -41,12 +47,10 @@ export function forgetBrowserPage(
 export function readBrowserTabs(
 	workstreamId: string,
 	storage: PageStorage | null = browserStorage(),
-): readonly string[] {
+): readonly BrowserTab[] {
 	try {
 		const value: unknown = JSON.parse(storage?.getItem(`${TABS_PREFIX}${workstreamId}`) ?? '[]');
-		return Array.isArray(value)
-			? value.filter((tabId): tabId is string => typeof tabId === 'string')
-			: [];
+		return Array.isArray(value) ? value.flatMap(storedTab) : [];
 	} catch {
 		return [];
 	}
@@ -54,13 +58,30 @@ export function readBrowserTabs(
 
 export function saveBrowserTabs(
 	workstreamId: string,
-	tabIds: readonly string[],
+	tabs: readonly BrowserTab[],
 	storage: PageStorage | null = browserStorage(),
 ): void {
 	try {
-		if (tabIds.length === 0) storage?.removeItem(`${TABS_PREFIX}${workstreamId}`);
-		else storage?.setItem(`${TABS_PREFIX}${workstreamId}`, JSON.stringify(tabIds));
+		if (tabs.length === 0) storage?.removeItem(`${TABS_PREFIX}${workstreamId}`);
+		else storage?.setItem(`${TABS_PREFIX}${workstreamId}`, JSON.stringify(tabs));
 	} catch {}
+}
+
+function storedTab(value: unknown): BrowserTab[] {
+	if (typeof value === 'string') {
+		return [{ tabId: value, profile: DEFAULT_BROWSER_PROFILE, panel: value }];
+	}
+	if (typeof value !== 'object' || value === null) return [];
+	const tabId: unknown = Reflect.get(value, 'tabId');
+	const profile: unknown = Reflect.get(value, 'profile');
+	const panel: unknown = Reflect.get(value, 'panel') ?? tabId;
+	const opener: unknown = Reflect.get(value, 'opener');
+	if (typeof tabId !== 'string' || typeof profile !== 'string' || typeof panel !== 'string') {
+		return [];
+	}
+	const name = browserProfileName(profile);
+	if (name === null) return [];
+	return [{ tabId, profile: name, panel, ...(typeof opener === 'string' && { opener }) }];
 }
 
 function pageKey(tab: BrowserTabArgs): string {

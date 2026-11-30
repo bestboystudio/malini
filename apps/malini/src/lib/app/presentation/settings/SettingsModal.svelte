@@ -23,6 +23,7 @@
 	import AgentAccessSection from './AgentAccessSection.svelte';
 	import AppearanceSection from './AppearanceSection.svelte';
 	import ExtensionsSection from './ExtensionsSection.svelte';
+	import AutofillSection from './AutofillSection.svelte';
 	import AutomationsSection from './AutomationsSection.svelte';
 	import BrainSection from './BrainSection.svelte';
 	import McpServersSection from './McpServersSection.svelte';
@@ -66,6 +67,7 @@
 			content: AgentAccessSection,
 		},
 		{ href: '/settings/secrets', label: 'Secrets', icon: 'key', content: SecretsSection },
+		{ href: '/settings/autofill', label: 'Autofill', icon: 'user', content: AutofillSection },
 		{ href: SKILL_SETTINGS_HREF, label: 'Skills', icon: 'puzzle', content: SkillsSection },
 		{ href: MCP_SETTINGS_HREF, label: 'MCP servers', icon: 'plug', content: McpServersSection },
 		{

@@ -2111,6 +2111,60 @@ CREATE TABLE initiative_share_requests (
   PRIMARY KEY (repository_full_name, login)
 );
 `,
+	`
+ALTER TABLE initiatives ADD COLUMN done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1));
+`,
+	`
+DROP TABLE widget_hidden;
+ALTER TABLE widget_placements DROP COLUMN approved_fingerprint;
+`,
+	`
+ALTER TABLE widget_readings ADD COLUMN need TEXT CHECK (need IN ('add', 'sign-in', 'turn-on'));
+`,
+	`
+ALTER TABLE widget_readings DROP COLUMN need;
+ALTER TABLE widget_readings ADD COLUMN need TEXT;
+CREATE TABLE widget_connections (
+  origin TEXT PRIMARY KEY,
+  sealed BLOB NOT NULL,
+  connected_at TEXT NOT NULL
+);
+`,
+	`
+CREATE TABLE browser_profiles (
+  name TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL
+);
+`,
+	`
+ALTER TABLE workstreams ADD COLUMN named_by_user INTEGER NOT NULL DEFAULT 0
+  CHECK (named_by_user IN (0, 1));
+`,
+	`
+CREATE TABLE browser_autofill (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  sealed BLOB NOT NULL,
+  saved_at TEXT NOT NULL
+);
+CREATE TABLE browser_autofill_never_sites (
+  site TEXT PRIMARY KEY,
+  declined_at TEXT NOT NULL
+);
+`,
+	`
+CREATE TABLE browser_site_choices (
+  site TEXT NOT NULL,
+  choice TEXT NOT NULL,
+  value INTEGER NOT NULL CHECK (value IN (0, 1)),
+  PRIMARY KEY (site, choice)
+);
+`,
+	`
+UPDATE agent_sessions
+  SET origin = 'user',
+      archived_at = COALESCE(archived_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  WHERE origin = 'thread';
+`,
 ];
 
 export const TARGET_USER_VERSION = BASELINE_USER_VERSION + MIGRATIONS.length;

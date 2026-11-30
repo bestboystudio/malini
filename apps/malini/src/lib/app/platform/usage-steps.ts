@@ -4,6 +4,8 @@ import type { CommandOutcome } from '$main/ipc/registry';
 
 export type UsageProps = Readonly<Record<string, string | number>>;
 
+export type SetupStepProps = UsageProps & Readonly<{ step: string; outcome: string }>;
+
 const SETUP_STEPS: Readonly<Record<string, string>> = {
 	'repositories.pick-folder': 'pick_folder',
 	'repositories.connect': 'connect',
@@ -43,7 +45,7 @@ export function isUsageStep(args: unknown): args is UsageStep {
 	);
 }
 
-export function setupStep(outcome: CommandOutcome): UsageProps | null {
+export function setupStep(outcome: CommandOutcome): SetupStepProps | null {
 	const step = SETUP_STEPS[outcome.command];
 	if (step === undefined) return null;
 	const seconds = Math.round(outcome.durationMs / 1000);

@@ -69,7 +69,11 @@ export {
 	type ConnectedRepositoryContext,
 } from './domain/repository-context';
 
-export { displayWorkstreamName, isPlaceholderWorkstreamName } from './domain/workstream-names';
+export {
+	displayWorkstreamName,
+	isPlaceholderWorkstreamName,
+	MAX_WORKSTREAM_NAME_CHARS,
+} from './domain/workstream-names';
 
 export {
 	inSidebarOrder,
@@ -193,6 +197,7 @@ export { signInToGithubCommand } from './application/commands/sign-in-to-github.
 export { restartWorkstreamOnBaseCommand } from './application/commands/restart-workstream-on-base.command';
 export { retryProvisioningCommand } from './application/commands/retry-provisioning.command';
 export { retryRepositoriesScopeCommand } from './application/commands/retry-repositories-scope.command';
+export { renameWorkstreamCommand } from './application/commands/rename-workstream.command';
 export { revealWorkstreamInFinderCommand } from './application/commands/reveal-workstream-in-finder.command';
 export { trackWorkstreamChangeTotalsCommand } from './application/commands/track-workstream-change-totals.command';
 

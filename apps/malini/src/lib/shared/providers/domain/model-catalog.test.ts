@@ -5,6 +5,7 @@ import {
 	effortsForModel,
 	filterPickerRows,
 	modelLabel,
+	newestModels,
 	normalizeReasoningEffort,
 	pickerRows,
 	releaseMonth,
@@ -208,7 +209,7 @@ describe('model picker rows', () => {
 	});
 });
 
-describe('earlier Claude versions', () => {
+describe('earlier versions', () => {
 	const version = (id: string, label: string, family: string, released: string) => ({
 		...model(id, label, family),
 		released,
@@ -252,8 +253,45 @@ describe('earlier Claude versions', () => {
 		expect(earlierVersions(claude, rows, 'opus')).toEqual([]);
 	});
 
+	it('finds an earlier version of any provider, so everything it sells can be picked', () => {
+		const opencode = [
+			group('opencode', true, [
+				version('qwen4-max', 'Qwen4 Max', 'qwen-max', '2026-11-16'),
+				version('qwen3.8-max', 'Qwen3.8 Max', 'qwen-max', '2026-08-03'),
+			]),
+		];
+		const rows = pickerRows(opencode, { provider: 'opencode', model: 'qwen4-max' });
+		expect(shape(rows)).toEqual(['Qwen4 Max: opencode']);
+		expect(ids(earlierVersions(opencode, rows, 'qwen'))).toEqual(['qwen3.8-max']);
+	});
+
 	it('names the month a version came out', () => {
 		expect(releaseMonth('2025-11-24')).toBe('Nov 2025');
 		expect(releaseMonth('soon')).toBe('');
+	});
+});
+
+describe('models two sellers sell', () => {
+	const dated = (id: string, label: string, released?: string) => ({
+		id,
+		label,
+		description: label,
+		efforts: [],
+		...(released ? { released } : {}),
+	});
+
+	it('lists each model once, newest first, from the first seller that sells it', () => {
+		const go = [dated('hy4', 'Hy4', '2026-10-31'), dated('argon', 'Argon on Go', '2026-10-13')];
+		const zen = [
+			dated('neon', 'Neon', '2026-11-18'),
+			dated('argon', 'Argon on Zen', '2026-10-13'),
+			dated('pickle', 'Pickle'),
+		];
+		expect(newestModels([go, zen]).map((model) => model.label)).toEqual([
+			'Neon',
+			'Hy4',
+			'Argon on Go',
+			'Pickle',
+		]);
 	});
 });

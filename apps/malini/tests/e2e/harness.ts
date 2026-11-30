@@ -320,6 +320,7 @@ export interface LaunchOptions {
 	readonly env?: Readonly<Record<string, string>>;
 	readonly shellProfile?: string;
 	readonly soundsNote?: boolean;
+	readonly hosts?: readonly string[];
 }
 
 export interface PreparedProfile {
@@ -437,7 +438,7 @@ export function prepareProfile(options: LaunchOptions = {}): PreparedProfile {
 	const args = [
 		'.',
 		`--user-data-dir=${userDataDir}`,
-		'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+		`--host-resolver-rules=${(options.hosts ?? []).map((host) => `MAP ${host} 127.0.0.1, `).join('')}MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
 		'--use-mock-keychain',
 		'--use-fake-device-for-media-stream',
 		...(process.env['MALINI_E2E_KEYRING'] ? ['--password-store=gnome-libsecret'] : []),
@@ -958,6 +959,38 @@ export async function openSettingsFromMenu(page: Page): Promise<void> {
 		.click();
 }
 
+export async function clickAway(page: Page): Promise<void> {
+	await page
+		.locator(
+			'[data-testid="chat-message-viewport"], [data-testid="chat-empty-session"], [data-testid="chat-fresh-session"]',
+		)
+		.locator('visible=true')
+		.first()
+		.click({ position: { x: 8, y: 8 } });
+}
+
+export async function tabTo(
+	page: Page,
+	target: Locator,
+	key: 'Tab' | 'Shift+Tab' = 'Tab',
+): Promise<void> {
+	for (let step = 0; step < 80; step += 1) {
+		if (await target.evaluate((element) => element.matches(':focus'))) return;
+		await page.keyboard.press(key);
+	}
+	await expect(target).toBeFocused();
+}
+
+export async function openSettingsSection(page: Page, label: string): Promise<Locator> {
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	if (!(await settings.isVisible())) await openSettingsFromMenu(page);
+	await settings
+		.getByRole('navigation', { name: 'Settings' })
+		.getByRole('link', { name: label, exact: true })
+		.click();
+	return settings;
+}
+
 export async function openAutomations(page: Page, hash = '#/automations'): Promise<void> {
 	await page.evaluate((next) => {
 		globalThis.location.hash = next;
@@ -1295,29 +1328,10 @@ export async function untilStill(page: Page): Promise<void> {
 	expect(settled, `the transcript held still for ${STILL_FRAMES} frames`).toBe(true);
 }
 
-export async function captureFlow(
-	handle: LaunchedApp,
-	name: string,
-): Promise<{ page: string; native: string | null }> {
+export async function captureFlow(handle: LaunchedApp, name: string): Promise<void> {
 	mkdirSync(CONTEXT_ROOT, { recursive: true });
-	const pagePath = join(CONTEXT_ROOT, `e2e-${name}.png`);
 	await settleAnimations(handle.page);
-	await handle.page.screenshot({ path: pagePath });
-	let nativePath: string | null = null;
-	try {
-		const mediaSourceId = await handle.electronApp.evaluate(({ BrowserWindow }) => {
-			const [first] = BrowserWindow.getAllWindows();
-			return first ? first.getMediaSourceId() : null;
-		});
-		const windowId = mediaSourceId ? /^window:(\d+)/u.exec(mediaSourceId)?.[1] : undefined;
-		if (windowId) {
-			nativePath = join(CONTEXT_ROOT, `e2e-${name}-native.png`);
-			await execFileAsync('screencapture', ['-o', '-x', '-l', windowId, nativePath]);
-		}
-	} catch {
-		nativePath = null;
-	}
-	return { page: pagePath, native: nativePath };
+	await handle.page.screenshot({ path: join(CONTEXT_ROOT, `e2e-${name}.png`) });
 }
 
 export function unexpectedDiagnostics(

@@ -12,9 +12,9 @@ Where the full texts are
 In the app, Malini.app/Contents/Resources holds LICENSE, this NOTICE,
 LICENSE.electron.txt (Electron) and LICENSES.chromium.html (Chromium, Node.js
 and every library they include).
-Each bundle in app.asar (out/main, out/renderer) carries THIRD_PARTY_NOTICES.txt
-with the full license text of every npm package in that bundle, generated at
-build time by apps/malini/scripts/third-party-notices.mjs.
+Each bundle in app.asar (out/main, out/preload, out/renderer) carries
+THIRD_PARTY_NOTICES.txt with the full license text of every npm package in that
+bundle, generated at build time by apps/malini/scripts/third-party-notices.mjs.
 The agent bridge in Resources/agent-bridge/node_modules keeps each package's own
 license file, Resources/vendor/gh keeps the GitHub CLI's LICENSE, and
 Resources/vendor/rtk keeps the LICENSE of RTK.
@@ -53,6 +53,11 @@ sax (BlueOak-1.0.0): Copyright (c) Isaac Z. Schlueter and Contributors
 semver (ISC): Copyright (c) Isaac Z. Schlueter and Contributors
 supports-color (MIT): Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
 universalify (MIT): Copyright (c) 2017, Ryan Zimmerman <opensrc@ryanzim.com>
+
+Browser page bundle
+-------------------
+
+darkreader (MIT): Copyright (c) 2026 Dark Reader Ltd.
 
 Renderer bundle
 ---------------

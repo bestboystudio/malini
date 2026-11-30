@@ -1,12 +1,9 @@
 <script module lang="ts">
-	import type { WidgetDefinition, WidgetReading, WidgetSize, WidgetSpan } from '$contract/widgets';
+	import type { WidgetDefinition, WidgetReading } from '$contract/widgets';
 
 	export type WidgetMenuTarget = Readonly<{
 		widget: WidgetDefinition;
-		span: WidgetSpan;
-		columns: number;
 		reading: WidgetReading | null;
-		approved: boolean;
 		anchor: HTMLElement;
 		point: Readonly<{ x: number; y: number }> | null;
 		openedAt: Date;
@@ -14,24 +11,27 @@
 </script>
 
 <script lang="ts">
-	import { WIDGET_SIZES, WIDGET_SIZE_SPANS } from '$contract/widgets';
 	import { DropdownItem } from '$hyper-ui/components/dropdown';
 	import { DropdownLayer } from '$hyper-ui/components/dropdown-layer';
 	import { Icon } from '$hyper-ui/icons';
-	import { WIDGET_MIN_COLUMNS, presetOf, shownSpan } from '$lib/widgets/domain/widget-grid';
-	import { WIDGET_SIZE_NAMES, sourceLine, updatedLabel } from '$lib/widgets/domain/widget-text';
+	import { sourceLine, updatedLabel } from '$lib/widgets/domain/widget-text';
+	import { osQuery } from '$shared/os/os.api';
+	import { commandKeyHeld } from '$shared/shell/command-key.svelte';
 
 	interface Props {
 		target: WidgetMenuTarget | null;
 		onclose: () => void;
-		onresize: (widget: WidgetDefinition, size: WidgetSize) => void;
-		onrefresh: (widget: WidgetDefinition) => void;
-		onask: (widget: WidgetDefinition, path: string) => void;
-		onopenfile: (widget: WidgetDefinition, path: string) => void;
+		onshare?: ((widget: WidgetDefinition, inNewChat: boolean) => void) | undefined;
 		onremove: (widget: WidgetDefinition) => void;
 	}
 
-	let { target, onclose, onresize, onrefresh, onask, onopenfile, onremove }: Props = $props();
+	let { target, onclose, onshare, onremove }: Props = $props();
+
+	const ORIGIN_LINES = {
+		plan: 'Built in',
+		shared: 'Default for this repository',
+		mine: 'Only on your board',
+	} as const;
 
 	let pointAnchor = $state<HTMLDivElement | null>(null);
 
@@ -42,10 +42,6 @@
 			node.remove();
 			if (pointAnchor === node) pointAnchor = null;
 		};
-	}
-
-	function shapeWidth(units: number): string {
-		return `${units * 8 + (units - 1) * 2}px`;
 	}
 </script>
 
@@ -74,70 +70,28 @@
 >
 	{#if target}
 		{@const { widget } = target}
-		{@const size = presetOf(target.span, target.columns)}
-		{@const plan = widget.source.kind === 'plan'}
-		{@const path = widget.path}
-		<div class="flex gap-[3px] p-1" role="group" aria-label="Size">
-			{#each WIDGET_SIZES as each (each)}
-				{@const span = shownSpan(WIDGET_SIZE_SPANS[each], WIDGET_MIN_COLUMNS)}
-				<DropdownItem
-					role="menuitemradio"
-					aria-checked={each === size}
-					selected={each === size}
-					focusOnHover={false}
-					class="h-16 flex-1 flex-col justify-center px-1"
-					onclick={() => onresize(widget, each)}
-				>
-					<span class="grid h-7 items-end justify-items-center" aria-hidden="true">
-						<span
-							class="block rounded-[2px] border-[1.5px] border-current"
-							style:width={shapeWidth(span.columns)}
-							style:height={shapeWidth(span.rows)}
-						></span>
-					</span>
-					<span class="text-2xs leading-4">{WIDGET_SIZE_NAMES[each]}</span>
-				</DropdownItem>
-			{/each}
-		</div>
-		<div class="border-surface-elevated-border mx-1 my-1 border-t" role="separator"></div>
-		<p class="text-fg-tertiary text-2xs line-clamp-4 px-2.5 pt-1.5 font-mono leading-4 break-all">
-			{sourceLine(widget)}
+		<p class="text-fg-secondary text-2xs px-2.5 pt-1.5 leading-4">
+			{ORIGIN_LINES[widget.origin]}{widget.author ? ` · @${widget.author}` : ''}
 		</p>
-		{#if !plan}
+		{#if widget.origin !== 'plan'}
+			<p class="text-fg-tertiary text-2xs line-clamp-4 px-2.5 pt-1 font-mono leading-4 break-all">
+				{sourceLine(widget)}
+			</p>
 			<p class="text-fg-quaternary text-2xs px-2.5 pb-1 leading-4">
 				{updatedLabel(target.reading?.readAt ?? null, target.openedAt)}
 			</p>
 		{/if}
 		<div class="border-surface-elevated-border mx-1 my-1 border-t" role="separator"></div>
-		{#if !plan && target.approved}
+		{#if widget.origin === 'mine' && onshare}
+			{@const inNewChat = commandKeyHeld()}
 			<DropdownItem
 				role="menuitem"
 				focusOnHover={false}
 				class="gap-2.5"
-				onclick={() => onrefresh(widget)}
+				onclick={(event) => onshare(widget, osQuery.data.primaryHeld(event))}
 			>
-				<Icon name="refresh" size={14} class="text-fg-tertiary shrink-0" />
-				Refresh now
-			</DropdownItem>
-		{/if}
-		{#if path !== null}
-			<DropdownItem
-				role="menuitem"
-				focusOnHover={false}
-				class="gap-2.5"
-				onclick={() => onask(widget, path)}
-			>
-				<Icon name="sparkles" size={14} class="text-fg-tertiary shrink-0" />
-				Ask to change it
-			</DropdownItem>
-			<DropdownItem
-				role="menuitem"
-				focusOnHover={false}
-				class="gap-2.5"
-				onclick={() => onopenfile(widget, path)}
-			>
-				<Icon name="files" size={14} class="text-fg-tertiary shrink-0" />
-				Open file
+				<Icon name={inNewChat ? 'branch' : 'users'} size={14} class="text-fg-tertiary shrink-0" />
+				{inNewChat ? 'Make default in a new chat' : 'Make default for this repository'}
 			</DropdownItem>
 		{/if}
 		<DropdownItem

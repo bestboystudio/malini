@@ -16,6 +16,7 @@ import type {
 	ThemeMode,
 	UnreadChatsArgs,
 } from '$contract/commands';
+import type { FocusLeftWindow, FocusLossArgs } from '$contract/system';
 import { CONTRACT_REFERENCE } from '$contract/contract-reference.generated';
 import { APP_STARTED_CHANNEL } from '$contract/events';
 import type { MainContext } from '$main/context';
@@ -45,7 +46,7 @@ import { getSetting, listSettings, setSetting } from './settings.repository';
 import { createElectronShellHost, type ShellHost, type TrayItem } from './shell-host';
 import { StreamingDetector } from './streaming';
 import { startUpdates } from './updates';
-import { startUsageData } from './usage-data';
+import { startUsageData, type UsageData } from './usage-data';
 import { readUsageReport } from './usage-report';
 import { isUsageStep } from './usage-steps';
 import { createWindowCommands, type WindowCommands } from './window';
@@ -64,17 +65,18 @@ export interface AppDeps {
 	readonly profilePublished?: () => boolean;
 	readonly freshInstall?: boolean;
 	readonly platform?: NodeJS.Platform;
+	readonly focusLoss?: (args: FocusLossArgs) => FocusLeftWindow | null;
 }
 
 export function registerApp(context: MainContext, deps: AppDeps): AppPlatform {
 	const host = deps.host ?? createElectronShellHost();
-	const window = defineShellCommands(context, deps, host);
 	const usageData = startUsageData(context, {
 		mainWindow: deps.getMainWindow,
 		...(deps.usageAccount ? { account: deps.usageAccount } : {}),
 		...(deps.profilePublished ? { published: deps.profilePublished } : {}),
 		...(deps.freshInstall === undefined ? {} : { freshInstall: deps.freshInstall }),
 	});
+	const window = defineShellCommands(context, deps, host, usageData);
 	defineSettingsCommands(context);
 	context.commands.define('app.share-usage-data', (args: unknown): void =>
 		usageData.share(requireBoolean(args, 'shared')),
@@ -83,6 +85,15 @@ export function registerApp(context: MainContext, deps: AppDeps): AppPlatform {
 		if (!isUsageStep(args))
 			throw new AppError('invalid-argument', 'invalid args: not a usage step');
 		usageData.step(args);
+	});
+	context.commands.define('app.report-focus-loss', (args: unknown): FocusLeftWindow | null => {
+		const loss =
+			deps.focusLoss?.({
+				blurredAt: requireNumber(args, 'blurredAt'),
+				userMayHaveLeft: requireBoolean(args, 'userMayHaveLeft'),
+			}) ?? null;
+		if (loss) usageData.focusLeftWindow(loss);
+		return loss;
 	});
 	context.commands.define('app.problem-report', () => readProblemReport(context, new Date()));
 	context.commands.define('app.report-problem', (args: unknown) => reportProblem(args));
@@ -112,7 +123,12 @@ export function registerApp(context: MainContext, deps: AppDeps): AppPlatform {
 	};
 }
 
-function defineShellCommands(context: MainContext, deps: AppDeps, host: ShellHost): WindowCommands {
+function defineShellCommands(
+	context: MainContext,
+	deps: AppDeps,
+	host: ShellHost,
+	usageData: UsageData,
+): WindowCommands {
 	const { commands, events } = context;
 	const bundleIdentifier = bundleIdentifierFor(context.isDev);
 
@@ -191,9 +207,11 @@ function defineShellCommands(context: MainContext, deps: AppDeps, host: ShellHos
 	commands.define('app.report-renderer-error', (args: AppendRendererErrorArgs) =>
 		rendererErrors.persist(args?.payload),
 	);
-	commands.define('app.report-toast', (args: ReportToastArgs) =>
-		rendererErrors.persistToast(args?.payload),
-	);
+	commands.define('app.report-toast', async (args: ReportToastArgs) => {
+		const receipt = await rendererErrors.persistToast(args?.payload);
+		if (typeof args.stack === 'string') usageData.toastShown(args.payload.level, args.stack);
+		return receipt;
+	});
 	commands.define('app.recent-diagnostics', (args: RecentDiagnosticsArgs) =>
 		readDiagnostics(context.appDataRoot, {
 			minimumLevel: 'warn',
@@ -226,9 +244,9 @@ function defineShellCommands(context: MainContext, deps: AppDeps, host: ShellHos
 	commands.define('app.take-menu-command', () => window.takeMenuCommand());
 	showTray(context, host, window, deps.platform ?? process.platform);
 	commands.define('app.unread-chats', (args: UnreadChatsArgs) =>
-		host.showTrayCount(unreadCount(args?.count)),
+		host.showTrayCount(unreadCount(args?.count), trayBadge(args?.icon)),
 	);
-	host.onWindowCreated((created) => created.on('closed', () => host.showTrayCount(0)));
+	host.onWindowCreated((created) => created.on('closed', () => host.showTrayCount(0, null)));
 	commands.define('app.notification-permission-granted', () =>
 		window.isNotificationPermissionGranted(),
 	);
@@ -326,6 +344,7 @@ function defineShutdownCommands(
 const MAX_RECENT_DIAGNOSTICS = 200;
 const PNG_DATA_URL = 'data:image/png;base64,';
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const TRAY_BADGE_LIMIT = 64 * 1024;
 
 function recentDiagnosticsLimit(requested: unknown): number {
 	if (typeof requested !== 'number' || !Number.isInteger(requested) || requested < 1) {
@@ -344,10 +363,32 @@ function unreadCount(count: unknown): number {
 	return count;
 }
 
+function trayBadge(icon: unknown): Uint8Array | null {
+	if (icon === null) return null;
+	if (
+		!(icon instanceof Uint8Array) ||
+		icon.byteLength > TRAY_BADGE_LIMIT ||
+		!Buffer.from(icon.subarray(0, PNG_SIGNATURE.length)).equals(PNG_SIGNATURE)
+	) {
+		throw new AppError(
+			'invalid-argument',
+			'invalid args: `icon` must be PNG bytes of 64 KB or less, or null',
+		);
+	}
+	return icon;
+}
+
 function requireString(args: unknown, key: string): string {
 	const value = typeof args === 'object' && args !== null ? Reflect.get(args, key) : undefined;
 	if (typeof value !== 'string')
 		throw new AppError('invalid-argument', `invalid args: \`${key}\` must be a string`);
+	return value;
+}
+
+function requireNumber(args: unknown, key: string): number {
+	const value = typeof args === 'object' && args !== null ? Reflect.get(args, key) : undefined;
+	if (typeof value !== 'number' || !Number.isFinite(value))
+		throw new AppError('invalid-argument', `invalid args: \`${key}\` must be a number`);
 	return value;
 }
 

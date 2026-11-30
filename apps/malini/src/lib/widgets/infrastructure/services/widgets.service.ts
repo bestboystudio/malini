@@ -1,6 +1,7 @@
 import type {
 	PlaceWidgetArgs,
 	ResizeWidgetArgs,
+	ShareWidgetArgs,
 	WidgetArgs,
 	WidgetBoard,
 	WidgetBoardChangedEvent,
@@ -26,16 +27,20 @@ class WidgetsService {
 		return invoke('widgets.remove', args);
 	}
 
-	hide(args: WidgetArgs): Promise<WidgetBoard> {
-		return invoke('widgets.hide', args);
-	}
-
-	refresh(args: WidgetArgs): Promise<WidgetReading> {
-		return invoke('widgets.refresh', args);
+	async share(args: ShareWidgetArgs): Promise<void> {
+		await invoke('widgets.share', args);
 	}
 
 	async pinPlan(repositoryFullName: string): Promise<void> {
 		await invoke('widgets.pin-plan', { repositoryFullName });
+	}
+
+	async connect(args: WidgetArgs): Promise<void> {
+		await invoke('widgets.connect', args);
+	}
+
+	async cancelConnect(): Promise<void> {
+		await invoke('widgets.cancel-connect', undefined);
 	}
 
 	async watch(workstreamId: string, watching: boolean): Promise<void> {

@@ -1360,6 +1360,44 @@ const respond = async (sessionId, runId, prompt) => {
 		});
 		return completeRun(sessionId, runId, 'tool state');
 	}
+	if (prompt.includes('SANDBOX_KEPT')) {
+		const command = 'echo "315 of 315 pass"';
+		event({
+			type: 'tool.started',
+			runId,
+			name: 'Bash',
+			toolCallId: 'inside-1',
+			input: {
+				command,
+				description: 'Run the suite outside the sandbox',
+				dangerouslyDisableSandbox: true,
+			},
+		});
+		event({
+			type: 'tool.failed',
+			runId,
+			name: 'Bash',
+			toolCallId: 'inside-1',
+			error: 'Exit code 1\n314 of 315 pass',
+			sandbox: 'inside',
+		});
+		event({
+			type: 'tool.started',
+			runId,
+			name: 'Bash',
+			toolCallId: 'kept-1',
+			input: { command, dangerouslyDisableSandbox: true },
+		});
+		event({
+			type: 'tool.failed',
+			runId,
+			name: 'Bash',
+			toolCallId: 'kept-1',
+			error: 'Malini kept this command in its sandbox.',
+			sandbox: 'kept',
+		});
+		return completeRun(sessionId, runId, 'done', [], [], '\n\nOne test needs Core Audio.');
+	}
 	if (prompt.includes('SANDBOX_EXIT')) {
 		const input = { command: 'pnpm test:e2e', dangerouslyDisableSandbox: true };
 		pendingRuns.set(runId, sessionId);
@@ -1755,6 +1793,27 @@ const respond = async (sessionId, runId, prompt) => {
 							(run) => '\n\nYou ran: ' + run.state + ' ' + run.exitCode + ' ' + run.output.trim(),
 						)
 						.join(''),
+		);
+	}
+	if (prompt.includes('ECHO_PICKS')) {
+		const block = /<page_picks>\n([\s\S]*?)\n<\/page_picks>/.exec(prompt);
+		const shots = block
+			? [...block[1].matchAll(/^screenshot: "(.+)"$/gm)].map(([, path]) => {
+					const file = worktree ? nodePath.join(worktree, path) : '';
+					const png = file && fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0);
+					const isPng = png.length > 24 && png.toString('latin1', 12, 16) === 'IHDR';
+					return (
+						'\n\nShot ' + (isPng ? png.readUInt32BE(16) + 'x' + png.readUInt32BE(20) : 'missing')
+					);
+				})
+			: [];
+		return completeRun(
+			sessionId,
+			runId,
+			'done',
+			[],
+			[],
+			block ? '\n\n```text\n' + block[1] + '\n```' + shots.join('') : '\n\nNo page picks',
 		);
 	}
 	const replyFile = /REPLY_FILE:([^\s]+)/.exec(prompt);

@@ -1,7 +1,7 @@
 import type { MaliniDatabase } from '$main/db/driver';
 import { upsertProject, type Project } from './projects.repository';
 import { invariant } from '$main/errors';
-import { all, column, get, run } from '$main/db/rows';
+import { all, column, get, run, scalar } from '$main/db/rows';
 import type { MergedPullRequest, Workstream, WorkstreamStatus } from '$contract/repositories';
 import { isPlaceholderWorkstreamName } from '$shared/repositories/domain/workstream-names';
 
@@ -180,6 +180,22 @@ export function renameWorkstream(
 	const candidate = freeWorkstreamName(db, workstream.projectId, workstreamId, name);
 	run(db, 'UPDATE workstreams SET name = ? WHERE id = ?', candidate, workstreamId);
 	return candidate;
+}
+
+export function renameWorkstreamByUser(
+	db: MaliniDatabase,
+	workstreamId: string,
+	name: string,
+): string | null {
+	const named = renameWorkstream(db, workstreamId, name);
+	if (named !== null) {
+		run(db, 'UPDATE workstreams SET named_by_user = 1 WHERE id = ?', workstreamId);
+	}
+	return named;
+}
+
+export function workstreamNamedByUser(db: MaliniDatabase, workstreamId: string): boolean {
+	return scalar(db, 'SELECT named_by_user FROM workstreams WHERE id = ?', workstreamId) === 1;
 }
 
 export function freeWorkstreamName(

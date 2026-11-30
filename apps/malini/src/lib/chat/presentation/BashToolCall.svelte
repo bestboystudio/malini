@@ -13,7 +13,6 @@
 	import ToolLabel from './ToolLabel.svelte';
 	import ToolOutputText from './ToolOutputText.svelte';
 	import {
-		blockedLabel,
 		shellCommandLabel,
 		shellExitCode,
 		toolFailureReason,
@@ -32,7 +31,8 @@
 		outputLength?: number | null;
 		fullOutput?: FullToolOutput | null;
 		onloadfulloutput?: (() => void) | undefined;
-		blockedReason?: string | null;
+		blocked?: string | null;
+		ranInSandbox?: boolean;
 	}
 
 	let {
@@ -47,7 +47,8 @@
 		outputLength = null,
 		fullOutput = null,
 		onloadfulloutput,
-		blockedReason = null,
+		blocked = null,
+		ranInSandbox = false,
 	}: Props = $props();
 	let expanded = $state(false);
 
@@ -59,9 +60,7 @@
 
 	const shownExitCode = $derived(exitCode ?? shellExitCode(error));
 	const exitLabel = $derived(shownExitCode ? `exit ${shownExitCode}` : null);
-	const failed = $derived(
-		status === 'failed' && shellExitCode(error) === null && blockedReason === null,
-	);
+	const failed = $derived(status === 'failed' && shellExitCode(error) === null && blocked === null);
 	const failureReason = $derived(toolFailureReason(error) ?? 'The command could not finish');
 
 	function formatOutput(value: unknown, failure: string | null): string | null {
@@ -104,18 +103,29 @@
 		/>
 		{#if waiting}
 			<span class="text-3xs text-fg-tertiary/70 shrink-0 font-mono" in:revealFade>waiting</span>
-		{:else if blockedReason}
+		{:else if blocked}
 			<span
 				class="text-3xs text-fg-tertiary/70 shrink-0 font-mono"
 				data-testid="tool-blocked"
 				in:revealFade
 			>
-				{blockedLabel(blockedReason)}
+				{blocked}
 			</span>
-		{:else if exitLabel}
-			<span class="text-3xs text-error-content shrink-0 font-mono tabular-nums" in:revealFade>
-				{exitLabel}
-			</span>
+		{:else}
+			{#if ranInSandbox}
+				<span
+					class="text-3xs text-fg-tertiary/70 shrink-0 font-mono"
+					data-testid="tool-ran-in-sandbox"
+					in:revealFade
+				>
+					ran in the sandbox
+				</span>
+			{/if}
+			{#if exitLabel}
+				<span class="text-3xs text-error-content shrink-0 font-mono tabular-nums" in:revealFade>
+					{exitLabel}
+				</span>
+			{/if}
 		{/if}
 	</Button>
 

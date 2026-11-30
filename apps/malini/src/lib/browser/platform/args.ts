@@ -1,13 +1,11 @@
-import type { BrowserBounds, BrowserPickArgs, BrowserTabArgs } from '$contract/browser';
 import {
-	isValidAgentModel,
-	isValidAgentRunProfile,
-	isValidProviderId,
-} from '$shared/providers/providers.platform';
+	browserProfileName,
+	pageSite,
+	type BrowserBounds,
+	type BrowserPageColors,
+	type BrowserTabArgs,
+} from '$contract/browser';
 import { BrowserError } from '../browser.platform';
-
-const MAX_PICK_MODELS = 512;
-const MAX_MODEL_LABEL_CHARS = 80;
 
 export function readWorkstreamId(args: unknown): string {
 	const value = field(args, 'workstreamId');
@@ -61,48 +59,16 @@ export function readRequestId(args: unknown): string {
 	return value;
 }
 
-export function readPick(args: unknown): BrowserPickArgs {
-	const provider = field(args, 'provider');
-	const model = field(args, 'model');
-	const models = field(args, 'models');
-	const profile = field(args, 'profile');
-	if (!isValidProviderId(provider)) {
-		throw new BrowserError('invalid-argument', 'invalid args: `provider` must be a provider id');
-	}
-	if (!isValidAgentModel(model))
-		throw new BrowserError('invalid-argument', 'invalid args: `model` must be a model id');
-	if (
-		!Array.isArray(models) ||
-		models.length > MAX_PICK_MODELS ||
-		!models.every(
-			(choice) =>
-				isValidAgentModel(field(choice, 'id')) &&
-				typeof field(choice, 'label') === 'string' &&
-				String(field(choice, 'label')).length <= MAX_MODEL_LABEL_CHARS &&
-				isValidProviderId(field(choice, 'provider')) &&
-				typeof field(choice, 'providerName') === 'string' &&
-				String(field(choice, 'providerName')).length <= MAX_MODEL_LABEL_CHARS,
-		)
-	) {
+export function readBrowserProfile(args: unknown): string {
+	const value = field(args, 'profile');
+	const name = typeof value === 'string' ? browserProfileName(value) : null;
+	if (name === null) {
 		throw new BrowserError(
 			'invalid-argument',
-			`invalid args: \`models\` must list up to ${MAX_PICK_MODELS} models, each an \`id\`, a \`label\`, a \`provider\` and a \`providerName\``,
+			'invalid args: `profile` must name a browser profile in letters, digits and dashes',
 		);
 	}
-	if (!isValidAgentRunProfile(profile))
-		throw new BrowserError('invalid-argument', 'invalid args: `profile` must be a run profile');
-	return {
-		...readTab(args),
-		provider,
-		model,
-		models: models.map((choice) => ({
-			id: String(field(choice, 'id')),
-			label: String(field(choice, 'label')),
-			provider: String(field(choice, 'provider')),
-			providerName: String(field(choice, 'providerName')),
-		})),
-		profile,
-	};
+	return name;
 }
 
 export function readUrl(args: unknown): string {
@@ -110,6 +76,49 @@ export function readUrl(args: unknown): string {
 	if (typeof value !== 'string')
 		throw new BrowserError('invalid-argument', 'invalid args: `url` must be a string');
 	return value;
+}
+
+export function readPageColors(args: unknown): BrowserPageColors | null {
+	const colors = field(args, 'colors');
+	if (colors === null) return null;
+	const background = field(colors, 'background');
+	const text = field(colors, 'text');
+	if (!isHexColor(background) || !isHexColor(text)) {
+		throw new BrowserError(
+			'invalid-argument',
+			'invalid args: `colors` must be null or hold `background` and `text` as #rrggbb',
+		);
+	}
+	return { background, text };
+}
+
+export function readDarkPageSite(args: unknown): string {
+	const site = field(args, 'site');
+	if (typeof site !== 'string' || pageSite(site) !== site) {
+		throw new BrowserError(
+			'invalid-argument',
+			'invalid args: `site` must be an http or https origin',
+		);
+	}
+	return site;
+}
+
+export function readDark(args: unknown): boolean {
+	const dark = field(args, 'dark');
+	if (typeof dark !== 'boolean')
+		throw new BrowserError('invalid-argument', 'invalid args: `dark` must be a boolean');
+	return dark;
+}
+
+export function readHides(args: unknown): boolean {
+	const hides = field(args, 'hides');
+	if (typeof hides !== 'boolean')
+		throw new BrowserError('invalid-argument', 'invalid args: `hides` must be a boolean');
+	return hides;
+}
+
+function isHexColor(value: unknown): value is string {
+	return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
 }
 
 function field(args: unknown, key: string): unknown {

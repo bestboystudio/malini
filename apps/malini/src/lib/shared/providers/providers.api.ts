@@ -30,7 +30,6 @@ export {
 	effortsForModel,
 	modelLabel,
 	normalizeReasoningEffort,
-	pickerGroups,
 	selectionLabel,
 	selectionModels,
 	type AgentModelInfo,

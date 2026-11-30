@@ -10,7 +10,7 @@ const BODY_RULES: Record<AgentReport, string> = {
 
 describe('systemPromptAppend', () => {
 	it.each(AGENT_REPORTS)('asks for the %s report body and the turn footer', (report) => {
-		const prompt = systemPromptAppend('/nonexistent/worktree', report);
+		const prompt = systemPromptAppend(report);
 
 		expect(prompt).toContain(`at the ${report} report resolution`);
 		for (const other of AGENT_REPORTS) {
@@ -41,6 +41,7 @@ describe('systemPromptAppend', () => {
 		expect(prompt).toContain('`browser_open`');
 		expect(prompt).toContain('`browser_screenshot` from the `malini` MCP server');
 		expect(prompt).toContain('close its tab with `browser_close`');
+		expect(prompt).toContain('never try to get a hidden value another way');
 		expect(prompt).toContain(
 			'They replace agent-browser, Playwright MCP, Puppeteer and any Chrome you launch to look at a page, even where other instructions name one',
 		);
@@ -102,7 +103,15 @@ describe('systemPromptAppend', () => {
 		expect(prompt).toContain('`![Variant A: Name - one-line note](path)`');
 		expect(prompt).toContain('`Go with variant B (Name).`');
 		expect(prompt).toContain('Embed an HTML variant as its page, never a screenshot of it');
-		expect(prompt).toContain('never build a switcher into the page');
+		expect(prompt).toContain('Those embeds are the only way to offer variants');
+		expect(prompt).toContain('Offer one set per turn, two to four variants of one choice');
+		expect(prompt).toContain(
+			'never several groups or numbered variants such as A1 and B2 together',
+		);
+		expect(prompt).toContain('shows only that variant, as the real screen would');
+		expect(prompt).toContain(
+			"never put a variant's letter, name or note, a switcher or a second variant on the page",
+		);
 		expect(prompt).toContain('every picture you embed as a tab of one frame in the report');
 		expect(prompt).toContain('never label a lone option a variant');
 		expect(prompt).toContain('every other prototype only under `.context/`');
@@ -120,42 +129,34 @@ describe('systemPromptAppend', () => {
 	});
 
 	it('asks for screenshots in the theme the user is in, and names none when Malini sent none', () => {
-		expect(systemPromptAppend('/nonexistent/worktree', 'medium', 'dark')).toContain(
+		expect(systemPromptAppend('medium', 'dark')).toContain(
 			'the user is in dark mode, so capture every screenshot in dark mode',
 		);
-		expect(systemPromptAppend('/nonexistent/worktree', 'medium')).not.toContain('- Theme:');
+		expect(systemPromptAppend('medium')).not.toContain('- Theme:');
 	});
 
-	it('asks for Simplified Technical English only when the user turned it on, and for short replies below the high resolution', () => {
-		const ste = (report: AgentReport) =>
-			systemPromptAppend('/nonexistent/worktree', report, 'dark', undefined, true);
+	it('asks for Simplified Technical English in chat replies only while the switch is on, at every length', () => {
+		const ste = (report: AgentReport) => systemPromptAppend(report, 'dark', undefined, true);
 
-		expect(ste('medium')).toContain('Write every reply in ASD-STE100');
-		expect(ste('medium')).toContain('135 words or fewer');
-		expect(ste('high')).toContain('Write every reply in ASD-STE100');
-		expect(ste('high')).not.toContain('135 words or fewer');
-		expect(systemPromptAppend('/nonexistent/worktree', 'medium', 'dark')).not.toContain(
-			'ASD-STE100',
-		);
+		for (const report of ['low', 'medium', 'high'] as const) {
+			expect(ste(report)).toContain('Write every chat reply in ASD-STE100');
+			expect(ste(report)).toContain('never how much');
+			expect(ste(report)).toContain('keep the style their project asks for');
+			expect(ste(report)).not.toContain('135 words');
+		}
+		expect(systemPromptAppend('medium', 'dark')).not.toContain('ASD-STE100');
 	});
 
 	it('says command output is shortened, and how to get it whole, only while the switch is on', () => {
 		const prompt = (compactOutput: boolean) =>
-			systemPromptAppend(
-				'/nonexistent/worktree',
-				'medium',
-				undefined,
-				undefined,
-				false,
-				compactOutput,
-			);
+			systemPromptAppend('medium', undefined, undefined, false, compactOutput);
 
 		expect(prompt(true)).toContain('run it as `RTK_DISABLED=1 <command>`');
 		expect(prompt(false)).not.toContain('- Command output:');
 	});
 
 	it('hands a started workstream its starter and siblings', () => {
-		const child = systemPromptAppend('/nonexistent/worktree', 'medium', undefined, {
+		const child = systemPromptAppend('medium', undefined, {
 			startedBy: { name: 'Unify footers' },
 			siblings: [{ repository: 'acme/web', branch: 'malini/w2', path: '/workstreams/w2' }],
 		});
@@ -172,14 +173,14 @@ describe('systemPromptAppend', () => {
 	});
 
 	it('names the starter and no siblings when it started only this workstream', () => {
-		const alone = systemPromptAppend('/nonexistent/worktree', 'medium', undefined, {
+		const alone = systemPromptAppend('medium', undefined, {
 			startedBy: { name: 'Fix the footer' },
 			siblings: [],
 		});
 		expect(alone).toContain(
 			'The chat “Fix the footer” started this workstream.\n</malini_lineage>',
 		);
-		expect(systemPromptAppend('/nonexistent/worktree', 'medium')).not.toContain('<malini_lineage>');
+		expect(systemPromptAppend('medium')).not.toContain('<malini_lineage>');
 	});
 });
 

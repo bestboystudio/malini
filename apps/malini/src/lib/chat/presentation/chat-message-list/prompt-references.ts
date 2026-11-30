@@ -1,13 +1,15 @@
 import type { StagedAgentAttachment } from '$lib/chat/domain/composer-actions';
 import type { AgentElementReference } from '$lib/chat/domain/element-reference';
 import { elementReferenceKey } from '$lib/chat/domain/element-reference';
-import { referencesOutsidePrompt } from '../inline-prompt-chips';
+import { attachmentsOutsidePicks, referencesOutsidePrompt } from '../inline-prompt-chips';
 
 export function attachmentsOutsidePrompt(
 	text: string,
 	attachments: readonly StagedAgentAttachment[],
+	picks: readonly AgentElementReference[],
 ): readonly StagedAgentAttachment[] {
-	return referencesOutsidePrompt(text, 'attachment', attachments, (item) => item.id);
+	const loose = attachmentsOutsidePicks(attachments, picks);
+	return referencesOutsidePrompt(text, 'attachment', loose, (item) => item.id);
 }
 
 export function contextFilesOutsidePrompt(

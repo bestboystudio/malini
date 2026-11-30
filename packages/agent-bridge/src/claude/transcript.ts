@@ -9,7 +9,7 @@ import type {
 	SDKTaskProgressMessage,
 	SDKTaskStartedMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentEvent, BackgroundTask, BackgroundTaskKind } from '../types.js';
+import type { AgentEvent, BackgroundTask, BackgroundTaskKind, ToolSandbox } from '../types.js';
 import { isRecord } from '../type-guards.js';
 import { endsWithReport } from './instructions.js';
 import { AUTO_MODE_UNAVAILABLE, autoModeCategory } from './permissions.js';
@@ -37,6 +37,7 @@ export class ClaudeTranscript {
 	#heldReply: AssistantMessage | null = null;
 	readonly #toolNames = new Map<string, { name: string; input: unknown }>();
 	readonly #autoModeBlocks = new Map<string, string>();
+	readonly #sandbox = new Map<string, ToolSandbox>();
 	readonly #failureNotes = new Map<string, string>();
 	readonly #streamBlocks = new Map<number, StreamBlock>();
 	readonly #unsettledBlocks = new Map<string, StreamBlock>();
@@ -143,6 +144,10 @@ export class ClaudeTranscript {
 		this.#autoModeBlocks.set(toolCallId, AUTO_MODE_UNAVAILABLE);
 	}
 
+	markSandbox(toolCallId: string, sandbox: ToolSandbox): void {
+		this.#sandbox.set(toolCallId, sandbox);
+	}
+
 	noteFailure(toolCallId: string, note: string): void {
 		this.#failureNotes.set(toolCallId, note);
 	}
@@ -161,7 +166,7 @@ export class ClaudeTranscript {
 	}
 
 	accept(message: SDKMessage): void {
-		if (rejectsReply(message)) this.#dropHeldReply();
+		if (rejectsReply(message)) this.#heldReply = null;
 		else if (releasesReply(message)) this.#releaseReply();
 		switch (message.type) {
 			case 'stream_event':
@@ -414,12 +419,6 @@ export class ClaudeTranscript {
 				if (!block || this.#settledOnInterrupt.has(block.id)) return;
 				if (delta['type'] === 'text_delta' && typeof delta['text'] === 'string') {
 					this.#recordStreamedText(block.id, delta['text']);
-					this.#emit({
-						type: 'assistant.delta',
-						runId: this.#runId,
-						contentId: block.id,
-						text: delta['text'],
-					});
 				} else if (delta['type'] === 'thinking_delta' && typeof delta['thinking'] === 'string') {
 					this.#recordStreamedText(block.id, delta['thinking']);
 					this.#emit({
@@ -505,18 +504,6 @@ export class ClaudeTranscript {
 		this.#heldReply = null;
 	}
 
-	#dropHeldReply(): void {
-		const held = this.#heldReply;
-		this.#heldReply = null;
-		if (!held?.contentId) return;
-		this.#emit({
-			type: 'stream.discarded',
-			runId: held.runId,
-			contentIds: [held.contentId],
-			toolCallIds: [],
-		});
-	}
-
 	#emitThought(id: string, text: string): void {
 		const startedAt = this.#thinkingStartedAt.get(id);
 		this.#thinkingStartedAt.delete(id);
@@ -566,16 +553,13 @@ export class ClaudeTranscript {
 	}
 
 	#discardUnsettledStream(): void {
-		if (this.#unsettledBlocks.size === 0) return;
 		const blocks = [...this.#unsettledBlocks.values()];
 		this.#unsettledBlocks.clear();
 		this.#streamedText.clear();
-		this.#emit({
-			type: 'stream.discarded',
-			runId: this.#runId,
-			contentIds: blocks.filter((block) => block.kind !== 'tool').map((block) => block.id),
-			toolCallIds: blocks.filter((block) => block.kind === 'tool').map((block) => block.id),
-		});
+		const contentIds = blocks.filter((block) => block.kind === 'thinking').map((block) => block.id);
+		const toolCallIds = blocks.filter((block) => block.kind === 'tool').map((block) => block.id);
+		if (contentIds.length + toolCallIds.length === 0) return;
+		this.#emit({ type: 'stream.discarded', runId: this.#runId, contentIds, toolCallIds });
 	}
 
 	#nextBlockIndex(messageId: string): number {
@@ -607,6 +591,8 @@ export class ClaudeTranscript {
 			const parent = parentToolUseId ? { parentToolCallId: parentToolUseId } : {};
 			const autoModeReason = this.#autoModeBlocks.get(toolCallId);
 			this.#autoModeBlocks.delete(toolCallId);
+			const sandbox = this.#sandbox.get(toolCallId);
+			this.#sandbox.delete(toolCallId);
 			const note = this.#failureNotes.get(toolCallId);
 			this.#failureNotes.delete(toolCallId);
 			if (block['is_error'] === true && !handedOffPlan) {
@@ -617,6 +603,7 @@ export class ClaudeTranscript {
 					toolCallId,
 					error: note ?? (output || `${name} failed`),
 					...(autoModeReason ? { autoModeReason } : {}),
+					...(sandbox ? { sandbox } : {}),
 					...parent,
 				});
 			} else {
@@ -626,12 +613,13 @@ export class ClaudeTranscript {
 					name,
 					output,
 					toolCallId,
+					...(sandbox ? { sandbox } : {}),
 					...parent,
 				});
 				const path = editedPath(name, tool?.input);
 				if (path) this.#emit({ type: 'file.changed', runId: this.#runId, path, ...parent });
 			}
-			if (name === 'Bash' && !autoModeReason && isRecord(tool?.input)) {
+			if (name === 'Bash' && !autoModeReason && sandbox !== 'kept' && isRecord(tool?.input)) {
 				const command = tool.input['command'];
 				if (typeof command === 'string') {
 					this.#emit({

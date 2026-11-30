@@ -100,12 +100,10 @@ test('the File menu starts workstreams and chats, adds repositories, and closes 
 		await app.electronApp.evaluate(({ dialog }, picked) => {
 			dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
 		}, beta);
-		const beforeFolder = page.url();
+		const beforeFolder = openedWorkstreamId(page);
 		await choose(app, 'open-folder');
-		await expect(page).toHaveURL(
-			(url) => url.href !== beforeFolder && url.hash.startsWith('#/workstreams/'),
-			{ timeout: 30_000 },
-		);
+		await expect.poll(() => openedWorkstreamId(page), { timeout: 30_000 }).not.toBe(beforeFolder);
+		await expect(page).toHaveURL(/#\/workstreams\//u);
 		await expect
 			.poll(async () => (await listProjects(page)).map((project) => project.id).sort())
 			.toEqual(['local__alpha', 'local__beta']);

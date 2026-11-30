@@ -14,11 +14,13 @@
 	import { sidebarCollapsedQuery } from '$lib/app/application/queries/sidebar-collapsed.query.svelte';
 	import { sidebarPresenceQuery } from '$lib/app/application/queries/sidebar-presence.query.svelte';
 	import { revealOpenedBrowserHook } from '$lib/browser/application/hooks/reveal-opened-browser.hook';
-	import { revealOpenedThreadHook } from '$lib/browser/application/hooks/reveal-opened-thread.hook';
 	import { removeClosedBrowserHook } from '$lib/browser/application/hooks/remove-closed-browser.hook';
 	import { openRequestedFilesHook } from '$lib/extensions/application/hooks/open-requested-files.hook.svelte';
 	import { followChosenVariantsHook } from '$lib/browser/application/hooks/follow-chosen-variants.hook';
+	import { followAutofillOffersHook } from '$lib/browser/application/hooks/follow-autofill-offers.hook';
+	import { followPageColorsHook } from '$lib/browser/application/hooks/follow-page-colors.hook';
 	import { watchBrowserStateHook } from '$lib/browser/application/hooks/watch-browser-state.hook';
+	import { watchBrowserTabDragsHook } from '$lib/browser/application/hooks/watch-browser-tab-drags.hook';
 	import { forgetRemovedWorkstreamChatsHook } from '$lib/chat/application/hooks/forget-removed-workstream-chats.hook';
 	import { forgetRemovedWorkstreamSurfacesHook } from '$lib/pull-requests/application/hooks/forget-removed-workstream-surfaces.hook';
 	import { watchShareRequestsHook } from '$lib/initiatives/application/hooks/watch-share-requests.hook';
@@ -51,17 +53,21 @@
 		);
 		const stopRevealingBrowsers = revealOpenedBrowserHook();
 		const stopRemovingBrowsers = removeClosedBrowserHook();
-		const stopRevealingThreads = revealOpenedThreadHook();
 		const stopWatchingBrowsers = watchBrowserStateHook();
+		const stopWatchingBrowserDrags = watchBrowserTabDragsHook();
 		const stopFollowingVariants = followChosenVariantsHook();
+		const stopFollowingPageColors = followPageColorsHook();
+		const stopFollowingAutofillOffers = followAutofillOffersHook();
 		const stopOpeningRequestedFiles = openRequestedFilesHook();
 		const stopAskingToShare = watchShareRequestsHook(pinPlanWidgetCommand);
 		return () => {
 			stopAskingToShare();
 			stopOpeningRequestedFiles();
+			stopFollowingAutofillOffers();
+			stopFollowingPageColors();
 			stopFollowingVariants();
+			stopWatchingBrowserDrags();
 			stopWatchingBrowsers();
-			stopRevealingThreads();
 			stopRemovingBrowsers();
 			stopRevealingBrowsers();
 			stopWatchingShips();

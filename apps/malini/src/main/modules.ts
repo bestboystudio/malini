@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { BrowserWindow } from 'electron';
+import { net, type BrowserWindow } from 'electron';
 import { consolePlatformLog, platformLineSink } from '$main/diagnostics/platform-log';
 import { describeError } from '$main/errors';
 import { buildSpawnEnvironment } from '$main/process/environment';
@@ -133,7 +133,10 @@ export async function registerModules(
 
 	await resolveBootEnvironment(context);
 
-	const browser = registerBrowser(context, { getMainWindow: options.getMainWindow });
+	const { platform: browser, focusLoss } = registerBrowser(context, {
+		getMainWindow: options.getMainWindow,
+		sealer: shellHost,
+	});
 
 	const secrets = registerSecrets(context, { sealer: shellHost });
 
@@ -142,7 +145,9 @@ export async function registerModules(
 		gh: repositories.gh,
 		runner: processRunner,
 		environment: () => buildSpawnEnvironment(),
-		secrets,
+		fetch: (url, init) => net.fetch(url, init),
+		openExternal: (url) => shellHost.openExternal(url),
+		sealer: shellHost,
 		log,
 	});
 
@@ -206,6 +211,7 @@ export async function registerModules(
 		containerCount: () => repositories.containerCount(),
 		usageAccount: () => stats.usageAccount(),
 		profilePublished: () => stats.published(),
+		focusLoss,
 		...(options.freshInstall === undefined ? {} : { freshInstall: options.freshInstall }),
 	});
 

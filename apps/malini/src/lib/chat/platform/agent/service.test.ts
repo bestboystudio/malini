@@ -7,6 +7,7 @@ import {
 	DEFAULT_AUTOMATION_BOUNDARY,
 	type AutomationDefinitionRecord,
 } from '$contract/automations';
+import { parseWidgetData } from '$contract/widgets';
 import { all, isRecord, run } from '$main/db/rows';
 import { BrowserDialogOpen, type BrowserDialog } from '$lib/browser/browser.platform';
 import type { WidgetsPlatform } from '$lib/widgets/widgets.platform';
@@ -190,8 +191,8 @@ describe('browser requests from the agent', () => {
 				if (selector === '#menu') throw new BrowserDialogOpen(DELETE_PLAN, false);
 				return PRICING;
 			},
-			press: async ({ workstreamId }, key) => {
-				calls.push(`press ${workstreamId} ${key}`);
+			press: async ({ workstreamId }, key, holdSeconds) => {
+				calls.push(`press ${workstreamId} ${key} ${holdSeconds}`);
 				if (key === 'Delete') throw new BrowserDialogOpen(DELETE_PLAN, true);
 				return PRICING;
 			},
@@ -298,10 +299,11 @@ describe('browser requests from the agent', () => {
 		bridge.send(browserRequest('req-27', { action: 'hover', selector: '#menu' }));
 		bridge.send(browserRequest('req-28', { action: 'dialog', accept: false }));
 		bridge.send(browserRequest('req-29', { action: 'dialog', accept: true }));
+		bridge.send(browserRequest('req-30', { action: 'press', key: 'w', holdSeconds: 2 }));
 
 		const results = (): Array<Record<string, unknown>> =>
 			bridge.received.filter((command) => command['cmd'] === 'browser_result');
-		await waitFor(() => results().length === 29, 5_000, 'twenty-nine browser results');
+		await waitFor(() => results().length === 30, 5_000, 'thirty browser results');
 		const answerTo = (requestId: string): Record<string, unknown> | undefined =>
 			results().find((command) => command['requestId'] === requestId);
 
@@ -321,7 +323,7 @@ describe('browser requests from the agent', () => {
 			'close ws-1 chat-sess-1',
 			'snapshot ws-1',
 			'hover ws-1 @e1',
-			'press ws-1 Escape',
+			'press ws-1 Escape 0',
 			'scroll ws-1 {"x":0,"y":600}',
 			'scroll ws-1 {"x":0,"y":120,"selector":".list"}',
 			'wait ws-1 {"seconds":5,"gone":false,"text":"Saved"}',
@@ -331,10 +333,11 @@ describe('browser requests from the agent', () => {
 			'resize ws-1 640 844',
 			`upload ws-1 ${worktree} #avatar ./a.png`,
 			`upload ws-1 ${worktree} @f1e2 a.png b.pdf`,
-			'press ws-1 Delete',
+			'press ws-1 Delete 0',
 			'hover ws-1 #menu',
 			'dialog ws-1 false',
 			'dialog ws-1 true',
+			'press ws-1 w 2',
 		]);
 		expect(answerTo('req-1')).toEqual({
 			cmd: 'browser_result',
@@ -406,6 +409,10 @@ describe('browser requests from the agent', () => {
 		expect(answerTo('req-16')).toMatchObject({
 			ok: true,
 			text: 'Pressed Escape. The page is now http://localhost:5173/ ("Pricing").',
+		});
+		expect(answerTo('req-30')).toMatchObject({
+			ok: true,
+			text: 'Held w for 2s. The page is now http://localhost:5173/ ("Pricing").',
 		});
 		expect(answerTo('req-17')).toMatchObject({
 			ok: true,
@@ -1022,34 +1029,50 @@ describe('platform requests from the agent', () => {
 		);
 	});
 
-	it("saves a widget in the chat's workstream and tells the agent a command runs only once the user pins it", async () => {
+	it("saves a widget in the chat's workstream and answers with the widget and its first reading", async () => {
 		seedWorkstream(test.db, test.appDataRoot, 'ws-1');
 		seedSession(test.db, 'sess-1', 'ws-1');
 		const saved: Array<readonly [string, unknown]> = [];
 		const widgets: Pick<WidgetsPlatform, 'save'> = {
 			async save(workstreamId, input) {
 				saved.push([workstreamId, input]);
-				const command = isRecord(input) && isRecord(input['source']) && input['source']['command'];
-				const id = command ? 'rooms' : 'deploys';
+				const http =
+					isRecord(input) && isRecord(input['source']) && isRecord(input['source']['http']);
+				const id = http ? 'events' : 'deploys';
 				return {
-					path: `.malini/widgets/${id}.json`,
 					widget: {
 						id,
-						title: 'Rooms',
+						title: 'Events',
 						icon: null,
 						scope: 'shared',
-						source:
-							typeof command === 'string'
-								? { kind: 'command', run: command }
-								: { kind: 'github', path: 'repos/{owner}/{repo}/actions/runs', select: null },
+						source: http
+							? {
+									kind: 'http',
+									url: 'https://eu.posthog.com/api/projects/1234/query/',
+									method: 'GET',
+									headers: {},
+									body: null,
+									oauth: { scopes: ['query:read'] },
+									select: null,
+								}
+							: { kind: 'github', path: 'repos/{owner}/{repo}/actions/runs', select: null },
 						refresh: { everySeconds: 300, on: [] },
-						size: 'medium',
 						url: null,
 						author: 'e2e-user',
 						fingerprint: id,
-						path: `.malini/widgets/${id}.json`,
+						origin: 'mine',
 					},
-					reading: null,
+					reading: {
+						board: 'board',
+						widgetId: id,
+						fingerprint: id,
+						data: parseWidgetData({ value: 3 }),
+						readAt: '2026-11-24T09:00:00.000Z',
+						error: null,
+						need: null,
+						attemptedAt: '2026-11-24T09:00:00.000Z',
+						reading: false,
+					},
 				};
 			},
 		};
@@ -1076,11 +1099,19 @@ describe('platform requests from the agent', () => {
 			const parsed: unknown = JSON.parse(String(result?.['text']));
 			return isRecord(parsed) ? parsed : {};
 		};
-		const rooms = { title: 'Rooms', source: { command: 'node scripts/rooms.mjs' } };
-		bridge.send(platformRequest('w-1', 'widgets_save', { ...rooms, sample: { value: 3 } }));
-		const sampled = await answer('w-1');
-		bridge.send(platformRequest('w-2', 'widgets_save', rooms));
-		const unsampled = await answer('w-2');
+		const events = {
+			title: 'Events',
+			source: {
+				http: {
+					url: 'https://eu.posthog.com/api/projects/1234/query/',
+					oauth: { scopes: ['query:read'] },
+				},
+			},
+		};
+		bridge.send(platformRequest('w-1', 'widgets_save', events));
+		const http = await answer('w-1');
+		bridge.send(platformRequest('w-2', 'widgets_save', events));
+		await answer('w-2');
 		bridge.send(
 			platformRequest('w-3', 'widgets_save', {
 				title: 'Deploys',
@@ -1090,19 +1121,12 @@ describe('platform requests from the agent', () => {
 		const github = await answer('w-3');
 
 		expect(saved.map(([workstreamId]) => workstreamId)).toEqual(['ws-1', 'ws-1', 'ws-1']);
-		expect(saved[0]?.[1]).toEqual({ ...rooms, sample: { value: 3 } });
-		expect(sampled).toMatchObject({
-			path: '.malini/widgets/rooms.json',
-			widget: { id: 'rooms', author: 'e2e-user' },
-			reading: null,
-			note: expect.stringContaining('Until then the chat shows your `sample`.'),
+		expect(saved[0]?.[1]).toEqual(events);
+		expect(http).toEqual({
+			widget: expect.objectContaining({ id: 'events', author: 'e2e-user', origin: 'mine' }),
+			reading: expect.objectContaining({ data: expect.objectContaining({ value: 3 }) }),
 		});
-		expect(unsampled['note']).toContain('You passed no `sample`');
-		expect(github).toEqual({
-			path: '.malini/widgets/deploys.json',
-			widget: expect.objectContaining({ id: 'deploys' }),
-			reading: null,
-		});
+		expect(github['widget']).toEqual(expect.objectContaining({ id: 'deploys' }));
 		expect(all(test.db, 'SELECT tool, status, approval FROM agent_actions ORDER BY rowid')).toEqual(
 			Array.from({ length: 3 }, () => ({
 				tool: 'widgets_save',

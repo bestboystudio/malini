@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { mayAskUser, replyFix } from './reply-check.js';
+import { mayAskUser, replyCheckInstructions, replyFix } from './reply-check.js';
+
+describe('replyCheckInstructions', () => {
+	it('checks STE only while the switch is on, and never sends a reply back for its length', () => {
+		expect(replyCheckInstructions(true)).toContain('The STE rule');
+		expect(replyCheckInstructions(true)).toContain('never ask the reply to drop content');
+		expect(replyCheckInstructions(false)).not.toContain('The STE rule');
+		for (const ste of [true, false]) {
+			expect(replyCheckInstructions(ste)).not.toContain('length rule');
+			expect(replyCheckInstructions(ste)).toContain('The question rule');
+		}
+	});
+
+	it('passes a question the request asks for, a pick of embedded pages, and an approval Malini asks for', () => {
+		const rules = replyCheckInstructions(false);
+		expect(rules).toContain('a question the request explicitly tells the reply to ask in its text');
+		expect(rules).toContain('whether each is a picture, a recording or a page');
+		expect(rules).toContain('approve a push or a merge that Malini asks them to approve');
+	});
+});
 
 describe('replyFix', () => {
 	it('sends a reply back only with what to fix', () => {

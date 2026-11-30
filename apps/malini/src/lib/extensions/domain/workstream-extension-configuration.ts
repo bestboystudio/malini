@@ -86,8 +86,10 @@ export function parseWorkstreamExtensionConfiguration(
 	}
 	if (!isRecord(input)) throw configurationError('must contain a JSON object');
 	assertKeys(input, ['schemaVersion', 'applications', 'names', 'ports', 'extensions'], '$');
-	assertRequired(input, 'schemaVersion', '$');
-	if (input.schemaVersion !== WORKSTREAM_EXTENSION_CONFIGURATION_SCHEMA_VERSION) {
+	if (
+		input.schemaVersion !== undefined &&
+		input.schemaVersion !== WORKSTREAM_EXTENSION_CONFIGURATION_SCHEMA_VERSION
+	) {
 		throw configurationError(
 			`schemaVersion must equal ${WORKSTREAM_EXTENSION_CONFIGURATION_SCHEMA_VERSION}`,
 		);

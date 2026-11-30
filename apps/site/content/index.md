@@ -67,6 +67,9 @@ GPU process gone: crashed, SIGABRT {
 A failed git or GitHub CLI command adds how it went under `error`, such as `{ "subcommand": "read-tree", "exit": 128, "said": "index-corrupt" }`: the subcommand, the exit code or signal, and what git or the GitHub CLI said, as one name from a fixed list.
 When git says something Malini does not know, the error also carries a template of git's last message, with every quoted part and every word outside a fixed list of git's own words replaced by `_`, such as `unable to write _ index file in _`, so it never holds a path, a name or a number.
 A workstream checkout that git can no longer read sends one error that names what Malini found, such as `index-corrupt`.
+When the composer loses focus to something outside Malini's page, the error names what took it, such as a page still, a browser tab, no view or another app, and the last change to a browser view before it, such as `still_removed`, with the milliseconds between.
+Each error or warning toast you see sends one error that names the file and line in Malini's code that showed it, such as `provision-workstream.command.ts:119`, never the toast's text.
+Each setup step that fails sends one error with the step, such as `sync_base`, and the name of the error, also when the cause is yours to fix, such as a lost connection.
 Each error also counts once as an error event with its fingerprint, its kind and the Malini version, with no account and no ID, and the daily count carries the version too, so we see when a release makes more errors.
 For a new install, it marks each first step once: the first open, the first way in you pick, the first repository, with whether it came from GitHub, a folder or a new repository, the first workstream, prompt sent, prompt run, merge and published profile, and the first return in the following week and month.
 Each mark says the day you first opened Malini and how many days have passed.

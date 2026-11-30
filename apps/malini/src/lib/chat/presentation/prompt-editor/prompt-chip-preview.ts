@@ -2,10 +2,11 @@ import { languageHintLabel } from '@malini/extension-api';
 import type { StagedAgentAttachment } from '$lib/chat/domain/composer-actions';
 import {
 	elementReferenceChipLines,
-	elementReferenceLabel,
+	elementReferenceKey,
+	elementReferenceName,
 	type AgentElementReference,
 } from '$lib/chat/domain/element-reference';
-import { parseElementChipId, type PromptChipRef } from '$lib/chat/domain/prompt-chip';
+import type { PromptChipRef } from '$lib/chat/domain/prompt-chip';
 import type { AgentTranscriptReference } from '$lib/chat/domain/transcript-reference';
 
 export type PromptChipPreview =
@@ -36,7 +37,7 @@ export function promptChipPreview(
 		case 'transcript':
 			return transcriptPreview(ref.id, sources.transcriptReferences);
 		case 'element':
-			return elementPreview(ref.id, sources.elementReferences);
+			return elementPreview(ref.id, sources);
 	}
 }
 
@@ -77,24 +78,16 @@ function transcriptPreview(
 	return { kind: 'lines', title: 'Transcript', lines: [transcript.label, transcript.sessionId] };
 }
 
-function elementPreview(
-	id: string,
-	elementReferences: readonly AgentElementReference[],
-): PromptChipPreview {
-	const parsed = parseElementChipId(id);
-	if (!parsed) return null;
-	const element = elementReferences.find(
-		(candidate) => candidate.url === parsed.url && candidate.domPath === parsed.domPath,
-	);
-	if (!element) return null;
-
-	const [domPathLine, positionLine, htmlLine] = elementReferenceChipLines(element);
-	return {
-		kind: 'code',
-		title: elementReferenceLabel(element),
-		code: htmlLine,
-		meta: `${domPathLine} · ${positionLine}`,
-	};
+function elementPreview(id: string, sources: PromptChipPreviewSources): PromptChipPreview {
+	const pick = sources.elementReferences.find((candidate) => elementReferenceKey(candidate) === id);
+	if (!pick) return null;
+	const title = elementReferenceName(pick);
+	const lines = elementReferenceChipLines(pick);
+	const screenshot = sources.attachments.find(({ id: shot }) => shot === pick.screenshot);
+	const src = screenshot ? sources.assetUrl?.(screenshot.relativePath) : null;
+	if (src) return { kind: 'image', title, src, meta: lines.join(' · ') };
+	if (pick.html) return { kind: 'code', title, code: pick.html, meta: lines.join(' · ') };
+	return { kind: 'lines', title, lines };
 }
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;

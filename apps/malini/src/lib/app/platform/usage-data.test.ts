@@ -6,6 +6,7 @@ const { fetchMock } = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ app: {}, net: { fetch: fetchMock } }));
 
+import type { ToastDiagnosticLevel } from '$contract/diagnostics';
 import type { ShipStateRecord } from '$contract/pull-requests';
 import {
 	APP_STARTED_CHANNEL,
@@ -19,7 +20,7 @@ import {
 	STATS_PROFILE_PUBLISHED_CHANNEL,
 } from '$contract/events';
 import type { GitHubSignInOutcome } from '$contract/repositories';
-import type { UsageReport, UsageStep } from '$contract/system';
+import type { FocusLeftWindow, UsageReport, UsageStep } from '$contract/system';
 import type { MainContext } from '$main/context';
 import type { MaliniDatabase } from '$main/db/driver';
 import { openMigratedDatabase } from '$main/db/open';
@@ -105,6 +106,8 @@ function harness(
 		context,
 		share: (shared: boolean) => usageData.share(shared),
 		step: (step: UsageStep) => usageData.step(step),
+		leftWindow: (loss: FocusLeftWindow) => usageData.focusLeftWindow(loss),
+		toastShown: (level: ToastDiagnosticLevel, stack: string) => usageData.toastShown(level, stack),
 		activity,
 		reports,
 		tags,
@@ -328,6 +331,99 @@ describe('usage data', () => {
 			kind: 'index-corrupt',
 			version: VERSION,
 		});
+	});
+
+	it('logs each way the composer loses focus once, with no content', async () => {
+		const { step, errors, activity, tags } = harness();
+		step({ step: 'composer_focus_lost', value: 'dropped_inert' });
+		step({ step: 'composer_focus_lost', value: 'dropped_inert' });
+		step({ step: 'composer_focus_lost', value: 'moved_to_control' });
+		await settled();
+		expect(errors.map((line) => splitLine(line).headline)).toEqual([
+			'composer focus lost: dropped_inert',
+			'composer focus lost: moved_to_control',
+		]);
+		expect(tags[activity.indexOf('error')]).toEqual({
+			fingerprint: expect.stringMatching(/^[0-9a-f]{12}$/u),
+			kind: 'dropped_inert',
+			version: VERSION,
+		});
+	});
+
+	it('logs each focus loss outside the page with the view change before it and nothing else', async () => {
+		const { leftWindow, errors, activity, tags } = harness();
+		leftWindow({ cause: 'window_to_none', after: { change: 'still_removed', ms: 4 } });
+		leftWindow({ cause: 'window_to_app', after: null });
+		await settled();
+		expect(errors).toEqual([
+			'composer focus lost: window_to_none {"app":{"version":"1.0.0"},"error":{"view_change":"still_removed","view_change_ms":4}}',
+			'composer focus lost: window_to_app {"app":{"version":"1.0.0"}}',
+		]);
+		expect(
+			tags.filter((_, index) => activity[index] === 'error').map((tag) => tag['kind']),
+		).toEqual(['window_to_none', 'window_to_app']);
+	});
+
+	it('logs each error and warning toast by the code that showed it, never its text or folder', async () => {
+		const { toastShown, errors, activity, tags } = harness();
+		const packaged = [
+			'Error',
+			'    at file:///Users/me/Malini.app/Contents/Resources/app.asar/src/lib/shared/errors/toast-recorder.ts:44:30',
+			'    at ToastStore.show (/Users/me/Malini.app/packages/hyper-ui/src/components/toast/toast.store.svelte.ts:50:8)',
+			'    at Object.error (/Users/me/Malini.app/packages/hyper-ui/src/components/toast/toast.ts:12:10)',
+			'    at stopShellRun (/Users/me/acme/src/lib/chat/application/commands/stop-shell-run.command.ts:12:4)',
+			'    at async onclick (/Users/me/acme/src/lib/chat/presentation/ShellRun.svelte:40:2)',
+		].join('\n');
+		const served =
+			'Error\n    at reportBaseSync (http://localhost:5173/@fs/Users/me/acme/src/lib/shared/repositories/application/commands/provision-workstream.command.ts?t=17:119:3)';
+		toastShown('error', packaged);
+		toastShown('error', packaged);
+		toastShown('warning', served);
+		toastShown('error', 'Error\n    at node:internal/process/task_queues:105:5');
+		toastShown('info', packaged);
+		toastShown('success', packaged);
+		await settled();
+		expect(errors).toEqual([
+			'error toast: stop-shell-run {"app":{"version":"1.0.0"},"stack":["lib/chat/application/commands/stop-shell-run.command.ts:12","lib/chat/presentation/ShellRun.svelte:40"]}',
+			'warning toast: provision-workstream {"app":{"version":"1.0.0"},"stack":["lib/shared/repositories/application/commands/provision-workstream.command.ts"]}',
+			'error toast {"app":{"version":"1.0.0"}}',
+		]);
+		expect(
+			tags.filter((_, index) => activity[index] === 'error').map((tag) => tag['kind']),
+		).toEqual(['toast-stop-shell-run', 'toast-provision-workstream', 'toast']);
+	});
+
+	it('logs each failed setup step once, the ones Malini expects too, and a Malini bug as its command', async () => {
+		const { context, errors, activity, tags } = harness();
+		const { commands } = context;
+		commands.define('repositories.provision-dependencies', () => ({
+			status: 'failed',
+			command: 'bun install /Users/me/acme',
+			detail: 'EACCES /Users/me/.bun/install/cache',
+		}));
+		commands.define('repositories.connect', () => {
+			throw new GhError('auth-required', 'sign in to github.com as me');
+		});
+		commands.define('repositories.create-repository', () => {
+			throw Object.assign(new Error('cannot read /Users/me/acme'), { code: 'ENOENT' });
+		});
+		for (const command of [
+			'repositories.provision-dependencies',
+			'repositories.provision-dependencies',
+			'repositories.connect',
+			'repositories.create-repository',
+		])
+			await commands.handle({ command, args: undefined });
+		await settled();
+		expect(errors.map((line) => splitLine(line).headline)).toEqual([
+			'setup step failed: dependencies',
+			'setup step failed: connect GhError (auth-required)',
+			'repositories.create-repository failed: Error ENOENT',
+		]);
+		expect(errors.join('\n')).not.toMatch(/\/Users|bun|sign in/u);
+		expect(
+			tags.filter((_, index) => activity[index] === 'error').map((tag) => tag['kind']),
+		).toEqual(['setup-dependencies', 'setup-connect', 'Error']);
 	});
 
 	it('logs crashes and uncaught exceptions', async () => {
@@ -826,6 +922,29 @@ describe('usage days', () => {
 			age: 'month_1',
 			version: VERSION,
 		});
+	});
+
+	it('marks the next day within the hour while Malini stays open past midnight', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		try {
+			let clock = new Date(2026, 9, 15, 23, 30);
+			const open = harness(undefined, undefined, { now: () => clock });
+			await settled();
+			expect(open.activity).toEqual(['app_active', 'day']);
+
+			clock = new Date(2026, 9, 16, 0, 30);
+			vi.advanceTimersByTime(60 * 60_000);
+			await settled();
+			expect(open.activity).toEqual(['app_active', 'day', 'day']);
+			expect(open.tags.at(-1)).toEqual({ ...LATER_DAY, week_first: 'no', month_first: 'no' });
+
+			vi.advanceTimersByTime(60 * 60_000);
+			await settled();
+			expect(open.activity).toEqual(['app_active', 'day', 'day']);
+			await open.shutdown();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('starts each week and month on the last day that went, across months and years', async () => {

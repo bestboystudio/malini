@@ -31,7 +31,7 @@ const context: ExtensionPanelContext = {
 
 function panel(
 	id: string,
-	options: { order?: number; defaultVisible?: boolean } = {},
+	options: { order?: number; defaultVisible?: boolean; after?: string } = {},
 ): ExtensionPanelRegistration {
 	return {
 		id,
@@ -123,6 +123,33 @@ describe('extension inspector panel preferences', () => {
 			hidden: ['new-hidden'],
 			activeId: 'beta',
 		});
+	});
+
+	it('puts a new panel after the panel it opened from and after the ones opened before it', () => {
+		const saved: InspectorPanelPreferences = {
+			version: 3,
+			order: ['files', 'page', 'other'],
+			hidden: [],
+			activeId: 'page',
+		};
+		const first = reconcileInspectorPanelPreferences(
+			[panel('files'), panel('page'), panel('other'), panel('link-1', { after: 'page' })],
+			saved,
+		);
+		expect(first.order).toEqual(['files', 'page', 'link-1', 'other']);
+
+		const second = reconcileInspectorPanelPreferences(
+			[
+				panel('files'),
+				panel('page'),
+				panel('other'),
+				panel('link-1', { after: 'page' }),
+				panel('link-2', { after: 'page' }),
+				panel('orphan', { after: 'closed' }),
+			],
+			first,
+		);
+		expect(second.order).toEqual(['files', 'page', 'link-1', 'link-2', 'other', 'orphan']);
 	});
 
 	it('projects one active live tab before stale workstream preferences are committed', () => {

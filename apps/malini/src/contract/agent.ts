@@ -38,7 +38,7 @@ export function compactsOutput(setting: string | null | undefined): boolean {
 export const STE_REPLIES_SETTING = 'chat.ste-replies';
 
 export function writesSte(setting: string | null | undefined): boolean {
-	return setting === 'on';
+	return setting !== 'off';
 }
 
 export const CONTEXT_WINDOW_SETTING = 'chat.context-window';
@@ -123,6 +123,7 @@ export interface AgentModelInfo {
 	efforts: AgentReasoningEffort[];
 	family?: string;
 	released?: string;
+	plan?: ProviderPlan;
 }
 
 export type ModelProviderKind = 'claude' | 'anthropic' | 'chatgpt';
@@ -241,7 +242,7 @@ export interface AgentEventEnvelope {
 
 export type LiveEventEnvelope = AgentEventEnvelope & { ephemeral?: true };
 
-export type AgentSessionOrigin = 'user' | 'automation' | 'thread';
+export type AgentSessionOrigin = 'user' | 'automation';
 
 export interface AgentSessionSummary {
 	id: string;
@@ -276,10 +277,13 @@ export interface AgentElementRect {
 
 export interface AgentElementReference {
 	url: string;
-	domPath: string;
 	rect: AgentElementRect;
-	html: string;
+	domPath?: string;
+	html?: string;
+	text?: string;
 	source?: string;
+	comment?: string;
+	screenshot?: string;
 }
 
 export type AgentApprovalDecision = 'allow' | 'deny';

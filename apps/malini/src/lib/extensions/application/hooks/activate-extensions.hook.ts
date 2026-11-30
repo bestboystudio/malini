@@ -179,10 +179,8 @@ function reportExtensionFailure(workstreamId: string, error: unknown): void {
 		.map((cause) => (cause instanceof Error ? cause.message : String(cause)))
 		.filter((message) => message.trim().length > 0);
 	const fallback = error instanceof Error ? error.message : String(error);
-	toast.error(
-		`An extension could not start · ${causes.length > 0 ? causes.join('\n') : fallback}`,
-		aboutWorkstream(workstreamId),
-	);
+	const message = `An extension could not start · ${causes.length > 0 ? causes.join('\n') : fallback}`;
+	toast.error(message, aboutWorkstream(workstreamId, { id: `${workstreamId}:${message}` }));
 }
 
 function extensionErrorMessage(error: unknown, fallback: string): string {

@@ -67,6 +67,9 @@ const BRANCH_COMMANDS = new Set(['git checkout', 'git switch', 'git worktree']);
 const PACKAGE_RUNNERS = new Set(['npx', 'bunx', 'pnpx', 'uvx']);
 const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const RUN_VERBS = new Set(['exec', 'dlx', 'x']);
+const VERB_PROGRAMS = new Set(['git', 'gh', ...PACKAGE_MANAGERS]);
+const VERB = /^[a-z][a-z0-9:-]*$/u;
+const RUNS_ANY_CODE = new Set([...RUN_VERBS, 'run']);
 const CHROME_PROGRAM =
 	/^(?:google[- ]chrome(?:[- ](?:stable|beta|dev|unstable|canary))?|chrom(?:e|ium)(?:-browser)?|chrome-headless-shell)$/iu;
 const PLAYWRIGHT_BROWSER_COMMANDS = new Set([
@@ -170,8 +173,16 @@ type Heredoc = {
 	readonly expands: boolean;
 };
 
-// ponytail: tokenizes quotes, operators and heredocs, not a shell grammar; eval, aliases, scripts and $(…) inside double quotes still pass, and a heredoc body with $(…) or a backtick is read as commands. Parse a real shell grammar if agents reach for those.
 function programCalls(command: string): (readonly [program: string, args: string[]])[] {
+	return commandSegments(command).map((words) => {
+		let at = 0;
+		while (at < words.length && isCommandPrefix(words[at] ?? '', at)) at += 1;
+		return [basename(words[at] ?? ''), words.slice(at + 1)] as const;
+	});
+}
+
+// ponytail: tokenizes quotes, operators and heredocs, not a shell grammar; eval, aliases, scripts and $(…) inside double quotes still pass, and a heredoc body with $(…) or a backtick is read as commands. Parse a real shell grammar if agents reach for those.
+function commandSegments(command: string): string[][] {
 	const segments: string[][] = [[]];
 	const heredocs: Heredoc[] = [];
 	const tokens = new RegExp(SHELL_TOKEN);
@@ -187,11 +198,7 @@ function programCalls(command: string): (readonly [program: string, args: string
 			}
 		} else segments.at(-1)?.push(token.replace(/^(["'])(.*)\1$/su, '$2'));
 	}
-	return segments.map((words) => {
-		let at = 0;
-		while (at < words.length && isCommandPrefix(words[at] ?? '', at)) at += 1;
-		return [basename(words[at] ?? ''), words.slice(at + 1)] as const;
-	});
+	return segments;
 }
 
 function heredocBodiesEnd(command: string, start: number, heredocs: readonly Heredoc[]): number {
@@ -338,7 +345,7 @@ export function sandboxBlockedContext(denials: readonly SandboxDenial[]): string
 			.map(({ process, operation, target }) => `- ${process}: ${operation} ${target}`.trimEnd()),
 		...(more > 0 ? [`- and ${more} more`] : []),
 		...chrome,
-		'When the command failed because of it, run it again with `dangerouslyDisableSandbox: true`: Malini asks the user to allow what it blocked inside the sandbox.',
+		'When the command failed because of it, run it again with `dangerouslyDisableSandbox: true`: Malini asks the user to allow what it can open inside the sandbox, or keeps the command for the user to run outside while you carry on.',
 	].join('\n');
 }
 
@@ -466,21 +473,34 @@ function stringField(input: Record<string, unknown>, key: string): string | unde
 	return typeof value === 'string' && value ? value : undefined;
 }
 
-export function autoModeRule(
+export function autoModeRules(
 	toolName: string,
 	input: Record<string, unknown>,
 	cwd: string,
-): string {
+): string[] {
 	const command = toolName === 'Bash' ? stringField(input, 'command') : undefined;
-	if (command) return `Bash(${escapeRuleContent(command)})`;
+	if (command) {
+		const verbs = commandVerbRules(command);
+		return verbs.length > 0 ? verbs : [`Bash(${escapeRuleContent(command)})`];
+	}
 	const url = toolName === 'WebFetch' ? stringField(input, 'url') : undefined;
-	if (url && URL.canParse(url)) return `WebFetch(domain:${new URL(url).hostname})`;
+	if (url && URL.canParse(url)) return [`WebFetch(domain:${new URL(url).hostname})`];
 	const path =
 		READ_TOOLS.has(toolName) || WRITE_TOOLS.has(toolName)
 			? (stringField(input, 'file_path') ?? stringField(input, 'notebook_path'))
 			: undefined;
-	if (path) return `${toolName}(/${escapeRuleContent(resolve(cwd, path))})`;
-	return toolName;
+	if (path) return [`${toolName}(/${escapeRuleContent(resolve(cwd, path))})`];
+	return [toolName];
+}
+
+// ponytail: only git, gh and package managers get a verb prefix rule, since their second word names what runs; any other blocked command keeps its exact rule. Add a program here when its blocks keep coming back.
+function commandVerbRules(command: string): string[] {
+	const rules = commandSegments(command).flatMap(([program, verb]) =>
+		program && verb && VERB_PROGRAMS.has(program) && VERB.test(verb) && !RUNS_ANY_CODE.has(verb)
+			? [`Bash(${program} ${verb}:*)`]
+			: [],
+	);
+	return [...new Set(rules)];
 }
 
 function escapeRuleContent(content: string): string {
@@ -495,6 +515,8 @@ export const AUTO_MODE_UNAVAILABLE = 'Classifier unavailable';
 export const AUTO_MODE_STOPPED = 'Auto mode unavailable';
 export const UNCHECKED_CALL_REASON =
 	"Auto mode couldn't check this call: Anthropic's safety check is down.";
+export const HOOK_CHANGED_CALL_REASON =
+	"Auto mode couldn't check this call: a hook in your Claude Code settings changes it after the check.";
 
 export class AutoModeOutage {
 	#until = 0;

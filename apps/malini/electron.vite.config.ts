@@ -115,7 +115,9 @@ export default defineConfig({
 		resolve: { alias: { $contract: contractSrc } },
 		build: {
 			target: 'node24',
-			rollupOptions: { input: { index: 'src/preload/index.ts' } },
+			rollupOptions: {
+				input: { index: 'src/preload/index.ts', page: 'src/preload/page/index.ts' },
+			},
 		},
 	},
 	renderer: {
@@ -136,6 +138,10 @@ export default defineConfig({
 		server: {
 			fs: { allow: [workspaceRoot] },
 			...(rendererPort ? { port: rendererPort, strictPort: true } : {}),
+		},
+		build: {
+			sourcemap: 'hidden',
+			rollupOptions: { output: { sourcemapExcludeSources: true } },
 		},
 	},
 });

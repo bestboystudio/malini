@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { on } from 'svelte/events';
 	import { Button } from '$hyper-ui/components/button';
 	import { IconButton } from '$hyper-ui/components/icon-button';
 	import { TextInput } from '$hyper-ui/components/text-input';
@@ -7,25 +8,33 @@
 	import { BusyIcon, Icon } from '$hyper-ui/icons';
 	import { overlaySuppression } from '$hyper-ui/overlay';
 	import { variantChoices } from '$shared/variants/variant-choices.store.svelte';
+	import { pageSite } from '$contract/browser';
 
 	import { cancelElementPickCommand } from '../application/commands/cancel-element-pick.command';
 	import { goBackBrowserCommand } from '../application/commands/go-back-browser.command';
 	import { goForwardBrowserCommand } from '../application/commands/go-forward-browser.command';
 	import { loadBrowserStateCommand } from '../application/commands/load-browser-state.command';
+	import { loadDarkPageCommand } from '../application/commands/load-dark-page.command';
+	import { loadPersonalDataCommand } from '../application/commands/load-personal-data.command';
+	import { togglePersonalDataCommand } from '../application/commands/toggle-personal-data.command';
+	import { toggleDarkPageCommand } from '../application/commands/toggle-dark-page.command';
 	import { navigateBrowserCommand } from '../application/commands/navigate-browser.command';
 	import { openBrowserPageExternallyCommand } from '../application/commands/open-browser-page-externally.command';
 	import { pictureBrowserPageCommand } from '../application/commands/picture-browser-page.command';
 	import { placeBrowserViewCommand } from '../application/commands/place-browser-view.command';
 	import { reloadBrowserCommand } from '../application/commands/reload-browser.command';
 	import { settleBrowserAddressFocusCommand } from '../application/commands/settle-browser-address-focus.command';
-	import { pickElementHook } from '../application/hooks/pick-element.hook';
+	import { pickElementHook, type AddPagePick } from '../application/hooks/pick-element.hook';
 	import { watchBrowserResizesHook } from '../application/hooks/watch-browser-resizes.hook';
 	import { browserAddressFocusQuery } from '../application/queries/browser-address-focus.query.svelte';
+	import { browserDragQuery } from '../application/queries/browser-drag.query.svelte';
 	import { browserPickingQuery } from '../application/queries/browser-picking.query.svelte';
 	import { browserSnapshotQuery } from '../application/queries/browser-snapshot.query.svelte';
 	import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
-	import { browserAddressLabel } from '../domain/browser-address';
-	import { browserTabKey } from '../domain/browser-tab';
+	import { darkPageQuery } from '../application/queries/dark-page.query.svelte';
+	import { personalDataQuery } from '../application/queries/personal-data.query.svelte';
+	import { browserAddressLabel, fullBrowserAddress } from '../domain/browser-address';
+	import { browserTabKey, browserTabLabel } from '../domain/browser-tab';
 	import {
 		HIDDEN_BROWSER,
 		browserPlacementFor,
@@ -40,14 +49,18 @@
 		type OfferedVariants,
 		type VariantPage,
 	} from '../domain/variant-pages';
+	import AutofillOffer from './AutofillOffer.svelte';
 
 	interface Props {
 		workstreamId: string;
 		tabId: string;
 		offered: OfferedVariants;
+		onpick: AddPagePick;
+		column?: boolean;
+		onclose?: (() => void) | undefined;
 	}
 
-	let { workstreamId, tabId, offered }: Props = $props();
+	let { workstreamId, tabId, offered, onpick, column = false, onclose }: Props = $props();
 
 	const NO_VARIANTS: readonly (readonly OfferedVariant[])[] = [];
 
@@ -57,10 +70,17 @@
 	const picking = $derived(browserPickingQuery.data(tabKey));
 	const snapshot = $derived(browserSnapshotQuery.data(tabKey));
 	const wantsAddressFocus = $derived(browserAddressFocusQuery.data(tabKey));
+	const dragging = $derived(browserDragQuery.data !== null);
+	const label = $derived(browserTabLabel(browser));
 	const url = $derived(browser?.url ?? '');
 	const shownUrl = $derived(browserAddressLabel(url));
 	const hasPage = $derived(url !== '');
 	const failure = $derived(browser?.failure ?? null);
+	const site = $derived(pageSite(url));
+	const darkPage = $derived(site && failure === null ? darkPageQuery.data(site) : null);
+	const hidesPersonalData = $derived(
+		site && failure === null ? personalDataQuery.data(site) : null,
+	);
 	const settledUrl = $derived(browser && !browser.loading && failure === null ? url : '');
 	const variants = $derived(isWorktreePage(url) ? offered.data(workstreamId) : NO_VARIANTS);
 	const switcher = $derived(variantSwitcher(url, workstreamId, variants));
@@ -71,12 +91,20 @@
 	let draft: string | null = $state(null);
 	let viewport: HTMLElement | null = null;
 
-	const pickElement = pickElementHook();
+	const pickElement = pickElementHook((id, pick) => onpick(id, pick));
 
 	$effect(() => watchBrowserResizesHook(tab, shownWidth, placeShown));
 
 	$effect(() => {
 		if (settledUrl) pictureBrowserPageCommand(tab);
+	});
+
+	$effect(() => {
+		if (site) loadDarkPageCommand(site);
+	});
+
+	$effect(() => {
+		if (site) loadPersonalDataCommand(site);
 	});
 
 	$effect(() => {
@@ -99,7 +127,7 @@
 	}
 
 	function coverOf(rect: DOMRect): BrowserCover {
-		if (overlaySuppression.blockingDepth > 0) return 'covered';
+		if (dragging || overlaySuppression.blockingDepth > 0) return 'covered';
 		const hole = { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
 		return overlaySuppression.isSuppressed(hole) ? 'overlapped' : 'none';
 	}
@@ -136,11 +164,26 @@
 		if (event.currentTarget instanceof HTMLInputElement) draft = event.currentTarget.value;
 	}
 
-	function onAddressFocus(event: FocusEvent): void {
+	function onAddressMousedown(event: MouseEvent): void {
 		const field = event.currentTarget;
-		if (!(field instanceof HTMLInputElement)) return;
-		draft ??= url;
-		field.select();
+		if (event.button !== 0 || event.detail > 1 || event.shiftKey) return;
+		if (field instanceof HTMLInputElement) startSelectionUnderMouse(field);
+	}
+
+	function startSelectionUnderMouse(field: HTMLInputElement): void {
+		const { scrollLeft, selectionStart } = field;
+		field.setSelectionRange(selectionStart, selectionStart);
+		field.scrollLeft = scrollLeft;
+	}
+
+	function copyFullAddress(field: HTMLInputElement): () => void {
+		return on(field, 'copy', (event) => {
+			const { selectionStart, selectionEnd, value } = field;
+			if (selectionStart !== 0 || !selectionEnd || !event.clipboardData) return;
+			event.preventDefault();
+			const copied = fullBrowserAddress(value.slice(0, selectionEnd), url);
+			event.clipboardData.setData('text/plain', copied);
+		});
 	}
 
 	function onAddressKeydown(event: KeyboardEvent): void {
@@ -148,7 +191,7 @@
 		if (!(field instanceof HTMLInputElement)) return;
 		if (event.key === 'Enter') {
 			event.preventDefault();
-			navigateBrowserCommand(tab, field.value);
+			navigateBrowserCommand(tab, fullBrowserAddress(field.value, url));
 			field.blur();
 			return;
 		}
@@ -180,8 +223,16 @@
 	}
 </script>
 
-<div class="flex h-full min-h-0 min-w-0 flex-col">
-	<div class="flex shrink-0 items-center gap-1 px-4 pt-0.5 pb-2">
+<section
+	class="flex h-full min-h-0 min-w-0 flex-1 flex-col"
+	aria-label={column ? label : undefined}
+>
+	<div
+		class={[
+			'@container/toolbar flex shrink-0 items-center gap-1 pt-0.5 pb-2',
+			column ? 'px-2' : 'px-4',
+		]}
+	>
 		<Tooltip content="Back" placement="top" class="shrink-0">
 			<IconButton
 				ariaLabel="Back"
@@ -204,41 +255,59 @@
 				<Icon name="chevron-right" size={14} />
 			</IconButton>
 		</Tooltip>
-		<Tooltip content="Reload" placement="top" class="shrink-0">
-			<IconButton
-				ariaLabel="Reload"
-				variant="ghost"
-				size="md"
-				disabled={!hasPage}
-				onclick={() => reloadBrowserCommand(tab)}
+		<div class="group/address relative mx-1 min-w-0 flex-1">
+			{#if hasPage}
+				<span class="absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2">
+					<Tooltip
+						content="Reload"
+						placement="top"
+						class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover/address:opacity-100 has-focus-visible:opacity-100"
+					>
+						<IconButton
+							ariaLabel="Reload"
+							variant="ghost"
+							size="xs"
+							onclick={() => reloadBrowserCommand(tab)}
+						>
+							<Icon name="refresh" size={14} />
+						</IconButton>
+					</Tooltip>
+				</span>
+			{/if}
+			<TextInput
+				type="url"
+				size="xs"
+				value={draft ?? shownUrl}
+				ariaLabel="Page address"
+				placeholder="Type a URL"
+				autocomplete="off"
+				inputClass="text-xs"
+				oninput={onAddressInput}
+				onmousedown={onAddressMousedown}
+				onfocus={() => (draft ??= shownUrl)}
+				onkeydown={onAddressKeydown}
+				onblur={() => (draft = null)}
+				{@attach focusNewTabAddress}
+				{@attach copyFullAddress}
 			>
-				<Icon name="refresh" size={14} />
-			</IconButton>
-		</Tooltip>
-		<TextInput
-			type="url"
-			size="xs"
-			value={draft ?? url}
-			ariaLabel="Page address"
-			placeholder="Type a URL"
-			autocomplete="off"
-			class="mx-1 min-w-0 flex-1"
-			inputClass="text-xs"
-			oninput={onAddressInput}
-			onfocus={onAddressFocus}
-			onkeydown={onAddressKeydown}
-			onblur={() => (draft = null)}
-			{@attach focusNewTabAddress}
-		>
-			{#snippet icon()}
-				{#if browser?.loading}
-					<BusyIcon size={14} />
-				{:else}
-					<Icon name="globe" size={14} />
-				{/if}
-			{/snippet}
-		</TextInput>
-		<Tooltip content="Pick an element" placement="top" class="shrink-0">
+				{#snippet icon()}
+					<span
+						class={[
+							'flex',
+							hasPage &&
+								'group-hover/address:invisible group-has-[button:focus-visible]/address:invisible',
+						]}
+					>
+						{#if browser?.loading}
+							<BusyIcon size={14} />
+						{:else}
+							<Icon name="globe" size={14} />
+						{/if}
+					</span>
+				{/snippet}
+			</TextInput>
+		</div>
+		<Tooltip content="Pick an element" placement="top" class="shrink-0 @max-sm/toolbar:hidden">
 			<IconButton
 				ariaLabel="Pick an element"
 				variant={picking ? 'primary-soft' : 'ghost'}
@@ -250,22 +319,68 @@
 				<Icon name="pick-element" size={14} />
 			</IconButton>
 		</Tooltip>
+		{#if site && darkPage !== null}
+			<Tooltip
+				content="Dark pages on {new URL(site).host}"
+				placement="top"
+				class="shrink-0 @max-sm/toolbar:hidden"
+			>
+				<IconButton
+					ariaLabel="Dark pages"
+					variant="ghost"
+					size="md"
+					ariaPressed={darkPage}
+					onclick={() => toggleDarkPageCommand(site)}
+				>
+					<Icon name={darkPage ? 'contrast' : 'sun'} size={14} />
+				</IconButton>
+			</Tooltip>
+		{/if}
+		{#if site && hidesPersonalData !== null}
+			<Tooltip
+				content="Hide personal data from agents on {new URL(site).host}"
+				placement="top"
+				class="shrink-0 @max-sm/toolbar:hidden"
+			>
+				<IconButton
+					ariaLabel="Hide personal data from agents"
+					variant="ghost"
+					size="md"
+					ariaPressed={hidesPersonalData}
+					onclick={() => togglePersonalDataCommand(site)}
+				>
+					<Icon name={hidesPersonalData ? 'eye-off' : 'eye'} size={14} />
+				</IconButton>
+			</Tooltip>
+		{/if}
 		<Tooltip content="Open in your browser" placement="top" class="shrink-0">
 			<IconButton
 				ariaLabel="Open in your browser"
 				variant="ghost"
 				size="md"
 				disabled={!hasPage}
-				onclick={() => openBrowserPageExternallyCommand(url)}
+				onclick={() => openBrowserPageExternallyCommand(tab)}
 			>
 				<Icon name="external-link" size={14} />
 			</IconButton>
 		</Tooltip>
+		{#if onclose}
+			<Tooltip content="Close {label}" placement="top" class="shrink-0">
+				<IconButton ariaLabel="Close {label}" variant="ghost" size="md" onclick={onclose}>
+					<Icon name="close" size={14} />
+				</IconButton>
+			</Tooltip>
+		{/if}
 	</div>
+
+	<AutofillOffer {tabKey} {column} />
 
 	<div
 		{@attach followViewport}
-		class="border-surface-100-border bg-surface-100 relative mx-2 mb-2 min-h-0 flex-1 basis-[100vh] overflow-hidden rounded-lg border-[0.5px]"
+		class={[
+			'border-surface-100-border bg-surface-100 relative min-h-0 flex-1 basis-[100vh] overflow-hidden rounded-lg border-[0.5px]',
+			!column && 'mx-2 mb-2',
+		]}
 	>
 		{#if browser && !hasPage}
 			<div class="flex h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">
@@ -292,7 +407,10 @@
 	{#if switcher && failure === null}
 		<nav
 			aria-label="Variants"
-			class="mx-2 mb-2 flex min-w-0 shrink-0 items-center justify-center gap-1"
+			class={[
+				'flex min-w-0 shrink-0 items-center justify-center gap-1',
+				column ? 'mt-2' : 'mx-2 mb-2',
+			]}
 		>
 			<Tooltip content="Previous variant" placement="top" class="shrink-0">
 				<IconButton
@@ -337,4 +455,4 @@
 			</Tooltip>
 		</nav>
 	{/if}
-</div>
+</section>

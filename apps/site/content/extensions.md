@@ -77,6 +77,8 @@ Malini keeps open or closed per workstream.
 
 The built-in **Repository** extension gives you **Files**: changed files with their diffs, the full tree, file tabs, and todos.
 Browser tabs sit there too.
+The **+** after the tabs opens a new browser tab, with the address field waiting.
+Right-click it, or press Shift+F10, for **Media**, **Browser** and the panels you closed.
 Don't need the files?
 Right-click the **Files** tab and choose **Hide Files in every workstream**: it stays hidden everywhere, new workstreams included, until you choose **Show Files in every workstream** the same way.
 The **×** on a tab closes it in that workstream only.

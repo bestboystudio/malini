@@ -8,12 +8,14 @@
 	import { openBrowserTabCommand } from '$lib/browser/application/commands/open-browser-tab.command';
 	import { openBrowserUrlCommand } from '$lib/browser/application/commands/open-browser-url.command';
 	import { browserTabsQuery } from '$lib/browser/application/queries/browser-tabs.query.svelte';
-	import { browserTabPanels } from '$lib/browser/browser.api';
+	import { browserTabActions, browserTabPanels } from '$lib/browser/browser.api';
 	import { reportCheckoutProblemCommand } from '$lib/app/application/commands/report-checkout-problem.command';
+	import { makeWidgetDefaultCommand } from '$lib/app/application/commands/make-widget-default.command';
 	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
 	import { workstreamStandingQuery } from '$lib/app/application/queries/workstream-standing.query.svelte';
+	import { addPagePickCommand } from '$lib/chat/application/commands/add-page-pick.command';
 	import { askAgentToFixCheckoutCommand } from '$lib/chat/application/commands/ask-agent-to-fix-checkout.command';
-	import { fillWorkstreamComposerCommand } from '$lib/chat/application/commands/fill-workstream-composer.command';
+	import { shipPromptCommand } from '$lib/chat/application/commands/ship-prompt.command';
 	import { checkoutFixTurnQuery } from '$lib/chat/application/queries/checkout-fix-turn.query.svelte';
 	import { offeredVariantsQuery } from '$lib/chat/application/queries/offered-variants.query.svelte';
 	import { activeSessionQuery } from '$lib/chat/application/queries/active-session.query.svelte';
@@ -21,7 +23,6 @@
 	import { contextMediaCountQuery } from '$lib/chat/application/queries/context-media-count.query.svelte';
 	import { MediaGallery, WorkstreamChatBridge } from '$lib/chat/chat.api';
 	import { announceWorkstreamLifecycleCommand } from '$lib/extensions/application/commands/announce-workstream-lifecycle.command';
-	import { openRequestedFileCommand } from '$lib/extensions/application/commands/open-requested-file.command';
 	import { extensionActivationGenerationQuery } from '$lib/extensions/application/queries/extension-activation-generation.query.svelte';
 	import { extensionRuntimeReadyQuery } from '$lib/extensions/application/queries/extension-runtime-ready.query.svelte';
 	import { extensionWorkstreamQuery } from '$lib/extensions/application/queries/extension-workstream.query.svelte';
@@ -63,8 +64,11 @@
 
 	const workstreamId = $derived(page.params.workstreamId ?? '');
 	const browserTabs = $derived(browserTabsQuery.data(workstreamId));
-	const builtInPanels = $derived(browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery));
+	const builtInPanels = $derived(
+		browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery, addPagePickCommand),
+	);
 	let mediaOpen = $state(false);
+	const newBrowserTab = (): void => openBrowserTabCommand(workstreamId);
 	const panelActions = $derived([
 		{
 			id: 'media',
@@ -79,7 +83,7 @@
 			id: 'new-browser-tab',
 			label: 'Browser',
 			icon: 'browser',
-			run: (): void => openBrowserTabCommand(workstreamId),
+			run: newBrowserTab,
 		},
 	]);
 
@@ -192,7 +196,9 @@
 	oncreationannounced={consumeWorkstreamCreationCommand}
 	onruntimeretry={retryRepositoryScope}
 	{builtInPanels}
+	addAction={{ label: 'New browser tab', run: newBrowserTab }}
 	{panelActions}
+	tabActions={(panelId, shownPanelId) => browserTabActions(workstreamId, panelId, shownPanelId)}
 	belowGutter={automations.length > 0 ? automationsHere : undefined}
 	board={checkoutReady ? widgetsHere : undefined}
 />
@@ -205,8 +211,11 @@
 	<WidgetBoard
 		{workstreamId}
 		onopen={(url) => openBrowserUrlCommand(workstreamId, url)}
-		onask={(prompt) => fillWorkstreamComposerCommand(workstreamId, prompt)}
-		onopenfile={(path) => openRequestedFileCommand({ workstreamId, path, line: null })}
+		onnew={(prompt, inNewChat) =>
+			shipPromptCommand({ workstreamId, prompt, subject: 'Widget', inNewChat })}
+		onshare={remotePullRequestsSupported
+			? (widget, inNewChat) => makeWidgetDefaultCommand(workstreamId, widget, inNewChat)
+			: undefined}
 		plan={repositoryContext ? planHere : undefined}
 		planHeader={repositoryContext ? planSyncHere : undefined}
 		planHref={repositoryContext ? repositoryHref(repositoryContext.repo.id) : undefined}

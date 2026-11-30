@@ -13,6 +13,11 @@ export const SANDBOX_TAG_PREFIX = 'malini-sandbox-';
 export const SANDBOX_ENVIRONMENT = { ELECTRON_DISABLE_SANDBOX: '1' } as const;
 export const APP_DATA_ROOT = 'MALINI_APP_DATA_ROOT';
 export const RTK_BINARY = 'MALINI_RTK_BINARY';
+export const RTK_DATA_FOLDER = join(
+	homedir(),
+	process.platform === 'darwin' ? 'Library/Caches' : '.cache',
+	'malini-rtk',
+);
 
 const CLAUDE_CHAT_RECORDS = [
 	'projects',
@@ -271,7 +276,14 @@ const SHARED_FOLDERS = [
 ];
 const SHARED_HOME_FOLDERS = ['', 'Library', '.config', '.local', '.local/share', '.local/state'];
 
-const CACHES = ['Library/Caches', '.cache', '.npm', 'Library/pnpm/store'];
+const CACHES = [
+	'Library/Caches',
+	'.cache',
+	'.npm',
+	'Library/pnpm/store',
+	'.bun/install/cache',
+	'.yarn/berry',
+];
 const PNPM_LINK_PROBES = 'Library/pnpm/_tmp_';
 const TEMP_FOLDERS = ['/private/tmp', '/private/var/folders'];
 

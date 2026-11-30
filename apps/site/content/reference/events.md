@@ -79,7 +79,7 @@ interface SessionRenamedPayload {
 
 ## `chat:turn-finished`
 
-Fires when a turn of one of your chats ends, not an automation's or a thread's you started from a page, with how it ended and the `Outcome:` and `Needs:` lines of its report; `needs` is `null` when the turn needs nothing from you. A turn that ends with its report while only background commands run, such as a dev server, fires it at once, naming them in `backgroundCommands`, and fires it again when the agent goes on after them and ends; `backgroundCommands` is `null` once the run itself ended. A turn that ends without its report while a command it started runs, such as a test suite the agent waits for, fires nothing until the agent goes on and ends, and a prompt sent during that wait carries the turn, so only its run fires. A turn that Malini quitting, an agent restart or a reset cut short ends `interrupted`, not `failed`, so `where status is failed` skips it.
+Fires when a turn of one of your chats ends, not an automation's, with how it ended and the `Outcome:` and `Needs:` lines of its report; `needs` is `null` when the turn needs nothing from you. A turn that ends with its report while only background commands run, such as a dev server, fires it at once, naming them in `backgroundCommands`, and fires it again when the agent goes on after them and ends; `backgroundCommands` is `null` once the run itself ended. A turn that ends without its report while a command it started runs, such as a test suite the agent waits for, fires nothing until the agent goes on and ends, and a prompt sent during that wait carries the turn, so only its run fires. A turn that Malini quitting, an agent restart or a reset cut short ends `interrupted`, not `failed`, so `where status is failed` skips it.
 
 An automation sees: `workstreamId`, `sessionId`, `runId`, `status`
 
@@ -1394,13 +1394,17 @@ An automation sees: `state`, `version`
 Payload: `UpdateStatus`
 
 ```ts
+type UpdateChange = Readonly<{ kind: 'feature' | 'fix' | 'perf'; summary: string }>;
+
+type UpdateRelease = Readonly<{ version: string; changes: readonly UpdateChange[] }>;
+
 type UpdateStatus = Readonly<
 	| { state: 'idle' }
 	| { state: 'checking' }
 	| { state: 'downloading'; version: string }
 	| { state: 'up-to-date'; version: string }
 	| { state: 'failed'; error: string }
-	| { state: 'ready'; version: string }
+	| { state: 'ready'; version: string; installed: string; releases: readonly UpdateRelease[] }
 >;
 ```
 
@@ -1428,19 +1432,22 @@ type BrowserState = Readonly<{
 
 ## `browser:tab-opened`
 
-Fires when a new browser tab opens in a workstream, for example when an agent opens a page.
+Fires when a new browser tab opens in a workstream: when an agent opens a page, or when a page opens a link or a window in a new tab, with the tab it opened from and whether it opened in the background.
 
-An automation sees: `workstreamId`, `tabId`
+An automation sees: `workstreamId`, `tabId`, `openerTabId`, `background`
 
-Payload: `BrowserTabArgs`
+Payload: `BrowserTabOpened`
 
 ```ts
 type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;
+
+type BrowserTabOpened = BrowserTabArgs &
+	Readonly<{ openerTabId: string | null; background: boolean }>;
 ```
 
 ## `browser:tab-closed`
 
-Fires when an agent closes the browser tab it opened in a workstream; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay.
+Fires when an agent closes the browser tab it opened in a workstream, or a page closes its own tab, as a sign-in window does once it is done; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay when an agent closes its own.
 
 An automation sees: `workstreamId`, `tabId`
 
@@ -1464,16 +1471,18 @@ type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;
 type BrowserResizeRequest = BrowserTabArgs & Readonly<{ requestId: string; width: number }>;
 ```
 
-## `browser:thread-opened`
+## `browser:autofill-offered`
 
-Fires when you open the thread behind a pin on a page in the browser, with its workstream and chat; Malini shows that chat in a tab of its own. Malini does not keep it in its event log.
+Fires when you submit a form in a browser tab with contact details that differ from the ones Malini keeps for you, so Malini can ask above the page whether to save them. It carries only the tab and the offer, never the details. Malini does not keep it in its event log.
 
-An automation sees: `workstreamId`, `sessionId`
+An automation sees: `workstreamId`, `tabId`
 
-Payload: `BrowserThreadOpened`
+Payload: `AutofillOffered`
 
 ```ts
-type BrowserThreadOpened = Readonly<{ workstreamId: string; sessionId: string }>;
+type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;
+
+type AutofillOffered = BrowserTabArgs & Readonly<{ offerId: string }>;
 ```
 
 ## `extensions:file-open-requested`
@@ -1775,7 +1784,7 @@ type ExtensionPublishedEvent = Readonly<{
 
 ## `widgets:board-changed`
 
-Fires when a widget board changes: a widget file under `.malini/widgets` is added, changed or removed in a checkout, or you place, resize, remove or hide a widget, with the `board` it belongs to. Malini does not keep it in its event log.
+Fires when a widget board changes: an agent saves a widget, a shared widget changes on the default branch, or you add, move, resize or remove a widget, with the `board` it belongs to. Malini does not keep it in its event log.
 
 An automation sees: `board`
 
@@ -1807,6 +1816,21 @@ type WidgetRow = Readonly<{
 	url: string | null;
 }>;
 
+const WIDGET_CHART_KINDS = ['line', 'bar'] as const;
+
+type WidgetChartKind = (typeof WIDGET_CHART_KINDS)[number];
+
+type WidgetChartSeries = Readonly<{
+	label: string | null;
+	values: readonly (number | null)[];
+}>;
+
+type WidgetChart = Readonly<{
+	kind: WidgetChartKind;
+	labels: readonly string[];
+	series: readonly WidgetChartSeries[];
+}>;
+
 type WidgetData = Readonly<{
 	value: number | string | null;
 	unit: string | null;
@@ -1816,8 +1840,11 @@ type WidgetData = Readonly<{
 	state: WidgetState | null;
 	history: readonly WidgetState[];
 	rows: readonly WidgetRow[];
+	chart: WidgetChart | null;
 	url: string | null;
 }>;
+
+type WidgetNeed = Readonly<{ connect: string }>;
 
 type WidgetReading = Readonly<{
 	board: string;
@@ -1826,6 +1853,7 @@ type WidgetReading = Readonly<{
 	data: WidgetData | null;
 	readAt: string | null;
 	error: string | null;
+	need: WidgetNeed | null;
 	attemptedAt: string | null;
 	reading: boolean;
 }>;

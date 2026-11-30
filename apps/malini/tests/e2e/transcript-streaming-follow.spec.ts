@@ -751,6 +751,7 @@ test('a reader who scrolled up stays where they are while the reply streams', as
 				timeout: 10_000,
 			},
 		);
+		holdAgentRuns(app, true);
 
 		const scroller = page.getByTestId('chat-message-scroller');
 		const box = await scroller.boundingBox();
@@ -764,6 +765,7 @@ test('a reader who scrolled up stays where they are while the reply streams', as
 		await expect(latestRun(page)).toHaveAttribute('data-run-terminal', 'open');
 
 		await startSampling(page, []);
+		holdAgentRuns(app, false);
 		await expectRunFinished(page, 'Streamed line 40 of 40.');
 		await untilStill(page);
 		const samples = await stopSampling(page);

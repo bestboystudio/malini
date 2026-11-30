@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { focusFromUser } from '$shared/shell/unclaimed-focus';
 	import { untrack } from 'svelte';
 	import { osQuery, osText } from '$shared/os/os.api';
 	import {
@@ -95,7 +96,7 @@
 	);
 
 	$effect(() => {
-		searchEl?.focus();
+		focusFromUser(searchEl);
 	});
 
 	function onKeydown(event: KeyboardEvent): void {

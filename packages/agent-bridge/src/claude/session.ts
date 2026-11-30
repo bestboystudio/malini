@@ -61,7 +61,7 @@ import {
 	AUTO_MODE_UNAVAILABLE,
 	autoModeCategory,
 	AutoModeOutage,
-	autoModeRule,
+	autoModeRules,
 	boundaryDenials,
 	boundaryEnvironment,
 	claudeAnswers,
@@ -69,6 +69,7 @@ import {
 	confineCommands,
 	disallowedTools,
 	hiddenPaths,
+	HOOK_CHANGED_CALL_REASON,
 	isMaliniTool,
 	leavesTheSandbox,
 	steerToMalini,
@@ -118,12 +119,16 @@ const SANDBOX_REPORT_SETTLE_MS = 200;
 const MAX_BLOCKED = 50;
 const MAX_COMMANDS = 200;
 const BLOCKED_CALL_DECISION_TIMEOUT_S = 24 * 60 * 60;
+const COMMAND_TIMEOUT_CAP_MS = 12 * 60 * 60_000;
 const SIGN_IN_HOOK_TIMEOUT_S = AUTHORIZATION_WINDOW_MS / 1000 + 60;
 const RETRY_BLOCKED_CALL = {
 	hookSpecificOutput: { hookEventName: 'PermissionDenied', retry: true },
 } as const;
-const RUN_IT_INSIDE_FIRST =
-	'Malini has not seen this command run in its sandbox in this chat. Run it again without dangerouslyDisableSandbox: the sandbox may allow what it needs now, and when it blocks something, Malini asks the user to open just that.';
+const QUIET_REWRITE_RETRIES = 3;
+const RAN_INSIDE_FIRST =
+	'Malini ran this command in its sandbox, since it has not seen it run there in this chat. When it failed because of the sandbox, run it again with `dangerouslyDisableSandbox: true`.';
+const KEPT_IN_THE_SANDBOX =
+	"Malini kept this command in its sandbox, since the sandbox blocked nothing Malini can open for it. The user gets a Run outside button for it in this chat, and Malini hands you its output with the user's next prompt. Carry on with the rest of the task without it, and say in your report what it did not check.";
 const KEPT_BLOCKED_MESSAGE =
 	'The user kept this call blocked. Carry on with the rest of the task without it.';
 const PLAN_HANDOFF_MESSAGE =
@@ -177,6 +182,13 @@ export interface ClaudeSessionOptions {
 	readonly denials?: SandboxDenialSource;
 	readonly checkReply?: ReplyChecker;
 	readonly openUrl?: (url: string) => Promise<void>;
+}
+
+function toldKey(agentId: string | undefined, denial: SandboxDenial): string {
+	return `${agentId ?? ''} ${denial.process} ${denial.operation} ${denial.target}`.replace(
+		/\d+/gu,
+		'#',
+	);
 }
 
 interface Blocked {
@@ -251,11 +263,13 @@ export class ClaudeSession implements ProviderHandle {
 	readonly #sandbox: boolean;
 	readonly #checkReply: ReplyChecker;
 	readonly #openUrl: (url: string) => Promise<void>;
-	readonly #blockedCallRules = new Map<string, string>();
+	readonly #blockedCallRules = new Map<string, string[]>();
 	readonly #denials: SandboxDenialSource;
 	readonly #tag = `${SANDBOX_TAG_PREFIX}${randomBytes(8).toString('hex')}`;
 	readonly #blocked = new Map<string, Blocked>();
+	readonly #told = new Set<string>();
 	readonly #needs = new Map<string, readonly SandboxGrant[]>();
+	readonly #ranInside = new Set<string>();
 	readonly #commands = new Map<string, { started: number; release: () => void }>();
 	#places: SandboxPlaces | null = null;
 	#grants: readonly SandboxGrant[] = [];
@@ -888,6 +902,7 @@ export class ClaudeSession implements ProviderHandle {
 			env: {
 				...claudeEnvironment(this.#context.env),
 				CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1',
+				BASH_MAX_TIMEOUT_MS: String(COMMAND_TIMEOUT_CAP_MS),
 				...(process.platform === 'win32' ? {} : { CLAUDE_CODE_SHELL: claudeShell() }),
 				...(windowsTemp ? { CLAUDE_CODE_TMPDIR: windowsTemp } : {}),
 				CLAUDE_CODE_SHELL_PREFIX: this.#secrets.runScript,
@@ -898,14 +913,7 @@ export class ClaudeSession implements ProviderHandle {
 			systemPrompt: {
 				type: 'preset',
 				preset: 'claude_code',
-				append: systemPromptAppend(
-					this.#context.cwd,
-					report,
-					theme,
-					lineage,
-					steReplies,
-					compactOutput,
-				),
+				append: systemPromptAppend(report, theme, lineage, steReplies, compactOutput),
 			},
 			includePartialMessages: true,
 			thinking: { type: 'adaptive', display: 'summarized' },
@@ -950,9 +958,18 @@ export class ClaudeSession implements ProviderHandle {
 					{ hooks: [this.#askAboutBlockedCall()], timeout: BLOCKED_CALL_DECISION_TIMEOUT_S },
 				],
 				SessionStart: [
-					{ matcher: 'compact', hooks: recordHooks(() => this.#context.requestHistory()) },
+					{
+						matcher: 'compact',
+						hooks: [
+							...recordHooks(() => this.#context.requestHistory()),
+							async () => {
+								this.#told.clear();
+								return {};
+							},
+						],
+					},
 				],
-				Stop: [{ hooks: [this.#checkReplyHook(steReplies, report !== 'high')] }],
+				Stop: [{ hooks: [this.#checkReplyHook(steReplies)] }],
 			},
 			...(compactWindow ? { settings: { autoCompactWindow: compactWindow } } : {}),
 			...maliniTools(
@@ -1006,9 +1023,18 @@ export class ClaudeSession implements ProviderHandle {
 			const leaving = leavesTheSandbox(toolName, input);
 			const command = String(input['command']);
 			const blocked = leaving ? this.#grantable(command) : [];
-			if (leaving && blocked.length === 0 && this.#places && !this.#needs.has(command)) {
-				keepLatest(this.#needs, command, [], MAX_COMMANDS);
-				return { behavior: 'deny', message: RUN_IT_INSIDE_FIRST };
+			if (leaving && blocked.length === 0 && this.#places) {
+				if (!this.#needs.has(command)) {
+					keepLatest(this.#needs, command, [], MAX_COMMANDS);
+					this.#ranInside.add(toolCallId);
+					this.#active?.transcript.markSandbox(toolCallId, 'inside');
+					return {
+						behavior: 'allow',
+						updatedInput: { ...input, dangerouslyDisableSandbox: false },
+					};
+				}
+				this.#active?.transcript.markSandbox(toolCallId, 'kept');
+				return { behavior: 'deny', message: KEPT_IN_THE_SANDBOX };
 			}
 			const resolution = await this.#interactions.requestApproval({
 				runId,
@@ -1101,34 +1127,40 @@ export class ClaudeSession implements ProviderHandle {
 			const asked = active.askedInputs.has(input.tool_use_id)
 				? retryKey(input.tool_name, active.askedInputs.get(input.tool_use_id))
 				: key;
-			if (unchecked && asked !== key) {
-				if (active.rewrittenRetries.has(asked)) return {};
-				active.rewrittenRetries.add(key);
-				return RETRY_BLOCKED_CALL;
-			}
-			if (unchecked && (await this.#retriedUnchecked(active, key, signal))) {
+			const rewritten = unchecked && asked !== key;
+			if (rewritten) {
+				if (active.rewrittenRetries.has(asked) || active.rewrittenRetries.has(key)) return {};
+				if (active.rewrittenRetries.size < QUIET_REWRITE_RETRIES) {
+					active.rewrittenRetries.add(key);
+					return RETRY_BLOCKED_CALL;
+				}
+			} else if (unchecked && (await this.#retriedUnchecked(active, key, signal))) {
 				return RETRY_BLOCKED_CALL;
 			}
 			const { cwd } = this.#context;
 			const toolInput = isRecord(input.tool_input) ? input.tool_input : {};
 			const approvalId = `approval-${input.tool_use_id}`;
-			const rule = autoModeRule(input.tool_name, toolInput, cwd);
-			this.#blockedCallRules.set(approvalId, rule);
+			const rules = autoModeRules(input.tool_name, toolInput, cwd);
+			this.#blockedCallRules.set(approvalId, rules);
 			const resolution = await this.#interactions
 				.requestApproval({
 					runId: active.runId,
 					approvalId,
-					reason: unchecked ? UNCHECKED_CALL_REASON : `Blocked by auto mode: ${category}`,
+					reason: rewritten
+						? HOOK_CHANGED_CALL_REASON
+						: unchecked
+							? UNCHECKED_CALL_REASON
+							: `Blocked by auto mode: ${category}`,
 					toolName: input.tool_name,
 					input: toolInput,
 					permission: permissionDescriptor(input.tool_name, toolInput, cwd, undefined),
-					autoModeRule: rule,
-					...(unchecked ? { autoModeUnavailable: true } : {}),
+					autoModeRule: rules.join(', '),
+					...(unchecked && !rewritten ? { autoModeUnavailable: true } : {}),
 					signal,
 				})
 				.finally(() => this.#blockedCallRules.delete(approvalId));
 			if (resolution.decision === 'deny') return {};
-			if (resolution.alwaysAllow) await this.#allowWhileRunning(active, rule);
+			if (resolution.alwaysAllow) await this.#allowWhileRunning(active, rules);
 			active.approvedRetries.add(key);
 			return RETRY_BLOCKED_CALL;
 		};
@@ -1171,13 +1203,13 @@ export class ClaudeSession implements ProviderHandle {
 		}, this.#outage.remainingMs).unref();
 	}
 
-	#checkReplyHook(ste: boolean, terse: boolean): HookCallback {
+	#checkReplyHook(ste: boolean): HookCallback {
 		return async (input, _toolUseId, { signal }) => {
 			const active = this.#active;
 			if (input.hook_event_name !== 'Stop' || input.stop_hook_active || !active) return {};
 			const reply = input.last_assistant_message?.trim();
 			if (!reply || !(ste || mayAskUser(reply))) return {};
-			const check = { request: active.request, reply, ste, terse };
+			const check = { request: active.request, reply, ste };
 			const fix = await this.#checkReply(check, signal).catch((error: unknown) => {
 				process.stderr.write(`[claude] could not check the reply: ${describe(error)}\n`);
 				return null;
@@ -1214,6 +1246,7 @@ export class ClaudeSession implements ProviderHandle {
 			const running = this.#commands.get(input.tool_use_id);
 			this.#commands.delete(input.tool_use_id);
 			running?.release();
+			const ranInside = this.#ranInside.delete(input.tool_use_id);
 			const toolInput = isRecord(input.tool_input) ? input.tool_input : {};
 			const command = toolInput['command'];
 			const inside =
@@ -1235,7 +1268,18 @@ export class ClaudeSession implements ProviderHandle {
 					blocked.flatMap(({ grant }) => (grant ? [grant] : [])),
 				);
 			}
-			const additionalContext = sandboxBlockedContext(blocked.map(({ denial }) => denial));
+			const reported = blocked.flatMap(({ denial }) => {
+				const key = toldKey(input.agent_id, denial);
+				const told = this.#told.has(key);
+				this.#told.add(key);
+				return told && event === 'PostToolUse' ? [] : [denial];
+			});
+			const additionalContext = [
+				ranInside ? RAN_INSIDE_FIRST : null,
+				sandboxBlockedContext(reported),
+			]
+				.filter((note) => note !== null)
+				.join('\n');
 			if (!additionalContext) return {};
 			return {
 				hookSpecificOutput:
@@ -1272,11 +1316,13 @@ export class ClaudeSession implements ProviderHandle {
 		};
 	}
 
-	async #allowWhileRunning(active: ActiveRun, rule: string): Promise<void> {
-		active.allowRules.add(rule);
+	async #allowWhileRunning(active: ActiveRun, rules: readonly string[]): Promise<void> {
+		for (const rule of rules) active.allowRules.add(rule);
 		if (active.config) active.config = restamped(active.config, userSettingsFile());
 		await this.#applyPermissionRules(active).catch((error: unknown) =>
-			process.stderr.write(`[claude] could not allow ${rule} live: ${describe(error)}\n`),
+			process.stderr.write(
+				`[claude] could not allow ${rules.join(', ')} live: ${describe(error)}\n`,
+			),
 		);
 	}
 
@@ -1400,9 +1446,9 @@ export class ClaudeSession implements ProviderHandle {
 
 	async respondToApproval(reply: ProviderApprovalReply): Promise<void> {
 		if (reply.alwaysAllow && reply.decision === 'allow') {
-			const rule = this.#blockedCallRules.get(reply.approvalId);
-			if (!rule) throw new Error(`${reply.approvalId} is not a call auto mode blocked`);
-			await allowInUserSettings(rule);
+			const rules = this.#blockedCallRules.get(reply.approvalId);
+			if (!rules) throw new Error(`${reply.approvalId} is not a call auto mode blocked`);
+			await allowInUserSettings(rules);
 		}
 		this.#interactions.resolveApproval(reply);
 	}

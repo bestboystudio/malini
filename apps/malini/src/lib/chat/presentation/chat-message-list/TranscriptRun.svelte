@@ -28,6 +28,7 @@
 	import RunStatusLine from '../RunStatusLine.svelte';
 	import ChatActivityGroup from './ChatActivityGroup.svelte';
 	import ChatTimelineRow from './ChatTimelineRow.svelte';
+	import KeptInSandbox from './KeptInSandbox.svelte';
 	import RunTerminalBanner from './RunTerminalBanner.svelte';
 	import RunUndoFooter from './RunUndoFooter.svelte';
 	import RunWorkFold from './RunWorkFold.svelte';
@@ -248,6 +249,10 @@
 					</div>
 				{/if}
 			{/each}
+		{/if}
+
+		{#if run.terminal !== null || run.turnEnded}
+			<KeptInSandbox {run} />
 		{/if}
 
 		{#if endsQuietly}

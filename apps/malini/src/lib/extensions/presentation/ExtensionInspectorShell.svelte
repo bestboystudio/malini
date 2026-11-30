@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { claimFocus } from '$shared/shell/unclaimed-focus';
 	import type { ExtensionPanelContext, ExtensionPanelRegistration } from '@malini/extension-api';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { dismissOnOutside } from '$shared/shell/dismiss-on-outside';
@@ -27,6 +28,7 @@
 		type GutterChangeTotals,
 	} from '$shared/extensions/inspector-gutter-row';
 	import { showChangedFilesCommand } from '../application/commands/show-changed-files.command';
+	import { INSPECTOR_PANEL_DRAG_TYPE } from '$shared/extensions/inspector-panel';
 	import { inspectorMinWidth } from '$shared/extensions/inspector-min-width';
 	import { inspectorDrawer } from '$shared/extensions/inspector-drawer.store.svelte';
 	import { inspectorGutter } from '$shared/extensions/inspector-gutter.store.svelte';
@@ -72,7 +74,9 @@
 			Record<string, Readonly<{ count: number; ariaLabel: string }> | null | undefined>
 		>;
 		renderIcon?: Snippet<[icon: string, size: number]>;
+		addAction: Readonly<{ label: string; run: () => void }>;
 		panelActions?: readonly InspectorPanelAction[];
+		tabActions?: (panelId: string, shownPanelId: string | null) => readonly InspectorPanelAction[];
 		belowGutter?: Snippet | undefined;
 		board?: Snippet | undefined;
 		workstreamPanelIds?: ReadonlySet<string>;
@@ -94,7 +98,9 @@
 		runtimeError = null,
 		panelBadges = {},
 		renderIcon,
+		addAction,
 		panelActions = [],
+		tabActions = () => [],
 		belowGutter,
 		board,
 		workstreamPanelIds = new Set(),
@@ -133,6 +139,9 @@
 	const presentedPreferences = $derived(panelPresentation.preferences);
 	const visiblePanels = $derived(panelPresentation.visiblePanels);
 	const orderedPanels = $derived(panelPresentation.orderedPanels);
+	const closedPanels = $derived(
+		orderedPanels.filter(({ id }) => presentedPreferences.hidden.includes(id)),
+	);
 	const arrangeable = $derived(orderedPanels.length > 1);
 	const activePanel = $derived(panelPresentation.activePanel);
 	const sharedPanelIds = $derived(
@@ -422,11 +431,14 @@
 	): Promise<void> {
 		if (!panelId) return;
 		await tick();
-		document
-			.querySelector<HTMLElement>(
+		const panelSelector = `[data-inspector-panel-cache][data-panel-id="${CSS.escape(panelId)}"]`;
+		if (document.activeElement?.closest(panelSelector)) return;
+		claimFocus(
+			document.querySelector<HTMLElement>(
 				`[data-testid="${testId}"][data-panel-id="${CSS.escape(panelId)}"]`,
-			)
-			?.focus({ preventScroll: true });
+			),
+			{ preventScroll: true },
+		);
 	}
 
 	function closePanel(panelId: string): void {
@@ -456,18 +468,63 @@
 	}
 
 	function openPanelMenu(event: MouseEvent, panelId: string): void {
+		openPanelMenuAt(event, panelId, { x: event.clientX, y: event.clientY, keyboard: false });
+	}
+
+	function menuKey(event: KeyboardEvent): boolean {
+		return event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
+	}
+
+	function openPanelPicker(event: Event): void {
+		event.preventDefault();
+		settingsOpen = false;
+		panelPickerOpen = true;
+	}
+
+	function openPanelMenuByKey(event: KeyboardEvent): void {
+		if (!menuKey(event)) return;
+		const tab =
+			event.target instanceof HTMLElement
+				? event.target.closest<HTMLElement>('[role="tab"][data-panel-id]')
+				: null;
+		const panelId = tab?.dataset['panelId'];
+		if (!tab || !panelId) return;
+		const { left, bottom } = tab.getBoundingClientRect();
+		openPanelMenuAt(event, panelId, { x: left, y: bottom, keyboard: true });
+	}
+
+	function openPanelMenuAt(
+		event: Event,
+		panelId: string,
+		at: Pick<InspectorPanelMenuTarget, 'x' | 'y' | 'keyboard'>,
+	): void {
 		event.preventDefault();
 		const panel = orderedPanels.find(({ id }) => id === panelId);
-		if (!panel || !sharedPanelIds.has(panelId) || !inspectorInteractive) return;
+		const shared = sharedPanelIds.has(panelId);
+		const actions = drawerOpen ? tabActions(panelId, presentedPreferences.activeId) : [];
+		if (!panel || (!shared && actions.length === 0) || !inspectorInteractive) return;
 		panelPickerOpen = false;
 		settingsOpen = false;
 		panelMenu = {
 			panelId,
 			label: panel.label,
-			hiddenEverywhere: inspectorPanelHiddenEverywhere(panelId, storage),
-			x: event.clientX,
-			y: event.clientY,
+			shared,
+			hiddenEverywhere: shared && inspectorPanelHiddenEverywhere(panelId, storage),
+			actions,
+			...at,
 		};
+	}
+
+	function closePanelMenu(): void {
+		const closed = panelMenu;
+		panelMenu = null;
+		if (closed?.keyboard) void returnFocusToTab(closed.panelId);
+	}
+
+	async function returnFocusToTab(panelId: string): Promise<void> {
+		await tick();
+		const stays = visiblePanels.some(({ id }) => id === panelId);
+		await focusPanelTab(stays ? panelId : presentedPreferences.activeId);
 	}
 
 	function toggleHiddenEverywhere({ panelId, hiddenEverywhere }: InspectorPanelMenuTarget): void {
@@ -589,6 +646,12 @@
 		cancelPanelDrag();
 		if (gap === null) return;
 		persist((current) => placeInspectorPanel(current, panelId, gap > from ? gap - 1 : gap));
+	}
+
+	function startTabDrag(event: DragEvent, panelId: string): void {
+		if (!event.dataTransfer) return;
+		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData(INSPECTOR_PANEL_DRAG_TYPE, panelId);
 	}
 
 	function cancelPanelDrag(): void {
@@ -781,7 +844,9 @@
 				></div>
 				<div
 					class="inspector-tab-strip scroll-fade-x flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden"
+					role="presentation"
 					use:roveTabFocus
+					onkeydown={openPanelMenuByKey}
 				>
 					{#each visiblePanels as panel, panelIndex (panel.id)}
 						{@const isActive = panel.id === presentedPreferences.activeId}
@@ -813,6 +878,10 @@
 							tabId={inspectorTabId(panel.id)}
 							tabindex={panel.id === inspectorTabStopKey ? 0 : -1}
 							ariaControls={controlledPanel(panel.id)}
+							ariaKeyshortcuts={sharedPanelIds.has(panel.id) ||
+							tabActions(panel.id, presentedPreferences.activeId).length > 0
+								? 'Shift+F10'
+								: undefined}
 							closeLabel={`Close ${panel.label}`}
 							closeDisabled={!inspectorInteractive}
 							data-active={String(isActive)}
@@ -837,6 +906,9 @@
 							}}
 							onselect={() => selectPanel(panel.id)}
 							oncontextmenu={(event) => openPanelMenu(event, panel.id)}
+							ondragstart={workstreamPanelIds.has(panel.id)
+								? (event) => startTabDrag(event, panel.id)
+								: undefined}
 							animatesClose={() => drawerOpen}
 							onclose={(event) => {
 								event.preventDefault();
@@ -859,22 +931,27 @@
 
 				<span class="mr-auto shrink-0" bind:this={panelPickerAnchor}>
 					<Tooltip
-						content="Open inspector panel"
+						content={`${addAction.label}. Right-click for more`}
 						placement="bottom"
 						suppressed={panelPickerOpen}
 						class="size-7 items-center justify-center"
 					>
 						<IconButton
 							bare
-							ariaLabel="Open inspector panel"
-							ariaHasPopup="menu"
+							ariaLabel={addAction.label}
 							ariaExpanded={panelPickerOpen}
+							ariaKeyshortcuts="Shift+F10"
 							disabled={!inspectorInteractive}
 							class="text-fg-tertiary hover:bg-surface-50-selected hover:text-fg-default aria-expanded:bg-surface-50-selected aria-expanded:text-fg-default focus-visible:ring-button-primary/40 relative grid size-5 cursor-pointer place-items-center rounded-sm outline-none before:absolute before:-inset-1 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-30"
 							data-testid="extension-inspector-add"
 							onclick={() => {
 								settingsOpen = false;
-								panelPickerOpen = !panelPickerOpen;
+								panelPickerOpen = false;
+								addAction.run();
+							}}
+							oncontextmenu={openPanelPicker}
+							onkeydown={(event) => {
+								if (menuKey(event)) openPanelPicker(event);
 							}}
 						>
 							<Icon name="plus" size={14} />
@@ -934,19 +1011,15 @@
 				panelClass="w-60 rounded-xl border-[0.5px] border-surface-elevated-border bg-surface-elevated p-1"
 			>
 				<div class="text-fg-tertiary px-2 py-1.5 text-xs">Open panel</div>
-				{#each orderedPanels as panel (panel.id)}
-					{@const isOpen = !presentedPreferences.hidden.includes(panel.id)}
-					{@const isSelected = panel.id === presentedPreferences.activeId}
+				{#each closedPanels as panel (panel.id)}
 					<DropdownItem
 						role="menuitem"
 						closeOnSelect={false}
 						focusOnHover={false}
-						aria-label={`${isOpen ? 'Select' : 'Open'} ${panel.label}`}
+						aria-label={`Open ${panel.label}`}
 						data-testid="extension-inspector-picker-item"
-						data-navigation-local-target={isSelected ? undefined : 'extension-inspector-panel'}
-						data-navigation-path-id={isOpen
-							? 'expected-path:extension-inspector.select-panel'
-							: 'expected-path:extension-inspector.open-panel'}
+						data-navigation-local-target="extension-inspector-panel"
+						data-navigation-path-id="expected-path:extension-inspector.open-panel"
 						data-navigation-target-workstream-id={workstreamId}
 						data-navigation-panel-id={panel.id}
 						data-panel-id={panel.id}
@@ -962,15 +1035,9 @@
 								/>{/if}
 						</span>
 						<span class="min-w-0 flex-1 truncate">{panel.label}</span>
-						{#if isSelected}
-							<span class="text-fg-default" aria-label="Selected">
-								<Icon name="check" size={11} />
-							</span>
-						{:else if !isOpen}
-							<span class="text-fg-tertiary" aria-label="Closed">
-								<Icon name="plus" size={11} />
-							</span>
-						{/if}
+						<span class="text-fg-tertiary" aria-hidden="true">
+							<Icon name="plus" size={11} />
+						</span>
 					</DropdownItem>
 				{/each}
 				{#each panelActions as action (action.id)}
@@ -1199,7 +1266,7 @@
 
 <InspectorPanelContextMenu
 	target={panelMenu}
-	onclose={() => (panelMenu = null)}
+	onclose={closePanelMenu}
 	ontoggle={toggleHiddenEverywhere}
 />
 

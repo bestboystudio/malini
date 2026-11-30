@@ -37,5 +37,5 @@
 		"scripts/fetch-portable-git*.mjs",
 		"scripts/fetch-rtk*.mjs"
 	],
-	"exclude": ["src/lib/**/domain/**/*.test.ts"]
+	"exclude": ["src/lib/**/domain/**/*.test.ts", "src/preload/page/**"]
 }

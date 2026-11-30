@@ -3,11 +3,13 @@ import { SourceMap, type SourceMapPayload } from 'node:module';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FRAME_LOCATION = /^\s*at .*?\(?((?:file:\/\/)?(?:\/|[A-Za-z]:\\)[^\s()]+):(\d+):(\d+)\)?$/u;
+const FRAME_LOCATION =
+	/^\s*at .*?\(?((?:file:\/\/|https?:\/\/[^/\s()]+)?(?:\/|[A-Za-z]:\\)[^\s()?]+)(?:\?[^\s()]*)?:(\d+):(\d+)\)?$/u;
+const SERVED = /^https?:/u;
 const APP_SOURCE = /\/(?:src\/((?:lib|main|contract)\/.+)|(packages\/(?!.*\/node_modules\/).+))$/u;
 const ERROR_FACTORIES = new Set(['main/errors.ts']);
 
-type Origin = Readonly<{ file: string; line: number }>;
+type Origin = Readonly<{ file: string; line: number | null }>;
 
 const sourceMaps = new Map<string, SourceMap | null>();
 
@@ -17,13 +19,17 @@ export function throwSite(error: unknown): string | null {
 
 export function throwSites(error: unknown, limit: number): string[] {
 	if (!(error instanceof Error) || typeof error.stack !== 'string') return [];
+	return stackSites(error.stack, limit);
+}
+
+export function stackSites(stack: string, limit: number): string[] {
 	const sites: string[] = [];
-	for (const frame of error.stack.split('\n')) {
+	for (const frame of stack.split('\n')) {
 		if (sites.length === limit) break;
 		const origin = frameOrigin(frame);
 		const source = origin && appSource(origin.file);
 		if (!source || ERROR_FACTORIES.has(source)) continue;
-		const site = `${source}:${origin.line}`;
+		const site = origin.line === null ? source : `${source}:${origin.line}`;
 		if (sites.at(-1) !== site) sites.push(site);
 	}
 	return sites;
@@ -32,6 +38,7 @@ export function throwSites(error: unknown, limit: number): string[] {
 function frameOrigin(frame: string): Origin | null {
 	const match = FRAME_LOCATION.exec(frame);
 	if (!match?.[1]) return null;
+	if (SERVED.test(match[1])) return { file: new URL(match[1]).pathname, line: null };
 	const file = forwardSlashes(match[1].startsWith('file://') ? fileURLToPath(match[1]) : match[1]);
 	if (file.includes('/node_modules/')) return null;
 	const line = Number(match[2]);

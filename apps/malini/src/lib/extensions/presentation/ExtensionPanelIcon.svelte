@@ -14,6 +14,7 @@
 	const PANEL_ICONS: Readonly<Record<string, IconName>> = {
 		terminal: 'terminal',
 		browser: 'globe',
+		columns: 'columns',
 		preview: 'preview',
 		file: 'files',
 		files: 'files',

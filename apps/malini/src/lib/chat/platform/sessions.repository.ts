@@ -276,7 +276,7 @@ export function namedChatName(db: MaliniDatabase, sessionId: string): string | n
 		get<{ display_name: string }>(
 			db,
 			`SELECT display_name FROM agent_sessions
-			 WHERE id = ? AND origin IN ('user', 'thread') AND archived_at IS NULL`,
+			 WHERE id = ? AND origin = 'user' AND archived_at IS NULL`,
 			sessionId,
 		)?.display_name ?? null
 	);
@@ -483,16 +483,6 @@ export function moveSessionStatus(
 		run(db, 'UPDATE agent_sessions SET status = ? WHERE id = ?', next, sessionId);
 	}
 	return next;
-}
-
-export function threadWorkstreamId(db: MaliniDatabase, sessionId: string): string | null {
-	return (
-		get<{ workstream_id: string }>(
-			db,
-			"SELECT workstream_id FROM agent_sessions WHERE id = ? AND origin = 'thread' AND archived_at IS NULL",
-			sessionId,
-		)?.workstream_id ?? null
-	);
 }
 
 export function userSessionWorkstreamId(db: MaliniDatabase, sessionId: string): string | null {

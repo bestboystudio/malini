@@ -2,6 +2,7 @@ import { isMaliniAction } from '$lib/chat/domain/approval-request';
 import { canonicalChangedPath } from '$shared/markdown/workstream-path';
 import type { RunTimelineItem, SubagentTimelineItem } from './run-timeline';
 import {
+	blockedLabel,
 	isBackgroundAgent,
 	isCompaction,
 	toolActionKind,
@@ -169,7 +170,7 @@ export function foldRunWork(
 	const [first] = work;
 	if (!first || work.length < ACTIVITY_GROUP_MIN_ITEMS) return rows;
 	const steps = work.flatMap(timelineItems);
-	const ran = steps.filter(isMachineActivity).filter((item) => !blockedByAutoMode(item));
+	const ran = steps.filter(isMachineActivity).filter((item) => !neverRan(item));
 	const actions = ran.map(itemActionKind);
 	const actionKinds = distinct(actions);
 	const fold: WorkFold = {
@@ -289,7 +290,7 @@ function isBurstItem(item: RunTimelineItem): item is BurstItem {
 
 function buildActivityGroup(items: readonly BurstItem[]): ActivityGroup {
 	const calls = items.filter(isMachineActivity);
-	const ran = calls.filter((item) => !blockedByAutoMode(item));
+	const ran = calls.filter((item) => !neverRan(item));
 	const actions = ran.map(itemActionKind);
 	const statuses = calls.map(itemStatus);
 	const actionKinds = distinct(actions);
@@ -321,13 +322,13 @@ function itemActionKind(item: MachineActivityItem): ToolActionKind {
 	}
 }
 
-function blockedByAutoMode(item: MachineActivityItem): boolean {
-	return item.kind === 'tool' && Boolean(item.tool.autoModeReason);
+function neverRan(item: MachineActivityItem): boolean {
+	return item.kind === 'tool' && blockedLabel(item.tool) !== null;
 }
 
 function itemStatus(item: MachineActivityItem): ItemStatus {
 	if (item.kind !== 'tool') return 'completed';
-	if (item.tool.autoModeReason || shellExitCode(item.tool.error) !== null) return 'completed';
+	if (neverRan(item) || shellExitCode(item.tool.error) !== null) return 'completed';
 	return item.tool.status;
 }
 

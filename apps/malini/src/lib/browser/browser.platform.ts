@@ -1,4 +1,5 @@
 import type { BrowserTabArgs } from '$contract/browser';
+import type { FocusLeftWindow, FocusLossArgs } from '$contract/system';
 import { errorCode, MaliniError, SHARED_ERROR_VERDICTS, type ErrorVerdicts } from '$main/errors';
 
 export interface BrowserPageInfo {
@@ -11,6 +12,7 @@ export interface BrowserScreenshotFile {
 	readonly previewPath: string;
 	readonly url: string;
 	readonly pageHeight?: number;
+	readonly hidden?: number;
 }
 
 export interface BrowserScreenshotPart {
@@ -76,6 +78,7 @@ const BROWSER_ERROR_VERDICTS = {
 	'script-threw': 'expected',
 	'page-unresponsive': 'expected',
 	'window-hidden': 'expected',
+	'keychain-locked': 'expected',
 	'resize-failed': 'bug',
 	'empty-capture': 'bug',
 	'bad-answer': 'bug',
@@ -130,7 +133,7 @@ export interface BrowserPlatform {
 		text: string,
 		submit: boolean,
 	): Promise<BrowserPageInfo>;
-	press(tab: BrowserTabArgs, key: string): Promise<BrowserPageInfo>;
+	press(tab: BrowserTabArgs, key: string, holdSeconds: number): Promise<BrowserPageInfo>;
 	scroll(
 		tab: BrowserTabArgs,
 		by: { readonly x: number; readonly y: number; readonly selector?: string },
@@ -151,4 +154,9 @@ export interface BrowserPlatform {
 	answerDialog(tab: BrowserTabArgs, accept: boolean): Promise<BrowserDialogAnswer>;
 	close(tab: BrowserTabArgs): Promise<boolean>;
 	tabProcesses(): BrowserTabProcess[];
+}
+
+export interface BrowserModule {
+	readonly platform: BrowserPlatform;
+	focusLoss(args: FocusLossArgs): FocusLeftWindow | null;
 }

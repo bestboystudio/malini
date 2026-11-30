@@ -42,7 +42,7 @@ export const CONTRACT_REFERENCE: ContractReference = {
 		{
 			channel: 'chat:turn-finished',
 			description:
-				"Fires when a turn of one of your chats ends, not an automation's or a thread's you started from a page, with how it ended and the `Outcome:` and `Needs:` lines of its report; `needs` is `null` when the turn needs nothing from you. A turn that ends with its report while only background commands run, such as a dev server, fires it at once, naming them in `backgroundCommands`, and fires it again when the agent goes on after them and ends; `backgroundCommands` is `null` once the run itself ended. A turn that ends without its report while a command it started runs, such as a test suite the agent waits for, fires nothing until the agent goes on and ends, and a prompt sent during that wait carries the turn, so only its run fires. A turn that Malini quitting, an agent restart or a reset cut short ends `interrupted`, not `failed`, so `where status is failed` skips it.",
+				"Fires when a turn of one of your chats ends, not an automation's, with how it ended and the `Outcome:` and `Needs:` lines of its report; `needs` is `null` when the turn needs nothing from you. A turn that ends with its report while only background commands run, such as a dev server, fires it at once, naming them in `backgroundCommands`, and fires it again when the agent goes on after them and ends; `backgroundCommands` is `null` once the run itself ended. A turn that ends without its report while a command it started runs, such as a test suite the agent waits for, fires nothing until the agent goes on and ends, and a prompt sent during that wait carries the turn, so only its run fires. A turn that Malini quitting, an agent restart or a reset cut short ends `interrupted`, not `failed`, so `where status is failed` skips it.",
 			facts: ['workstreamId', 'sessionId', 'runId', 'status'],
 			payloadType: 'ChatTurnFinishedPayload',
 			payload:
@@ -654,7 +654,7 @@ export const CONTRACT_REFERENCE: ContractReference = {
 			facts: ['state', 'version'],
 			payloadType: 'UpdateStatus',
 			payload:
-				"type UpdateStatus = Readonly<\n\t| { state: 'idle' }\n\t| { state: 'checking' }\n\t| { state: 'downloading'; version: string }\n\t| { state: 'up-to-date'; version: string }\n\t| { state: 'failed'; error: string }\n\t| { state: 'ready'; version: string }\n>;",
+				"type UpdateChange = Readonly<{ kind: 'feature' | 'fix' | 'perf'; summary: string }>;\n\ntype UpdateRelease = Readonly<{ version: string; changes: readonly UpdateChange[] }>;\n\ntype UpdateStatus = Readonly<\n\t| { state: 'idle' }\n\t| { state: 'checking' }\n\t| { state: 'downloading'; version: string }\n\t| { state: 'up-to-date'; version: string }\n\t| { state: 'failed'; error: string }\n\t| { state: 'ready'; version: string; installed: string; releases: readonly UpdateRelease[] }\n>;",
 		},
 		{
 			channel: 'browser:state-changed',
@@ -668,15 +668,16 @@ export const CONTRACT_REFERENCE: ContractReference = {
 		{
 			channel: 'browser:tab-opened',
 			description:
-				'Fires when a new browser tab opens in a workstream, for example when an agent opens a page.',
-			facts: ['workstreamId', 'tabId'],
-			payloadType: 'BrowserTabArgs',
-			payload: 'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;',
+				'Fires when a new browser tab opens in a workstream: when an agent opens a page, or when a page opens a link or a window in a new tab, with the tab it opened from and whether it opened in the background.',
+			facts: ['workstreamId', 'tabId', 'openerTabId', 'background'],
+			payloadType: 'BrowserTabOpened',
+			payload:
+				'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;\n\ntype BrowserTabOpened = BrowserTabArgs &\n\tReadonly<{ openerTabId: string | null; background: boolean }>;',
 		},
 		{
 			channel: 'browser:tab-closed',
 			description:
-				'Fires when an agent closes the browser tab it opened in a workstream; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay.',
+				'Fires when an agent closes the browser tab it opened in a workstream, or a page closes its own tab, as a sign-in window does once it is done; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay when an agent closes its own.',
 			facts: ['workstreamId', 'tabId'],
 			payloadType: 'BrowserTabArgs',
 			payload: 'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;',
@@ -691,12 +692,13 @@ export const CONTRACT_REFERENCE: ContractReference = {
 				'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;\n\ntype BrowserResizeRequest = BrowserTabArgs & Readonly<{ requestId: string; width: number }>;',
 		},
 		{
-			channel: 'browser:thread-opened',
+			channel: 'browser:autofill-offered',
 			description:
-				'Fires when you open the thread behind a pin on a page in the browser, with its workstream and chat; Malini shows that chat in a tab of its own. Malini does not keep it in its event log.',
-			facts: ['workstreamId', 'sessionId'],
-			payloadType: 'BrowserThreadOpened',
-			payload: 'type BrowserThreadOpened = Readonly<{ workstreamId: string; sessionId: string }>;',
+				'Fires when you submit a form in a browser tab with contact details that differ from the ones Malini keeps for you, so Malini can ask above the page whether to save them. It carries only the tab and the offer, never the details. Malini does not keep it in its event log.',
+			facts: ['workstreamId', 'tabId'],
+			payloadType: 'AutofillOffered',
+			payload:
+				'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;\n\ntype AutofillOffered = BrowserTabArgs & Readonly<{ offerId: string }>;',
 		},
 		{
 			channel: 'extensions:file-open-requested',
@@ -838,7 +840,7 @@ export const CONTRACT_REFERENCE: ContractReference = {
 		{
 			channel: 'widgets:board-changed',
 			description:
-				'Fires when a widget board changes: a widget file under `.malini/widgets` is added, changed or removed in a checkout, or you place, resize, remove or hide a widget, with the `board` it belongs to. Malini does not keep it in its event log.',
+				'Fires when a widget board changes: an agent saves a widget, a shared widget changes on the default branch, or you add, move, resize or remove a widget, with the `board` it belongs to. Malini does not keep it in its event log.',
 			facts: ['board'],
 			payloadType: 'WidgetBoardChangedEvent',
 			payload: 'type WidgetBoardChangedEvent = Readonly<{ board: string }>;',
@@ -850,7 +852,7 @@ export const CONTRACT_REFERENCE: ContractReference = {
 			facts: ['board', 'widgetId', 'readAt', 'error', 'reading'],
 			payloadType: 'WidgetReading',
 			payload:
-				"const WIDGET_STATES = ['success', 'failure', 'running', 'idle'] as const;\n\ntype WidgetState = (typeof WIDGET_STATES)[number];\n\ntype WidgetRow = Readonly<{\n\tlabel: string;\n\tvalue: number | string | null;\n\tmax: number | null;\n\tdetail: string | null;\n\tstate: WidgetState | null;\n\turl: string | null;\n}>;\n\ntype WidgetData = Readonly<{\n\tvalue: number | string | null;\n\tunit: string | null;\n\tcaption: string | null;\n\tdelta: string | null;\n\tpercent: number | null;\n\tstate: WidgetState | null;\n\thistory: readonly WidgetState[];\n\trows: readonly WidgetRow[];\n\turl: string | null;\n}>;\n\ntype WidgetReading = Readonly<{\n\tboard: string;\n\twidgetId: string;\n\tfingerprint: string;\n\tdata: WidgetData | null;\n\treadAt: string | null;\n\terror: string | null;\n\tattemptedAt: string | null;\n\treading: boolean;\n}>;",
+				"const WIDGET_STATES = ['success', 'failure', 'running', 'idle'] as const;\n\ntype WidgetState = (typeof WIDGET_STATES)[number];\n\ntype WidgetRow = Readonly<{\n\tlabel: string;\n\tvalue: number | string | null;\n\tmax: number | null;\n\tdetail: string | null;\n\tstate: WidgetState | null;\n\turl: string | null;\n}>;\n\nconst WIDGET_CHART_KINDS = ['line', 'bar'] as const;\n\ntype WidgetChartKind = (typeof WIDGET_CHART_KINDS)[number];\n\ntype WidgetChartSeries = Readonly<{\n\tlabel: string | null;\n\tvalues: readonly (number | null)[];\n}>;\n\ntype WidgetChart = Readonly<{\n\tkind: WidgetChartKind;\n\tlabels: readonly string[];\n\tseries: readonly WidgetChartSeries[];\n}>;\n\ntype WidgetData = Readonly<{\n\tvalue: number | string | null;\n\tunit: string | null;\n\tcaption: string | null;\n\tdelta: string | null;\n\tpercent: number | null;\n\tstate: WidgetState | null;\n\thistory: readonly WidgetState[];\n\trows: readonly WidgetRow[];\n\tchart: WidgetChart | null;\n\turl: string | null;\n}>;\n\ntype WidgetNeed = Readonly<{ connect: string }>;\n\ntype WidgetReading = Readonly<{\n\tboard: string;\n\twidgetId: string;\n\tfingerprint: string;\n\tdata: WidgetData | null;\n\treadAt: string | null;\n\terror: string | null;\n\tneed: WidgetNeed | null;\n\tattemptedAt: string | null;\n\treading: boolean;\n}>;",
 		},
 		{
 			channel: 'initiatives:synced',

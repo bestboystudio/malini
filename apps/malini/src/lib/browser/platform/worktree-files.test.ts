@@ -1,8 +1,10 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { served, worktreeFile } from './worktree-files';
+import { BrowserError } from '../browser.platform';
+import { outsideUrl, served, worktreeFile } from './worktree-files';
 
 vi.mock('electron', () => ({}));
 
@@ -58,6 +60,40 @@ describe('worktreeFile', () => {
 			'/.malini',
 		]) {
 			await expect(worktreeFile(worktree, pathname)).resolves.toBeNull();
+		}
+	});
+});
+
+describe('outsideUrl', () => {
+	it('opens a web page as it is, and a worktree page as its own file', async () => {
+		const { worktree } = worktreeBesideASecret();
+		const worktreeOf = (host: string): string | null => (host === 'ws-1' ? worktree : null);
+		await expect(outsideUrl('https://example.com/a?b=1#c', worktreeOf)).resolves.toBe(
+			'https://example.com/a?b=1#c',
+		);
+		await expect(
+			outsideUrl('malini-worktree://ws-1/docs/report.html?week=48#totals', worktreeOf),
+		).resolves.toBe(`${pathToFileURL(join(worktree, 'docs', 'report.html')).href}?week=48#totals`);
+		await expect(outsideUrl('malini-worktree://ws-1/docs/', worktreeOf)).resolves.toBe(
+			pathToFileURL(join(worktree, 'docs', 'index.html')).href,
+		);
+	});
+
+	it('opens nothing outside the checkout, in the folder Malini keeps, or in another scheme', async () => {
+		const { worktree } = worktreeBesideASecret();
+		const worktreeOf = (host: string): string | null => (host === 'ws-1' ? worktree : null);
+		for (const page of [
+			'malini-worktree://ws-1/%2e%2e/secret.txt',
+			'malini-worktree://ws-1/leak.txt',
+			'malini-worktree://ws-1/up/secret.txt',
+			'malini-worktree://ws-1/.malini/agent-attachments/att-1/secret.txt',
+			'malini-worktree://ws-1/gone.html',
+			'malini-worktree://ws-2/docs/report.html',
+			'file:///etc/passwd',
+			'about:blank',
+			'',
+		]) {
+			await expect(outsideUrl(page, worktreeOf)).rejects.toBeInstanceOf(BrowserError);
 		}
 	});
 });

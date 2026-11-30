@@ -18,6 +18,7 @@
 		contextMediaTabs,
 		type ContextMediaTab,
 	} from '$lib/chat/domain/context-media';
+	import { SvelteSet } from 'svelte/reactivity';
 	import ImageGallery from './ImageGallery.svelte';
 	import type { GalleryImage } from './transcript-gallery';
 
@@ -42,6 +43,7 @@
 	const uid = $props.id();
 
 	let chosen = $state<ContextMediaTab['category']>('all');
+	const stillless = new SvelteSet<string>();
 	let viewing = $state.raw<Readonly<{ images: readonly GalleryImage[]; startId: string }> | null>(
 		null,
 	);
@@ -155,13 +157,14 @@
 					>
 						<Icon name="play" size={14} />
 					</span>
-				{:else if item.category === 'pages'}
+				{:else if item.category === 'pages' && !stillless.has(item.path)}
 					<img
 						src={pageStillUrl(workstreamId, item.path)}
 						alt=""
 						loading="lazy"
 						decoding="async"
 						class={picture}
+						onerror={() => stillless.add(item.path)}
 					/>
 				{:else}
 					<span class="grid size-full place-items-center">

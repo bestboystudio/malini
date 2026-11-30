@@ -191,6 +191,28 @@ describe('early renderer error capture', () => {
 		expect(records).toHaveLength(1);
 	});
 
+	it('keeps the details of an object a console error names', async () => {
+		const records: RendererErrorPayload[] = [];
+		const errorConsole = { error: vi.fn() };
+		const cleanup = installRendererErrorCapture({
+			target: new FakeErrorTarget(),
+			errorConsole,
+			persist: async (payload) => {
+				records.push(payload);
+				return null;
+			},
+			route: () => '/workstream',
+		});
+
+		errorConsole.error('activation failed', { error: { message: 'schemaVersion is required' } });
+		await Promise.resolve();
+		cleanup();
+
+		expect(records[0]?.error.message).toBe(
+			'activation failed {"error":{"message":"schemaVersion is required"}}',
+		);
+	});
+
 	it('bounds a console-error storm and exposes dropped diagnostics', async () => {
 		const target = new FakeErrorTarget();
 		const persisted: RendererErrorPayload[] = [];

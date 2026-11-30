@@ -1,4 +1,8 @@
-import type { AgentEventEnvelope, AgentSessionSummary } from '$contract/agent';
+import type {
+	AgentElementReference,
+	AgentEventEnvelope,
+	AgentSessionSummary,
+} from '$contract/agent';
 import type { CreateWorkstreamArgs } from '$contract/commands';
 import { runIdForPromptRequest } from '$contract/chat-identity';
 import type { ShipButton, ShipStateRecord } from '$contract/pull-requests';
@@ -25,7 +29,7 @@ import {
 	type DemoWorkstream,
 	type StartedWorkstream,
 } from './demo-data';
-import { TOUR_FEEDBACK, TOUR_STARTER, TOUR_THREAD_REPORT } from './demo-tour-data';
+import { TOUR_FEEDBACK, TOUR_PICK_REPORT, TOUR_STARTER } from './demo-tour-data';
 
 const DEMO_REPLY = [
 	'- Changed: nothing, this chat runs in your browser on demo data',
@@ -134,7 +138,7 @@ const FIRST_RUN_SCRIPTS: ReadonlyMap<string, FirstRunScript> = new Map([
 	],
 ]);
 
-const REPLIES: ReadonlyMap<string, string> = new Map([[TOUR_FEEDBACK, TOUR_THREAD_REPORT]]);
+const REPLIES: ReadonlyMap<string, string> = new Map([[TOUR_FEEDBACK, TOUR_PICK_REPORT]]);
 
 const listed: DemoWorkstream[] =
 	DEMO_PLAY === 'first-run'
@@ -145,7 +149,6 @@ const listed: DemoWorkstream[] =
 				...(DEMO_PLAY === 'docs' ? DOCS_WORKSTREAMS : []),
 			];
 const archived: ArchivedWorkstreamDto[] = [];
-const threads = new Map<string, Readonly<{ workstreamId: string; model: string; name: string }>>();
 const statuses = new Map<string, AgentSessionSummary['status']>();
 const transcripts = new Map<string, AgentEventEnvelope[]>();
 const models = new Map<string, string>();
@@ -162,54 +165,21 @@ export function sessionSummaries(workstreamId: string): AgentSessionSummary[] {
 	const workstream = workstreamOf(workstreamId);
 	const id = sessionId(workstreamId);
 	if (!workstream) return [];
-	const own: AgentSessionSummary[] =
-		transcript(id).length === 0
-			? []
-			: [
-					{
-						id,
-						workstreamId,
-						displayName: workstream.name,
-						provider: 'claude',
-						model: models.get(id) ?? 'opus',
-						status: statuses.get(id) ?? (workstream.runs.length > 0 ? 'completed' : 'idle'),
-						startedAt: workstream.runs[0]?.startedAt ?? workstream.activeAt,
-						origin: 'user',
-						latestProfile: null,
-					},
-				];
-	const pinned = [...threads].flatMap(([thread, about]): AgentSessionSummary[] =>
-		about.workstreamId === workstreamId
-			? [
-					{
-						id: thread,
-						workstreamId,
-						displayName: about.name,
-						provider: 'claude',
-						model: about.model,
-						status: statuses.get(thread) ?? 'running',
-						startedAt: NOW,
-						origin: 'thread',
-						latestProfile: null,
-					},
-				]
-			: [],
-	);
-	return [...own, ...pinned];
-}
-
-export function startThread(
-	emit: DemoEmit,
-	workstreamId: string,
-	prompt: string,
-	model: string,
-): string {
-	const id = `thread-${workstreamId}-${threads.size + 1}`;
-	threads.set(id, { workstreamId, model, name: prompt.split(/[.!?]/u)[0] ?? prompt });
-	statuses.set(id, 'running');
-	transcripts.set(id, []);
-	sendPrompt(emit, id, prompt, undefined);
-	return id;
+	return transcript(id).length === 0
+		? []
+		: [
+				{
+					id,
+					workstreamId,
+					displayName: workstream.name,
+					provider: 'claude',
+					model: models.get(id) ?? 'opus',
+					status: statuses.get(id) ?? (workstream.runs.length > 0 ? 'completed' : 'idle'),
+					startedAt: workstream.runs[0]?.startedAt ?? workstream.activeAt,
+					origin: 'user',
+					latestProfile: null,
+				},
+			];
 }
 
 export function startSession(workstreamId: string, model: string | undefined): string {
@@ -313,6 +283,7 @@ function opening(
 	runId: string,
 	prompt: string,
 	clientRequestId: string | undefined,
+	picks: readonly AgentElementReference[],
 ): Step[] {
 	return [
 		[0, () => append(emit, id, runId, { type: 'run.started', runId, sessionId: id })],
@@ -324,6 +295,7 @@ function opening(
 					runId,
 					text: prompt,
 					...(clientRequestId ? { clientRequestId } : {}),
+					...(picks.length > 0 ? { elementReferences: [...picks] } : {}),
 				}),
 		],
 	];
@@ -425,7 +397,7 @@ function firstRunSteps(
 	];
 }
 
-function rename(emit: DemoEmit, workstreamId: string, name: string): void {
+export function rename(emit: DemoEmit, workstreamId: string, name: string): void {
 	const index = listed.findIndex((workstream) => workstream.id === workstreamId);
 	const workstream = listed[index];
 	if (!workstream) return;
@@ -592,6 +564,7 @@ export function sendPrompt(
 	prompt: string,
 	clientRequestId: string | undefined,
 	steer = false,
+	picks: readonly AgentElementReference[] = [],
 ): string {
 	if (steer) cancelRun(emit, id);
 	const runId = runIdForPromptRequest(clientRequestId) ?? `run-demo-${++runs}`;
@@ -601,7 +574,7 @@ export function sendPrompt(
 		scene && transcript(id).length === 0
 			? STARTER_SCRIPTS.find((candidate) => candidate.prompt === prompt.trim())
 			: undefined;
-	const answer = REPLIES.get(prompt.trim());
+	const answer = REPLIES.get(picks[0]?.comment ?? prompt.trim());
 	const firstRun = DEMO_PLAY === 'first-run' ? FIRST_RUN_SCRIPTS.get(prompt.trim()) : undefined;
 	const steps =
 		scene && script
@@ -652,7 +625,7 @@ export function sendPrompt(
 							];
 	running.set(id, runId);
 	play(
-		[...opening(emit, id, runId, prompt, clientRequestId), [700, () => undefined], ...steps],
+		[...opening(emit, id, runId, prompt, clientRequestId, picks), [700, () => undefined], ...steps],
 		runId,
 	);
 	return runId;

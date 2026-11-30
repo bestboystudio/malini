@@ -27,7 +27,7 @@ import {
 import { isLocalUrl } from './url';
 
 export const SCREENSHOTS_PATH = `${SANDBOX_SCRATCH_PATH}/screenshots`;
-export const PREVIEW_LONG_EDGE = 1_568;
+export const PREVIEW_LONG_EDGE = 1_280;
 export const ACTION_WAIT_MS = 5_000;
 export const FULL_PAGE_MAX_HEIGHT = 16_384;
 export const MAX_RESULT_CHARS = 30_000;
@@ -85,7 +85,7 @@ interface Located extends Point {
 	readonly inner: Point;
 }
 
-interface PageFrame {
+export interface PageFrame {
 	readonly frameId: string;
 	readonly session: string | undefined;
 	readonly parent: PageFrame | null;
@@ -105,6 +105,11 @@ interface Frames {
 }
 
 const pageFrames = new WeakMap<PageContents, Frames>();
+const agentInput = new WeakSet<PageContents>();
+
+export function agentIsPressing(contents: PageContents): boolean {
+	return agentInput.has(contents);
+}
 
 export async function openUrl(contents: PageContents, url: string): Promise<void> {
 	const serverDeadline = Date.now() + OPEN_TIMEOUT_MS;
@@ -144,6 +149,11 @@ export async function settleAfterAction(contents: PageContents): Promise<void> {
 	await settled(contents, Date.now() + ACTION_SETTLE_MS);
 }
 
+export async function visibleWidth(contents: PageContents): Promise<number> {
+	const metrics = await devtools(contents, 'Page.getLayoutMetrics');
+	return requireNumber(field(metrics, 'cssVisualViewport'), 'clientWidth');
+}
+
 export async function captureVisible(contents: PageContents): Promise<PageImage> {
 	const image = await captureFrame(contents);
 	if (!image) {
@@ -158,7 +168,12 @@ export async function captureVisible(contents: PageContents): Promise<PageImage>
 export async function captureRegion(
 	contents: PageContents,
 	part: BrowserScreenshotPart,
-): Promise<{ readonly png: Buffer; readonly pageHeight?: number }> {
+): Promise<{
+	readonly png: Buffer;
+	readonly width: number;
+	readonly area: Rectangle;
+	readonly pageHeight?: number;
+}> {
 	const element = part.selector === undefined ? null : await locate(contents, part.selector, 'see');
 	const metrics = await devtools(contents, 'Page.getLayoutMetrics');
 	const viewport = field(metrics, 'cssVisualViewport');
@@ -189,11 +204,14 @@ export async function captureRegion(
 	if (png.length === 0)
 		throw new BrowserError('empty-capture', 'The browser returned an empty screenshot.');
 	const cut = element === null && height > FULL_PAGE_MAX_HEIGHT;
-	return cut ? { png, pageHeight: Math.round(height) } : { png };
+	return cut
+		? { png, width: clip.width, area: clip, pageHeight: Math.round(height) }
+		: { png, width: clip.width, area: clip };
 }
 
 export async function saveScreenshot(
 	image: PageImage,
+	cssWidth: number,
 	url: string,
 	worktree: string,
 	now: Date,
@@ -202,7 +220,7 @@ export async function saveScreenshot(
 	await mkdir(directory, { recursive: true });
 	const name = await writeUnique(directory, timestamp(now), image.toPNG());
 	const previewPath = join(directory, `${name}.jpg`);
-	await writeFile(previewPath, fitLongEdge(image, PREVIEW_LONG_EDGE).toJPEG(80));
+	await writeFile(previewPath, fitLongEdge(image, previewLongEdge(image, cssWidth)).toJPEG(80));
 	return { path: `${SCREENSHOTS_PATH}/${name}.png`, previewPath, url };
 }
 
@@ -402,10 +420,19 @@ export async function typeInto(
 	await settleAfterAction(contents);
 }
 
-export async function pressKey(contents: PageContents, chord: string): Promise<void> {
+export async function pressKey(
+	contents: PageContents,
+	chord: string,
+	holdSeconds: number,
+): Promise<void> {
 	const events = keyPresses(chord, MAC);
+	const release = events.findIndex((event) => event.type === 'keyUp');
 	const { chooser } = await catchingChooser(contents, true, async () => {
-		for (const event of events) await devtools(contents, 'Input.dispatchKeyEvent', event);
+		for (const [index, event] of events.entries()) {
+			// ponytail: a held key sends no autorepeat key-downs; send them every 33 ms once a page waits for repeats
+			if (index === release && holdSeconds > 0) await delay(holdSeconds * 1000);
+			await devtools(contents, 'Input.dispatchKeyEvent', event);
+		}
 		await settleAfterAction(contents);
 	});
 	if (chooser !== null) {
@@ -529,6 +556,12 @@ async function writeUnique(directory: string, base: string, png: Buffer): Promis
 		}
 	}
 	throw new BrowserError('invariant', `Too many screenshots named ${base} in ${directory}.`);
+}
+
+function previewLongEdge(image: PageImage, cssWidth: number): number {
+	const { width, height } = image.getSize();
+	const scale = width > 0 ? Math.min(1, cssWidth / width) : 1;
+	return Math.min(PREVIEW_LONG_EDGE, Math.round(Math.max(width, height) * scale));
 }
 
 function fitLongEdge(image: PageImage, longEdge: number): PageImage {
@@ -772,7 +805,7 @@ export function clipResult(text: string): string {
 	return `${text.slice(0, MAX_RESULT_CHARS)}\n… ${text.length - MAX_RESULT_CHARS} more characters. Return less, for example with .slice().`;
 }
 
-async function runInFrame(
+export async function runInFrame(
 	contents: PageContents,
 	frame: PageFrame,
 	program: string,
@@ -816,7 +849,7 @@ async function evaluateInFrame(
 	return answer;
 }
 
-async function topFrame(contents: PageContents): Promise<PageFrame> {
+export async function topFrame(contents: PageContents): Promise<PageFrame> {
 	const tree = await devtools(contents, 'Page.getFrameTree');
 	const frameId = stringField(field(field(tree, 'frameTree'), 'frame'), 'id');
 	if (frameId === undefined)
@@ -835,17 +868,19 @@ async function frameOf(
 	return { frame, local: `@${ref[2] ?? ''}` };
 }
 
-async function childFrame(
+export async function childFrame(
 	contents: PageContents,
 	parent: PageFrame,
 	index: number,
+	owners = '__maliniFrames',
+	ms = PAGE_ANSWER_MS,
 ): Promise<PageFrame | null> {
-	const expression = `globalThis.__maliniFrames?.[${index}] ?? null`;
-	const owner = await evaluateInFrame(contents, parent, expression, false);
+	const expression = `globalThis.${owners}?.[${index}] ?? null`;
+	const owner = await evaluateInFrame(contents, parent, expression, false, ms);
 	const objectId = stringField(field(owner, 'result'), 'objectId');
 	if (objectId === undefined) return null;
 	try {
-		const node = await devtools(contents, 'DOM.describeNode', { objectId }, parent.session);
+		const node = await devtools(contents, 'DOM.describeNode', { objectId }, parent.session, ms);
 		const frameId = stringField(field(node, 'node'), 'frameId');
 		if (frameId === undefined) return null;
 		const session = framesOf(contents).sessions.get(frameId) ?? parent.session;
@@ -969,9 +1004,15 @@ async function devtools(
 		await target.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
 		await target.sendCommand('Target.setAutoAttach', AUTO_ATTACH);
 	}
-	const answer = await within(target.sendCommand(method, params, session), ms);
-	if (answer === undefined) throw new BrowserError('page-unresponsive', noAnswer(ms));
-	return answer;
+	const input = method.startsWith('Input.');
+	if (input) agentInput.add(contents);
+	try {
+		const answer = await within(target.sendCommand(method, params, session), ms);
+		if (answer === undefined) throw new BrowserError('page-unresponsive', noAnswer(ms));
+		return answer;
+	} finally {
+		if (input) agentInput.delete(contents);
+	}
 }
 
 async function pressAt(contents: PageContents, point: Point): Promise<void> {

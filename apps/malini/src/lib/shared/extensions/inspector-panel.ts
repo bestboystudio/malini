@@ -5,4 +5,7 @@ export type InspectorPanel = Readonly<{
 	order?: number | undefined;
 	defaultVisible?: boolean | undefined;
 	minWidth?: number | undefined;
+	after?: string | undefined;
 }>;
+
+export const INSPECTOR_PANEL_DRAG_TYPE = 'application/x-malini-inspector-panel';

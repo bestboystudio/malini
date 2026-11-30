@@ -48,9 +48,7 @@ test.describe('the landing page demo', () => {
 				page.locator('.demo-cursor[data-gone]'),
 				'the tour in src/renderer/demo/demo-tour.ts never reached its last step: a selector it waits for matches nothing, or a command it sends is refused',
 			).toBeAttached({ timeout: TOUR_BUDGET_MS });
-			await expect(
-				page.locator('[data-testid="chat-agent-tab"][data-session-id^="thread-"]'),
-			).toBeVisible();
+			await expect(page.getByTestId('chat-message-element-reference-chip')).toBeVisible();
 			expect(errors, `console errors: ${errors.join('\n')}`).toEqual([]);
 		} finally {
 			await app.close();

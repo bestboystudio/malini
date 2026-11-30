@@ -38,6 +38,6 @@ export interface RendererToastPayload {
 	workstreamId: string | null;
 }
 
-export type ReportToastArgs = Readonly<{ payload: RendererToastPayload }>;
+export type ReportToastArgs = Readonly<{ payload: RendererToastPayload; stack?: string }>;
 
 export type RecentDiagnosticsArgs = Readonly<{ limit: number }>;

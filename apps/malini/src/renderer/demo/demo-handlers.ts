@@ -30,6 +30,7 @@ import {
 	mergedPullRequest,
 	playDocsScenes,
 	pullRequestUrl,
+	rename as renameWorkstream,
 	sendPrompt,
 	sessionSummaries,
 	shipOf,
@@ -210,6 +211,7 @@ const firstRunHandlers = (emit: DemoEmit): DemoHandlers => ({
 	},
 	'app.usage-data': () => ({ doNotTrack: false, report: null }),
 	'app.count-usage-step': () => undefined,
+	'app.report-focus-loss': () => null,
 	'app.copy-text': () => undefined,
 	'app.open-external-url': () => undefined,
 	'chat.agent-capabilities': () => [firstRun.claudeCodeInstalled ? CLAUDE : CLAUDE_MISSING],
@@ -333,6 +335,7 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 	'app.list-settings': () => ({ 'sounds.finished': 'none', 'sounds.needs-you': 'none' }),
 	'app.lid-hold': () => ({ on: false, available: true }),
 	'app.count-usage-step': () => undefined,
+	'app.report-focus-loss': () => null,
 	'app.set-setting': () => undefined,
 	'app.problem-report': () => ({
 		repository: 'bestboyhq/malini',
@@ -357,6 +360,8 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 		PROJECTS.find((project) => project.remoteUrl === repoUrl)?.id ?? '',
 	'repositories.read-base-branch': () => 'main',
 	'repositories.create-workstream': (args) => createWorkstream(args),
+	'repositories.rename-workstream': ({ workstreamId, name }) =>
+		renameWorkstream(emit, workstreamId, name),
 	'repositories.sync-workstream-base': () => 'current',
 	'repositories.provision-dependencies': () => ({ status: 'succeeded' }),
 	'repositories.list-archived-workstreams': () => [],
@@ -416,8 +421,19 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 	'chat.get-or-create-session': ({ workstreamId, model }) => startSession(workstreamId, model),
 	'chat.start-session': ({ workstreamId, model }) => startSession(workstreamId, model),
 	'chat.activate-session': () => undefined,
-	'chat.send-prompt': ({ sessionId: id, prompt, clientRequestId, steer }) =>
-		sendPrompt(emit, id, prompt, clientRequestId, steer),
+	'chat.send-prompt': ({ sessionId: id, prompt, clientRequestId, steer, elementReferences }) =>
+		sendPrompt(emit, id, prompt, clientRequestId, steer, elementReferences),
+	'chat.stage-attachment-bytes': ({ fileName, base64 }) => {
+		const id = crypto.randomUUID();
+		return {
+			id,
+			displayName: fileName,
+			relativePath: `.malini/attachments/${id}/${fileName}`,
+			mediaType: 'image/png',
+			size: Math.floor((base64.length * 3) / 4),
+			sha256: '',
+		};
+	},
 	'chat.cancel-run': ({ sessionId: id }) => cancelRun(emit, id),
 	'chat.list-events': ({ sessionId: id, afterSeq }) =>
 		transcript(id).filter((envelope) => envelope.seq > afterSeq),
@@ -436,6 +452,7 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 	'skills.usage': () => ({ since: null, uses: [], turnedOff: [], plugins: [] }),
 	'stats.workstream-running': () => [],
 	'stats.moments': () => null,
+	'stats.trimmed-output': () => null,
 	'stats.activity': () => ({
 		today: DEMO_DAY,
 		runs: 0,

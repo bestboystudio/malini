@@ -1,8 +1,7 @@
 import {
-	isWidgetSize,
 	parseWidgetData,
-	type WidgetData,
 	type WidgetDefinition,
+	type WidgetNeed,
 	type WidgetReading,
 	type WidgetSource,
 } from '$contract/widgets';
@@ -10,9 +9,6 @@ import {
 export type SavedWidget = Readonly<{
 	widget: WidgetDefinition | null;
 	reading: WidgetReading | null;
-	sample: WidgetData | null;
-	path: string | null;
-	note: string | null;
 }>;
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -25,9 +21,6 @@ export function savedWidget(input: Fields, output: string | null): SavedWidget {
 	return {
 		widget,
 		reading: widget === null ? null : readingOf(result['reading'], widget.id),
-		sample: parseWidgetData(input['sample']),
-		path: text(result['path']),
-		note: text(result['note']),
 	};
 }
 
@@ -48,21 +41,54 @@ function definitionOf(value: unknown): WidgetDefinition | null {
 				count(refresh['everySeconds']) ?? count(refresh['every']) ?? DEFAULT_EVERY_SECONDS,
 			on: Array.isArray(refresh['on']) ? refresh['on'].filter(isText) : [],
 		},
-		size: isWidgetSize(value['size']) ? value['size'] : 'medium',
 		url: text(value['url']),
 		author: text(value['author']),
 		fingerprint: text(value['fingerprint']) ?? '',
-		path: text(value['path']),
+		origin: value['origin'] === 'shared' ? 'shared' : 'mine',
 	};
 }
 
 function sourceOf(value: unknown): WidgetSource | null {
 	if (!isFields(value)) return null;
+	const select = text(value['select']);
 	const path = text(value['github']) ?? (value['kind'] === 'github' ? text(value['path']) : null);
-	if (path !== null) return { kind: 'github', path, select: text(value['select']) };
-	const run = text(value['command']) ?? (value['kind'] === 'command' ? text(value['run']) : null);
-	if (run !== null) return { kind: 'command', run };
+	if (path !== null) return { kind: 'github', path, select };
+	const request = isFields(value['http']) ? value['http'] : value['kind'] === 'http' ? value : null;
+	const http = request === null ? null : httpOf(request);
+	if (http !== null) return { ...http, select };
+	const line = value['kind'] === 'retired' ? text(value['line']) : retiredLine(value);
+	if (line !== null) return { kind: 'retired', line };
 	return value['kind'] === 'plan' ? { kind: 'plan' } : null;
+}
+
+function httpOf(value: Fields): Omit<Extract<WidgetSource, { kind: 'http' }>, 'select'> | null {
+	const url = text(value['url']);
+	if (url === null) return null;
+	const method = text(value['method'])?.toUpperCase() === 'POST' ? 'POST' : 'GET';
+	const headers = isFields(value['headers']) ? Object.entries(value['headers']) : [];
+	return {
+		kind: 'http',
+		url,
+		method,
+		headers: Object.fromEntries(
+			headers.filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+		),
+		body: isFields(value['body']) ? value['body'] : null,
+		oauth: isFields(value['oauth']) ? { scopes: textList(value['oauth']['scopes']) } : null,
+	};
+}
+
+function textList(value: unknown): string[] {
+	return Array.isArray(value) ? value.filter(isText) : [];
+}
+
+function retiredLine(value: Fields): string | null {
+	const run = text(value['command']);
+	if (run !== null) return `Runs ${run}`;
+	const mcp = isFields(value['mcp']) ? value['mcp'] : {};
+	const server = text(mcp['server']);
+	const tool = text(mcp['tool']);
+	return server === null || tool === null ? null : `${server} · ${tool}`;
 }
 
 function readingOf(value: unknown, widgetId: string): WidgetReading | null {
@@ -74,9 +100,15 @@ function readingOf(value: unknown, widgetId: string): WidgetReading | null {
 		data: parseWidgetData(value['data']),
 		readAt: text(value['readAt']),
 		error: text(value['error']),
+		need: needOf(value['need']),
 		attemptedAt: text(value['attemptedAt']),
 		reading: value['reading'] === true,
 	};
+}
+
+function needOf(value: unknown): WidgetNeed | null {
+	const site = isFields(value) ? text(value['connect']) : null;
+	return site === null ? null : { connect: site };
 }
 
 function parsed(output: string | null): Fields {

@@ -4,6 +4,7 @@
 	import {
 		elementReferenceChipLines,
 		elementReferenceKey,
+		elementReferenceLocator,
 	} from '$lib/chat/domain/element-reference';
 	import { Button } from '$hyper-ui/components/button';
 	import { FileTypeIcon } from '$hyper-ui/components/file-type-icon';
@@ -33,7 +34,7 @@
 	}: Props = $props();
 
 	const shownContextFiles = $derived(contextFilesOutsidePrompt(text, contextFiles));
-	const shownAttachments = $derived(attachmentsOutsidePrompt(text, attachments));
+	const shownAttachments = $derived(attachmentsOutsidePrompt(text, attachments, elementReferences));
 	const shownElementReferences = $derived(elementReferencesOutsidePrompt(text, elementReferences));
 </script>
 
@@ -96,7 +97,7 @@
 				class="border-chip-border bg-chip text-2xs text-fg-secondary inline-flex max-w-full items-start gap-1 rounded-md border px-1.5 py-1"
 				data-testid="chat-message-element-reference-chip"
 				data-element-url={reference.url}
-				data-element-dom-path={reference.domPath}
+				data-element-dom-path={elementReferenceLocator(reference)}
 			>
 				<Icon name="preview" class="mt-0.5 shrink-0" size={12} />
 				<span class="flex min-w-0 flex-col gap-0.5">

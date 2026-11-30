@@ -132,7 +132,10 @@ describe('malini MCP server', () => {
 						name: 'browser_press',
 						inputSchema: {
 							type: 'object',
-							properties: { key: { type: 'string' } },
+							properties: {
+								key: { type: 'string' },
+								holdSeconds: { type: 'number', minimum: 0, maximum: 30, default: 0 },
+							},
 							required: ['key'],
 						},
 					},
@@ -219,6 +222,33 @@ describe('malini MCP server', () => {
 		});
 	});
 
+	it('loads the browser tools a chat uses on most pages up front and leaves the rest to tool search', async () => {
+		const { call } = await connect(async () => ({ ok: true }));
+
+		const listed = await call('tools/list', {});
+		const tools =
+			'result' in listed && Array.isArray(listed.result['tools']) ? listed.result['tools'] : [];
+		const alwaysLoaded = tools
+			.filter((listedTool) => listedTool?._meta?.['anthropic/alwaysLoad'] === true)
+			.map(({ name }) => name);
+
+		expect(alwaysLoaded).toEqual([
+			'browser_open',
+			'browser_snapshot',
+			'browser_screenshot',
+			'browser_click',
+			'browser_type',
+			'browser_press',
+			'browser_wait',
+			'browser_evaluate',
+			'browser_console',
+			'browser_reload',
+			'browser_resize',
+			'browser_close',
+		]);
+		expect(tools.length).toBeGreaterThan(alwaysLoaded.length);
+	});
+
 	it('types into a field, submitting only when asked, steps through history, resizes the tab and closes it', async () => {
 		const { call, requests } = await connect(async () => ({ ok: true }));
 
@@ -277,6 +307,7 @@ describe('malini MCP server', () => {
 		await call('tools/call', { name: 'browser_snapshot', arguments: {} });
 		await call('tools/call', { name: 'browser_hover', arguments: { selector: '@e3' } });
 		await call('tools/call', { name: 'browser_press', arguments: { key: 'Shift+Tab' } });
+		await call('tools/call', { name: 'browser_press', arguments: { key: 'w', holdSeconds: 2 } });
 		await call('tools/call', { name: 'browser_scroll', arguments: { y: 600 } });
 		await call('tools/call', { name: 'browser_scroll', arguments: { selector: '#footer' } });
 		await call('tools/call', { name: 'browser_wait', arguments: { text: 'Saved' } });
@@ -297,7 +328,8 @@ describe('malini MCP server', () => {
 		expect(requests).toEqual([
 			{ action: 'snapshot' },
 			{ action: 'hover', selector: '@e3' },
-			{ action: 'press', key: 'Shift+Tab' },
+			{ action: 'press', key: 'Shift+Tab', holdSeconds: 0 },
+			{ action: 'press', key: 'w', holdSeconds: 2 },
 			{ action: 'scroll', x: 0, y: 600 },
 			{ action: 'scroll', x: 0, y: 0, selector: '#footer' },
 			{ action: 'wait', seconds: 10, gone: false, text: 'Saved' },
@@ -511,17 +543,22 @@ describe('malini MCP server', () => {
 				},
 				title: { type: 'string', description: expect.any(String) },
 				scope: { enum: ['shared', 'own'], description: expect.any(String) },
-				source: { anyOf: [{ required: ['github'] }, { required: ['command'] }] },
+				source: {
+					anyOf: [
+						{
+							required: ['http'],
+							properties: {
+								http: {
+									required: ['url'],
+									properties: { method: { enum: ['GET', 'POST'] } },
+								},
+							},
+						},
+						{ required: ['github'] },
+					],
+				},
 				refresh: {
 					properties: { every: { type: 'integer', minimum: 15 }, on: { type: 'array' } },
-				},
-				size: { enum: ['small', 'medium', 'large'] },
-				sample: {
-					properties: {
-						percent: { minimum: 0, maximum: 100 },
-						state: { enum: ['success', 'failure', 'running', 'idle'] },
-						rows: { type: 'array', items: { required: ['label'] } },
-					},
 				},
 			},
 			required: ['title', 'source'],
@@ -595,10 +632,10 @@ describe('malini MCP server', () => {
 		expect(invalid).toMatchObject({ result: { isError: true } });
 	});
 
-	it('sends a widget with a github or a command source to malini and refuses a mix of both', async () => {
+	it('sends a widget with an http or a github source to malini and refuses a script, an mcp tool or a mix', async () => {
 		const { call, platformCalls } = await connect(
 			async () => ({ ok: true }),
-			async () => ({ ok: true, text: '{"path":".malini/widgets/deploys.json"}' }),
+			async () => ({ ok: true, text: '{"widget":{"id":"deploys"}}' }),
 		);
 		const save = (args: Record<string, unknown>) =>
 			call('tools/call', { name: 'widgets_save', arguments: { title: 'Deploys', ...args } });
@@ -606,16 +643,32 @@ describe('malini MCP server', () => {
 			github: 'repos/{owner}/{repo}/actions/runs?per_page=12',
 			select: '{value: .total_count}',
 		};
-		const sample = { value: 3, unit: 'rooms', history: ['success', 'failure'] };
+		const http = {
+			http: {
+				url: 'https://eu.posthog.com/api/projects/1234/query/',
+				method: 'POST',
+				body: { query: { kind: 'HogQLQuery', query: 'select count() from events' } },
+				oauth: { scopes: ['query:read'] },
+			},
+			select: '{value: .results[0][0]}',
+		};
 
 		const saved = await save({ source: github, refresh: { every: 120 } });
-		await save({ id: 'rooms', source: { command: 'node scripts/rooms.mjs' }, sample });
-		const mixed = await save({ source: { ...github, command: 'node scripts/rooms.mjs' } });
+		await save({ id: 'events', source: http });
+		const script = await save({ source: { command: 'node .malini/widgets/rooms.mjs' } });
+		const tool = await save({
+			source: { mcp: { server: 'posthog', tool: 'trend', arguments: {} } },
+		});
+		const fileUrl = await save({ source: { http: { url: 'file:///etc/passwd' } } });
+		const mixed = await save({ source: { ...github, http: http.http } });
 		const tooOften = await save({ source: github, refresh: { every: 5 } });
 
 		expect(saved).toMatchObject({
-			result: { content: [{ type: 'text', text: '{"path":".malini/widgets/deploys.json"}' }] },
+			result: { content: [{ type: 'text', text: '{"widget":{"id":"deploys"}}' }] },
 		});
+		expect(script).toMatchObject({ result: { isError: true } });
+		expect(tool).toMatchObject({ result: { isError: true } });
+		expect(fileUrl).toMatchObject({ result: { isError: true } });
 		expect(mixed).toMatchObject({ result: { isError: true } });
 		expect(tooOften).toMatchObject({ result: { isError: true } });
 		expect(platformCalls).toEqual([
@@ -625,12 +678,7 @@ describe('malini MCP server', () => {
 			},
 			{
 				tool: 'widgets_save',
-				input: {
-					id: 'rooms',
-					title: 'Deploys',
-					source: { command: 'node scripts/rooms.mjs' },
-					sample,
-				},
+				input: { id: 'events', title: 'Deploys', source: http },
 			},
 		]);
 	});
