@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { on } from 'svelte/events';
 	import { Button } from '$hyper-ui/components/button';
 	import { IconButton } from '$hyper-ui/components/icon-button';
 	import { TextInput } from '$hyper-ui/components/text-input';
@@ -32,7 +33,7 @@
 	import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
 	import { darkPageQuery } from '../application/queries/dark-page.query.svelte';
 	import { personalDataQuery } from '../application/queries/personal-data.query.svelte';
-	import { browserAddressLabel } from '../domain/browser-address';
+	import { browserAddressLabel, fullBrowserAddress } from '../domain/browser-address';
 	import { browserTabKey, browserTabLabel } from '../domain/browser-tab';
 	import {
 		HIDDEN_BROWSER,
@@ -73,7 +74,6 @@
 	const label = $derived(browserTabLabel(browser));
 	const url = $derived(browser?.url ?? '');
 	const shownUrl = $derived(browserAddressLabel(url));
-	const editableUrl = $derived(isWorktreePage(url) ? shownUrl : url);
 	const hasPage = $derived(url !== '');
 	const failure = $derived(browser?.failure ?? null);
 	const site = $derived(pageSite(url));
@@ -164,33 +164,26 @@
 		if (event.currentTarget instanceof HTMLInputElement) draft = event.currentTarget.value;
 	}
 
-	function onAddressFocus(event: FocusEvent): void {
-		const field = event.currentTarget;
-		if (!(field instanceof HTMLInputElement)) return;
-		const hidden = editableUrl.slice(0, Math.max(0, editableUrl.indexOf(field.value)));
-		const keptScroll = field.scrollLeft + textWidth(field, hidden);
-		draft ??= editableUrl;
-		field.value = draft;
-		field.select();
-		field.scrollLeft = keptScroll;
-	}
-
-	function textWidth(field: HTMLInputElement, text: string): number {
-		const context = text && document.createElement('canvas').getContext('2d');
-		if (!context) return 0;
-		context.font = getComputedStyle(field).font;
-		return context.measureText(text).width;
-	}
-
 	function onAddressMousedown(event: MouseEvent): void {
 		const field = event.currentTarget;
-		if (event.detail === 2 && field instanceof HTMLInputElement) letDoubleClickPickWord(field);
+		if (event.button !== 0 || event.detail > 1 || event.shiftKey) return;
+		if (field instanceof HTMLInputElement) startSelectionUnderMouse(field);
 	}
 
-	function letDoubleClickPickWord(field: HTMLInputElement): void {
+	function startSelectionUnderMouse(field: HTMLInputElement): void {
 		const { scrollLeft, selectionStart } = field;
 		field.setSelectionRange(selectionStart, selectionStart);
 		field.scrollLeft = scrollLeft;
+	}
+
+	function copyFullAddress(field: HTMLInputElement): () => void {
+		return on(field, 'copy', (event) => {
+			const { selectionStart, selectionEnd, value } = field;
+			if (selectionStart !== 0 || !selectionEnd || !event.clipboardData) return;
+			event.preventDefault();
+			const copied = fullBrowserAddress(value.slice(0, selectionEnd), url);
+			event.clipboardData.setData('text/plain', copied);
+		});
 	}
 
 	function onAddressKeydown(event: KeyboardEvent): void {
@@ -198,7 +191,7 @@
 		if (!(field instanceof HTMLInputElement)) return;
 		if (event.key === 'Enter') {
 			event.preventDefault();
-			navigateBrowserCommand(tab, field.value);
+			navigateBrowserCommand(tab, fullBrowserAddress(field.value, url));
 			field.blur();
 			return;
 		}
@@ -262,41 +255,58 @@
 				<Icon name="chevron-right" size={14} />
 			</IconButton>
 		</Tooltip>
-		<Tooltip content="Reload" placement="top" class="shrink-0">
-			<IconButton
-				ariaLabel="Reload"
-				variant="ghost"
-				size="md"
-				disabled={!hasPage}
-				onclick={() => reloadBrowserCommand(tab)}
+		<div class="group/address relative mx-1 min-w-0 flex-1">
+			{#if hasPage}
+				<span class="absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2">
+					<Tooltip
+						content="Reload"
+						placement="top"
+						class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover/address:opacity-100 has-focus-visible:opacity-100"
+					>
+						<IconButton
+							ariaLabel="Reload"
+							variant="ghost"
+							size="xs"
+							onclick={() => reloadBrowserCommand(tab)}
+						>
+							<Icon name="refresh" size={14} />
+						</IconButton>
+					</Tooltip>
+				</span>
+			{/if}
+			<TextInput
+				type="url"
+				size="xs"
+				value={draft ?? shownUrl}
+				ariaLabel="Page address"
+				placeholder="Type a URL"
+				autocomplete="off"
+				inputClass="text-xs"
+				oninput={onAddressInput}
+				onmousedown={onAddressMousedown}
+				onfocus={() => (draft ??= shownUrl)}
+				onkeydown={onAddressKeydown}
+				onblur={() => (draft = null)}
+				{@attach focusNewTabAddress}
+				{@attach copyFullAddress}
 			>
-				<Icon name="refresh" size={14} />
-			</IconButton>
-		</Tooltip>
-		<TextInput
-			type="url"
-			size="xs"
-			value={draft ?? shownUrl}
-			ariaLabel="Page address"
-			placeholder="Type a URL"
-			autocomplete="off"
-			class="mx-1 min-w-0 flex-1"
-			inputClass="text-xs"
-			oninput={onAddressInput}
-			onmousedown={onAddressMousedown}
-			onfocus={onAddressFocus}
-			onkeydown={onAddressKeydown}
-			onblur={() => (draft = null)}
-			{@attach focusNewTabAddress}
-		>
-			{#snippet icon()}
-				{#if browser?.loading}
-					<BusyIcon size={14} />
-				{:else}
-					<Icon name="globe" size={14} />
-				{/if}
-			{/snippet}
-		</TextInput>
+				{#snippet icon()}
+					<span
+						class={[
+							'flex',
+							hasPage &&
+								'group-hover/address:invisible group-has-[button:focus-visible]/address:invisible',
+						]}
+					>
+						{#if browser?.loading}
+							<BusyIcon size={14} />
+						{:else}
+							<Icon name="globe" size={14} />
+						{/if}
+					</span>
+				{/snippet}
+			</TextInput>
+		</div>
 		<Tooltip content="Pick an element" placement="top" class="shrink-0 @max-sm/toolbar:hidden">
 			<IconButton
 				ariaLabel="Pick an element"

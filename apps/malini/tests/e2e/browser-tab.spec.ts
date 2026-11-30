@@ -187,14 +187,17 @@ test('a new browser tab scrolls the inspector tabs until all of it shows, also o
 	}
 });
 
-test('a click on the page address selects all of it, and a double-click selects only the word under the mouse', async () => {
+test('the page address selects under the mouse, never drags its text away, copies the whole address, and reloads from its globe', async () => {
 	test.setTimeout(120_000);
-	const server = createServer((_request, response) => {
+	let served = 0;
+	const server = createServer((request, response) => {
+		if (request.url === '/docs/getting-started') served += 1;
 		response.writeHead(200, { 'content-type': 'text/html' });
 		response.end('<!doctype html><title>Guide</title><h1>Guide</h1>');
 	});
 	await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
 	const origin = `http://localhost:${(server.address() as AddressInfo).port}`;
+	const shown = `${new URL(origin).host}/docs/getting-started`;
 	const app = await launchMalini();
 	try {
 		const { page } = app;
@@ -208,26 +211,70 @@ test('a click on the page address selects all of it, and a double-click selects 
 		await expect(inspector.getByRole('tab', { name: 'Guide', selected: true })).toBeVisible();
 		const address = page.getByRole('textbox', { name: 'Page address' });
 		await expect(address).not.toBeFocused();
+		await expect(address).toHaveValue(shown);
 
-		const docs = await pointAtWord(address, 'docs');
-		await page.mouse.dblclick(docs.x, docs.y);
-		await expect.poll(() => selectedText(address)).toBe('docs');
-
-		await address.press('Escape');
+		await address.hover();
+		await captureFlow(app, 'browser-address-hover');
+		await page.getByRole('button', { name: 'Reload' }).click();
+		await expect.poll(() => served).toBe(2);
 		await expect(address).not.toBeFocused();
-		const host = await pointAtWord(address, 'localhost');
-		await page.mouse.click(host.x, host.y);
-		await expect.poll(() => selectedText(address)).toBe(`${origin}/docs/getting-started`);
 
-		const guide = await pointAtWord(address, 'getting');
+		const docs = await pointAt(address, 'docs');
+		await page.mouse.click(docs.x, docs.y);
+		await expect(address).toBeFocused();
+		await expect.poll(() => selectedText(address)).toBe('');
+
+		await dragAcross(
+			page,
+			await pointAt(address, 'getting', 'start'),
+			await pointAt(address, 'started', 'end'),
+		);
+		await expect.poll(() => selectedText(address)).toBe('getting-started');
+
+		await dragAcross(
+			page,
+			await pointAt(address, '-started', 'start'),
+			await pointAt(address, 'docs', 'start'),
+		);
+		await expect.poll(() => selectedText(address)).toBe('docs/getting');
+		await expect(address).toHaveValue(shown);
+
+		const guide = await pointAt(address, 'getting');
 		await page.mouse.dblclick(guide.x, guide.y);
 		await expect.poll(() => selectedText(address)).toBe('getting');
+
+		expect(await copiedAddress(address)).toBe(`${origin}/docs/getting-started`);
+		await address.press('Escape');
+		await expect(address).not.toBeFocused();
+		expect(served).toBe(2);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
 		server.close();
 	}
 });
+
+async function dragAcross(
+	page: Page,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
+): Promise<void> {
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 8 });
+	await page.mouse.up();
+}
+
+function copiedAddress(address: Locator): Promise<string> {
+	return address.evaluate((input) => {
+		const view = input.ownerDocument.defaultView;
+		if (!view || !(input instanceof view.HTMLInputElement)) return '';
+		input.select();
+		const clipboardData = new view.DataTransfer();
+		input.dispatchEvent(new view.ClipboardEvent('copy', { clipboardData, cancelable: true }));
+		return clipboardData.getData('text/plain');
+	});
+}
 
 function selectedText(address: Locator): Promise<string> {
 	return address.evaluate((input) => {
@@ -238,27 +285,36 @@ function selectedText(address: Locator): Promise<string> {
 	});
 }
 
-function pointAtWord(address: Locator, word: string): Promise<{ x: number; y: number }> {
-	return address.evaluate((input, word) => {
-		const view = input.ownerDocument.defaultView;
-		const context = input.ownerDocument.createElement('canvas').getContext('2d');
-		if (!view || !(input instanceof view.HTMLInputElement) || !context) {
-			throw new Error('no address to measure');
-		}
-		const style = view.getComputedStyle(input);
-		context.font = style.font;
-		const before = context.measureText(input.value.slice(0, input.value.indexOf(word))).width;
-		const box = input.getBoundingClientRect();
-		return {
-			x:
-				box.left +
-				parseFloat(style.paddingLeft) +
-				before +
-				context.measureText(word).width / 2 -
-				input.scrollLeft,
-			y: box.top + box.height / 2,
-		};
-	}, word);
+function pointAt(
+	address: Locator,
+	word: string,
+	at: 'start' | 'middle' | 'end' = 'middle',
+): Promise<{ x: number; y: number }> {
+	return address.evaluate(
+		(input, { word, at }) => {
+			const view = input.ownerDocument.defaultView;
+			const context = input.ownerDocument.createElement('canvas').getContext('2d');
+			if (!view || !(input instanceof view.HTMLInputElement) || !context) {
+				throw new Error('no address to measure');
+			}
+			const style = view.getComputedStyle(input);
+			context.font = style.font;
+			const before = context.measureText(input.value.slice(0, input.value.indexOf(word))).width;
+			const width = context.measureText(word).width;
+			const box = input.getBoundingClientRect();
+			return {
+				x:
+					box.left +
+					parseFloat(style.borderLeftWidth) +
+					parseFloat(style.paddingLeft) +
+					before +
+					{ start: 0, middle: width / 2, end: width }[at] -
+					input.scrollLeft,
+				y: box.top + box.height / 2,
+			};
+		},
+		{ word, at },
+	);
 }
 
 test('a browser tab says why its page did not load, hides the page meanwhile, and shows it once a reload reaches the server', async () => {
