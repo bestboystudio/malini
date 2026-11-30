@@ -981,10 +981,14 @@ describe('readings', () => {
 			});
 			return ghAnswer(args);
 		});
+		let saved = 0;
+		context.events.subscribe('widgets:board-changed', () => {
+			saved += 1;
+			if (saved === 2) release();
+		});
 		const first = widgets.save(WORKSTREAM, deploy);
 		await vi.waitFor(() => expect(gh).toHaveBeenCalledTimes(1));
 		const second = widgets.save(WORKSTREAM, deploy);
-		setTimeout(() => release(), 200);
 		const [left, right] = await Promise.all([first, second]);
 		expect(left.reading).toEqual(right.reading);
 		expect(gh).toHaveBeenCalledTimes(1);
