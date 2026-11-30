@@ -85,7 +85,7 @@ afterEach(async () => {
 	widgets.dispose();
 	await api.close();
 	context.db.close();
-	rmSync(scratch, { recursive: true, force: true });
+	rmSync(scratch, { recursive: true, force: true, maxRetries: 10 });
 });
 
 type SignIn = {
