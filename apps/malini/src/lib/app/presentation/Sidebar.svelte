@@ -2,6 +2,7 @@
 	import { afterNavigate, goto } from '$shared/router/navigation';
 	import { page } from '$shared/router/state';
 	import { onDestroy, onMount, tick } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import { quartOut } from 'svelte/easing';
 	import { motionOff } from '$hyper-ui/motion/motion-off';
 	import { slide, type SlideParams } from 'svelte/transition';
@@ -67,6 +68,7 @@
 		type WorkstreamProvisioningRecord,
 	} from '$shared/repositories/repositories.api';
 	import { displayWorkstreamName } from '$shared/repositories/repositories.api';
+	import { renameWorkstreamCommand } from '$shared/repositories/repositories.api';
 	import { namedWorkstreamsQuery } from '$shared/repositories/repositories.api';
 	import type {
 		PullRequestBadge,
@@ -97,6 +99,7 @@
 	import { runtimeDiagnostics } from '$shared/performance/runtime-diagnostics.svelte';
 	import SidebarFooter from './SidebarFooter.svelte';
 	import SidebarFrame from './SidebarFrame.svelte';
+	import WorkstreamNameField from './WorkstreamNameField.svelte';
 	import WorkstreamRunningCard from './WorkstreamRunningCard.svelte';
 	import SidebarArchived from './SidebarArchived.svelte';
 	import UpdateStatus from './UpdateStatus.svelte';
@@ -165,6 +168,8 @@
 	let repositoryMenu = $state.raw<RepositoryContextMenuTarget | null>(null);
 	let connectMenu = $state.raw<ConnectRepositoryContextMenuTarget | null>(null);
 	let contextMenuKeyboardRow: HTMLElement | null = null;
+	let renamingId = $state<string | null>(null);
+	let refocusAfterRename: string | null = null;
 
 	const hiddenRepositoryIds = $derived(hiddenRepositoriesQuery.data);
 	const openRepositoryId = $derived(page.params.repositoryId ?? null);
@@ -487,6 +492,27 @@
 			row.getBoundingClientRect().right - name.getBoundingClientRect().right + NAME_TOOLTIP_GAP_PX;
 	}
 
+	function renameOnNameDoubleClick(event: MouseEvent, workstreamId: string): void {
+		if (!(event.target instanceof Element) || !event.target.closest('[data-sidebar-name]')) return;
+		renamingId = workstreamId;
+	}
+
+	function endRename(typed: string | null, fromKeyboard: boolean): void {
+		const workstreamId = renamingId;
+		if (workstreamId === null) return;
+		if (typed !== null) renameWorkstreamCommand(workstreamId, typed);
+		refocusAfterRename = fromKeyboard ? workstreamId : null;
+		renamingId = null;
+	}
+
+	function focusAfterRename(workstreamId: string): Attachment<HTMLElement> {
+		return (link) => {
+			if (refocusAfterRename !== workstreamId) return;
+			refocusAfterRename = null;
+			link.focus({ preventScroll: true });
+		};
+	}
+
 	function closeContextMenu(): void {
 		contextMenu = null;
 		repositoryMenu = null;
@@ -623,7 +649,7 @@
 		const row = event.currentTarget;
 		if (!(row instanceof HTMLElement) || !(event.target instanceof Element)) return;
 		if (
-			event.target.closest('button:not([data-sidebar-grip])') ||
+			event.target.closest('button:not([data-sidebar-grip]), input') ||
 			event.target.closest('[data-sidebar-item]') !== row
 		)
 			return;
@@ -1339,105 +1365,139 @@
 				suppressed={!view.running}
 				class="w-full min-w-0"
 			>
-				<a
-					draggable="false"
-					href={rowHref(workstream.id, view.targetSessionId)}
-					data-navigation-path-id="expected-path:workstream-sidebar.switch"
-					aria-current={workstream.id === activeWorkstreamId ? 'page' : undefined}
-					aria-busy={workstream.id === pendingWorkstreamId || undefined}
-					class={[
-						'sidebar-row relative w-full flex-col items-stretch outline-none',
-						rowEndPadding(saveable),
-						levelPadding(level),
-						compact && 'py-1 text-xs',
-						view.chat.attention !== null
-							? 'text-500'
-							: 'text-fg-tertiary group-hover/row:text-fg-secondary focus-visible:text-fg-secondary data-[active=true]:text-fg-secondary',
-						view.selected
-							? 'sidebar-row-active'
-							: 'group-hover/row:bg-surface-root-hover focus-visible:bg-surface-root-hover data-[active=true]:bg-surface-root-hover',
-					]}
-					data-active={workstream.id === contextMenu?.workstreamId}
-					{...workstreamLinkData(workstream, row.repositoryFullName, view)}
-					onpointerdown={(event) =>
-						previewDestinationFromPointer(event, workstream.id, view.targetSessionId)}
-					onpointerup={() =>
-						scheduleAbandonedDestinationPreviewCleanup(
-							rowHref(workstream.id, view.targetSessionId),
-						)}
-					onpointercancel={() =>
-						abandonDestinationPreview(rowHref(workstream.id, view.targetSessionId))}
-					onpointerleave={() =>
-						abandonDestinationPreview(rowHref(workstream.id, view.targetSessionId))}
-					onpointerenter={clearRowEnd}
-					onfocus={clearRowEnd}
-					aria-keyshortcuts={moveShortcuts('Shift+F10')}
-					onkeydown={(event) => {
-						if (opensMenu(event)) {
-							openWorkstreamMenu(event, workstream.id);
-							return;
-						}
-						previewDestinationFromKeyboard(event, workstream.id, view.targetSessionId);
-						void onMoveKey(event, 'workstream', workstream.id, siblingIds);
-					}}
-					onkeyup={(event) =>
-						scheduleKeyboardDestinationPreviewCleanup(
-							event,
-							rowHref(workstream.id, view.targetSessionId),
-						)}
-					onblur={() =>
-						scheduleAbandonedDestinationPreviewCleanup(
-							rowHref(workstream.id, view.targetSessionId),
-						)}
-					onclick={(event) =>
-						beginWorkstreamNavigation(event, workstream.id, view.label, view.targetSessionId)}
-					oncontextmenu={(event) => openWorkstreamMenu(event, workstream.id)}
-				>
-					<span class="relative flex items-center gap-2">
-						{@render statusIndicator(view, level)}
-						<span class="sidebar-row-text gap-1.5">
-							{@render workstreamName(workstream, view)}
-							{#if row.repositoryName}
-								<span
-									class="text-2xs text-fg-quaternary max-w-24 shrink-0 truncate group-hover/row:hidden group-has-focus-visible/row:hidden"
-									data-testid="sidebar-row-repository"
-								>
-									{row.repositoryName}
-								</span>
-							{/if}
-							{@render workstreamTrail(view)}
-						</span>
-					</span>
-					{#if view.running}
-						<span class="pl-6" transition:slide={foldMotion()}>
-							<WorkstreamRunningLine running={view.running} selected={view.selected} />
-						</span>
-					{/if}
-				</a>
+				{#if renamingId === workstream.id}
+					<div
+						class={[
+							'sidebar-row relative w-full cursor-default flex-col items-stretch pr-3',
+							levelPadding(level),
+							compact && 'py-1 text-xs',
+							view.chat.attention !== null ? 'text-500' : 'text-fg-secondary',
+							view.selected && 'sidebar-row-active',
+						]}
+					>
+						{@render workstreamRowBody(row, view, level, true)}
+					</div>
+				{:else}
+					<a
+						draggable="false"
+						href={rowHref(workstream.id, view.targetSessionId)}
+						data-navigation-path-id="expected-path:workstream-sidebar.switch"
+						aria-current={workstream.id === activeWorkstreamId ? 'page' : undefined}
+						aria-busy={workstream.id === pendingWorkstreamId || undefined}
+						class={[
+							'sidebar-row relative w-full flex-col items-stretch outline-none',
+							rowEndPadding(saveable),
+							levelPadding(level),
+							compact && 'py-1 text-xs',
+							view.chat.attention !== null
+								? 'text-500'
+								: 'text-fg-tertiary group-hover/row:text-fg-secondary focus-visible:text-fg-secondary data-[active=true]:text-fg-secondary',
+							view.selected
+								? 'sidebar-row-active'
+								: 'group-hover/row:bg-surface-root-hover focus-visible:bg-surface-root-hover data-[active=true]:bg-surface-root-hover',
+						]}
+						data-active={workstream.id === contextMenu?.workstreamId}
+						{...workstreamLinkData(workstream, row.repositoryFullName, view)}
+						onpointerdown={(event) =>
+							previewDestinationFromPointer(event, workstream.id, view.targetSessionId)}
+						onpointerup={() =>
+							scheduleAbandonedDestinationPreviewCleanup(
+								rowHref(workstream.id, view.targetSessionId),
+							)}
+						onpointercancel={() =>
+							abandonDestinationPreview(rowHref(workstream.id, view.targetSessionId))}
+						onpointerleave={() =>
+							abandonDestinationPreview(rowHref(workstream.id, view.targetSessionId))}
+						onpointerenter={clearRowEnd}
+						onfocus={clearRowEnd}
+						aria-keyshortcuts={moveShortcuts('Shift+F10')}
+						onkeydown={(event) => {
+							if (opensMenu(event)) {
+								openWorkstreamMenu(event, workstream.id);
+								return;
+							}
+							previewDestinationFromKeyboard(event, workstream.id, view.targetSessionId);
+							void onMoveKey(event, 'workstream', workstream.id, siblingIds);
+						}}
+						onkeyup={(event) =>
+							scheduleKeyboardDestinationPreviewCleanup(
+								event,
+								rowHref(workstream.id, view.targetSessionId),
+							)}
+						onblur={() =>
+							scheduleAbandonedDestinationPreviewCleanup(
+								rowHref(workstream.id, view.targetSessionId),
+							)}
+						onclick={(event) =>
+							beginWorkstreamNavigation(event, workstream.id, view.label, view.targetSessionId)}
+						ondblclick={(event) => renameOnNameDoubleClick(event, workstream.id)}
+						oncontextmenu={(event) => openWorkstreamMenu(event, workstream.id)}
+						{@attach focusAfterRename(workstream.id)}
+					>
+						{@render workstreamRowBody(row, view, level, false)}
+					</a>
 
-				{#if saveable}
-					{@render saveForLaterButton(
+					{#if saveable}
+						{@render saveForLaterButton(
+							workstream,
+							view,
+							[
+								'absolute h-lh items-center leading-relaxed',
+								'right-7',
+								compact ? 'top-1 text-xs' : 'top-1.5 text-sm',
+							].join(' '),
+						)}
+					{/if}
+					{@render archiveButton(
 						workstream,
 						view,
 						[
 							'absolute h-lh items-center leading-relaxed',
-							'right-7',
+							'right-1',
 							compact ? 'top-1 text-xs' : 'top-1.5 text-sm',
 						].join(' '),
 					)}
 				{/if}
-				{@render archiveButton(
-					workstream,
-					view,
-					[
-						'absolute h-lh items-center leading-relaxed',
-						'right-1',
-						compact ? 'top-1 text-xs' : 'top-1.5 text-sm',
-					].join(' '),
-				)}
 			</Tooltip>
 		</div>
 	</li>
+{/snippet}
+
+{#snippet workstreamRowBody(
+	row: SidebarRow,
+	view: WorkstreamView,
+	level: number,
+	renaming: boolean,
+)}
+	<span class="relative flex items-center gap-2">
+		{@render statusIndicator(view, level)}
+		<span
+			class={[
+				'sidebar-row-text gap-1.5',
+				renaming && ['overflow-visible', compact ? '-mr-2' : '-mr-1.5'],
+			]}
+		>
+			{#if renaming}
+				<WorkstreamNameField name={view.label} ondone={endRename} />
+			{:else}
+				{@render workstreamName(row.workstream, view)}
+				{#if row.repositoryName}
+					<span
+						class="text-2xs text-fg-quaternary max-w-24 shrink-0 truncate group-hover/row:hidden group-has-focus-visible/row:hidden"
+						data-testid="sidebar-row-repository"
+					>
+						{row.repositoryName}
+					</span>
+				{/if}
+				{@render workstreamTrail(view)}
+			{/if}
+		</span>
+	</span>
+	{#if view.running}
+		<span class="pl-6" transition:slide={foldMotion()}>
+			<WorkstreamRunningLine running={view.running} selected={view.selected} />
+		</span>
+	{/if}
 {/snippet}
 
 {#snippet newChatRow(name: string, start: () => void)}
@@ -1824,6 +1884,7 @@
 		onclose={closeContextMenu}
 		onRemoved={leaveRemovedWorkstream}
 		removedNavigationTarget={exitTargetWhenRemoved}
+		onrename={(workstreamId) => (renamingId = workstreamId)}
 	>
 		{#snippet actions({ workstreamId, close }: { workstreamId: string; close: () => void })}
 			{@const running = workstreamRunning(workstreamId)}

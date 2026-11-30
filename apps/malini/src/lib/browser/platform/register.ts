@@ -1,40 +1,58 @@
 import { join } from 'node:path';
-import { app, nativeImage, webContents, type BrowserWindow } from 'electron';
-import { DEFAULT_BROWSER_PROFILE } from '$contract/browser';
+import { app, nativeImage, shell, webContents, type BrowserWindow } from 'electron';
+import { pageSite, DEFAULT_BROWSER_PROFILE } from '$contract/browser';
 import {
+	BROWSER_AUTOFILL_OFFERED_CHANNEL,
 	BROWSER_RESIZE_REQUESTED_CHANNEL,
 	BROWSER_STATE_CHANGED_CHANNEL,
 	BROWSER_TAB_CLOSED_CHANNEL,
 	BROWSER_TAB_OPENED_CHANNEL,
-	BROWSER_THREAD_OPENED_CHANNEL,
-	CHAT_AGENT_EVENT_CHANNEL,
 	REPOSITORIES_WORKSTREAM_REMOVED_CHANNEL,
 } from '$contract/events';
 import type { FocusLeftWindow, FocusLossArgs, ViewChange } from '$contract/system';
 import type { MainContext } from '$main/context';
 import { resolveWorkstreamCheckoutCanonical } from '$main/git/paths';
-import { listElementThreads, threadWorkstreamId } from '$lib/chat/chat.platform';
 import { getWorkstream, listWorkstreams } from '$shared/repositories/repositories.platform';
 import type { BrowserModule } from '../browser.platform';
-import { readBounds, readBrowserProfile, readPick, readRequestId, readTab, readUrl } from './args';
+import {
+	readBounds,
+	readBrowserProfile,
+	readDark,
+	readDarkPageSite,
+	readHides,
+	readPageColors,
+	readRequestId,
+	readTab,
+	readUrl,
+} from './args';
+import {
+	Autofill,
+	readAutofillAnswer,
+	readAutofillDetails,
+	readOfferId,
+	type AutofillSealer,
+} from './autofill';
+import { darkPages } from './dark-pages';
 import {
 	answerPermissionRequests,
-	browseAsChrome,
 	browserSessions,
 	copyCookies,
 	createElectronView,
+	presentAsElectron,
 	watchRendererReset,
 } from './electron-view';
 import { focusHolder, focusThief, viewChanges } from './focus-holder';
 import type { PageView } from './page';
 import { pageStills } from './page-stills';
+import { hidesByDefault } from './personal-data';
 import { browserProfileInheritance } from './profiles';
-import { movesPin, startElementThread, threadPin } from './threads';
+import { siteChoice } from './site-choices';
 import { BrowserViews } from './views';
-import { serveWorktreeFiles } from './worktree-files';
+import { outsideUrl, serveWorktreeFiles } from './worktree-files';
 
 export interface BrowserDeps {
 	getMainWindow(): BrowserWindow | null;
+	sealer: AutofillSealer;
 }
 
 export function registerBrowser(context: MainContext, deps: BrowserDeps): BrowserModule {
@@ -43,19 +61,30 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 		resolveWorkstreamCheckoutCanonical(checkoutsRoot, workstreamId);
 	const changes = viewChanges();
 	const stills = pageStills(join(appDataRoot, 'page-stills'), changes.note);
-	const serveFiles = serveWorktreeFiles((host) => {
+	const worktreeOfHost = (host: string): string | null => {
 		const workstream = listWorkstreams(db).find(({ id }) => id.toLowerCase() === host);
 		try {
 			return workstream ? worktree(workstream.id) : null;
 		} catch {
 			return null;
 		}
-	}, stills);
+	};
+	const serveFiles = serveWorktreeFiles(worktreeOfHost, stills);
 	const answerPermissions = answerPermissionRequests(deps.getMainWindow);
+	const dark = darkPages(db);
+	const personalData = siteChoice(db, 'hides-personal-data');
+	const hidesPersonalData = (url: string): boolean => {
+		const site = pageSite(url);
+		return (site === null ? undefined : personalData.get(site)) ?? hidesByDefault(url);
+	};
+	const autofill = new Autofill(db, deps.sealer, (offer) =>
+		events.emit(BROWSER_AUTOFILL_OFFERED_CHANNEL, offer),
+	);
 	const sessionFor = browserSessions((partition) => {
 		serveFiles(partition);
 		answerPermissions(partition);
-		browseAsChrome(partition);
+		presentAsElectron(partition);
+		dark.prepare(partition);
 	});
 	const inherit = browserProfileInheritance(db, (profile) =>
 		copyCookies(sessionFor(DEFAULT_BROWSER_PROFILE), sessionFor(profile)),
@@ -63,9 +92,27 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 	const views = new BrowserViews<BrowserWindow>({
 		getMainWindow: deps.getMainWindow,
 		onScreen: (window) => !app.isHidden() && !window.isMinimized(),
-		createView: (events, profile) =>
-			noted(createElectronView(events, sessionFor(profile)), changes.note),
+		createView: (events, profile, guest) =>
+			noted(
+				createElectronView(
+					events,
+					sessionFor(profile),
+					guest,
+					(view) => {
+						dark.follow(view);
+						autofill.follow(view.webContents, {
+							userTab: () => views.userTab(view.webContents),
+							agentActs: () => events.agentActs(),
+						});
+					},
+					() => autofill.hasDetails(),
+				),
+				changes.note,
+			),
 		imageFromPng: (png) => nativeImage.createFromBuffer(png),
+		imageFromBitmap: (bitmap, size) => nativeImage.createFromBitmap(bitmap, size),
+		hidesPersonalData,
+		personalValues: () => autofill.savedDetailValues(),
 		watchRendererReset,
 		workstreamExists: (workstreamId) => getWorkstream(db, workstreamId) !== null,
 		worktree,
@@ -73,20 +120,6 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 		tabOpened: (tab) => events.emit(BROWSER_TAB_OPENED_CHANNEL, tab),
 		tabClosed: (tab) => events.emit(BROWSER_TAB_CLOSED_CHANNEL, tab),
 		resizeRequested: (request) => events.emit(BROWSER_RESIZE_REQUESTED_CHANNEL, request),
-		threads: (workstreamId) => listElementThreads(db, workstreamId).map(threadPin),
-		startThread: (tab, picked, profile) => startElementThread(commands, tab, picked, profile),
-		threadAction: async (tab, { kind, sessionId }) => {
-			if (threadWorkstreamId(db, sessionId) !== tab.workstreamId) return;
-			if (kind === 'open') {
-				events.emit(BROWSER_THREAD_OPENED_CHANNEL, { workstreamId: tab.workstreamId, sessionId });
-				return;
-			}
-			try {
-				await commands.call('chat.archive-session', { sessionId });
-			} finally {
-				views.showThreads(tab.workstreamId);
-			}
-		},
 	});
 
 	commands.define('browser.show', (args) => views.show(readTab(args), readBounds(args)));
@@ -108,21 +141,41 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 	commands.define('browser.reload', async (args) => {
 		await views.reload(readTab(args));
 	});
+	commands.define('browser.open-externally', async (args) => {
+		await shell.openExternal(await outsideUrl(views.state(readTab(args)).url, worktreeOfHost));
+	});
 	commands.define('browser.state', (args) => views.state(readTab(args)));
 	commands.define('browser.snapshot', (args) => views.snapshot(readTab(args)));
-	commands.define('browser.pick-element', (args) => views.pick(readPick(args)));
+	commands.define('browser.pick-element', (args) => views.pick(readTab(args)));
 	commands.define('browser.cancel-pick', (args) => views.cancelPick(readTab(args)));
 	commands.define('browser.close', (args) => views.destroy(readTab(args)));
 	commands.define('browser.resized', (args) => views.resized(readRequestId(args)));
+	commands.define('browser.page-colors', (args) => dark.setColors(readPageColors(args)));
+	commands.define('browser.dark-page', (args) => dark.dark(readDarkPageSite(args)));
+	commands.define('browser.set-dark-page', (args) =>
+		dark.setDark(readDarkPageSite(args), readDark(args)),
+	);
+	commands.define('browser.hides-personal-data', (args) =>
+		hidesPersonalData(readDarkPageSite(args)),
+	);
+	commands.define('browser.set-hides-personal-data', (args) =>
+		personalData.set(readDarkPageSite(args), readHides(args)),
+	);
+	commands.define('browser.autofill-settings', () => autofill.settings());
+	commands.define('browser.save-autofill-details', (args) =>
+		autofill.save(readAutofillDetails(args)),
+	);
+	commands.define('browser.allow-autofill-offers', (args) =>
+		autofill.allowOffers(readDarkPageSite(args)),
+	);
+	commands.define('browser.autofill-offer', (args) => autofill.offer(readOfferId(args)));
+	commands.define('browser.answer-autofill-offer', (args) =>
+		autofill.answer(readOfferId(args), readAutofillAnswer(args)),
+	);
 
 	events.subscribe(REPOSITORIES_WORKSTREAM_REMOVED_CHANNEL, ({ workstreamId }) => {
 		views.destroyWorkstream(workstreamId);
 		void stills.forget(workstreamId).catch(() => undefined);
-	});
-	events.subscribe(CHAT_AGENT_EVENT_CHANNEL, ({ sessionId, event, ephemeral }) => {
-		if (ephemeral || !movesPin(event['type'])) return;
-		const workstreamId = threadWorkstreamId(db, sessionId);
-		if (workstreamId) views.showThreads(workstreamId);
 	});
 
 	const focusLoss = ({ blurredAt, userMayHaveLeft }: FocusLossArgs): FocusLeftWindow | null => {

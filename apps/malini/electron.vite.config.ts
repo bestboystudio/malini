@@ -115,7 +115,9 @@ export default defineConfig({
 		resolve: { alias: { $contract: contractSrc } },
 		build: {
 			target: 'node24',
-			rollupOptions: { input: { index: 'src/preload/index.ts' } },
+			rollupOptions: {
+				input: { index: 'src/preload/index.ts', page: 'src/preload/page/index.ts' },
+			},
 		},
 	},
 	renderer: {

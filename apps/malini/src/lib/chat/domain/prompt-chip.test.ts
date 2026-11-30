@@ -137,6 +137,15 @@ describe('promptChipFallbackLabel', () => {
 		).toBe('h1');
 	});
 
+	it('names an area pick by its size', () => {
+		expect(
+			promptChipFallbackLabel({
+				kind: 'element',
+				id: elementChipId('https://example.com/pricing', 'area 113,250,1024,87'),
+			}),
+		).toBe('Area 1024 × 87');
+	});
+
 	it('falls back to the raw id for an unparseable element', () => {
 		expect(promptChipFallbackLabel({ kind: 'element', id: 'legacy-handle' })).toBe('legacy-handle');
 	});

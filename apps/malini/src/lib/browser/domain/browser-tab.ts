@@ -3,7 +3,12 @@ import { browserAddressLabel } from './browser-address';
 
 export const BROWSER_TAB_PANEL_PREFIX = 'malini.browser.tab:';
 
-export type BrowserTab = Readonly<{ tabId: string; profile: string; panel: string }>;
+export type BrowserTab = Readonly<{
+	tabId: string;
+	profile: string;
+	panel: string;
+	opener?: string;
+}>;
 
 export function browserTabKey(tab: BrowserTabArgs): string {
 	return `${tab.workstreamId}/${tab.tabId}`;

@@ -135,6 +135,7 @@ export async function registerModules(
 
 	const { platform: browser, focusLoss } = registerBrowser(context, {
 		getMainWindow: options.getMainWindow,
+		sealer: shellHost,
 	});
 
 	const secrets = registerSecrets(context, { sealer: shellHost });

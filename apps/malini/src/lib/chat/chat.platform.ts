@@ -7,14 +7,12 @@ export {
 	backgroundCommandSource,
 	latestSessionReport,
 	latestWorkstreamTurn,
-	listElementThreads,
 	listFinishedRunToolCalls,
 	listOpenBackgroundCommands,
 	sessionHasWorkingRun,
 	shownMediaPaths,
 	turnEndedOverBackgroundCommands,
 	type BackgroundCommandSource,
-	type ElementThread,
 	type OpenBackgroundCommand,
 	type RunToolCalls,
 } from './platform/events.repository';
@@ -46,7 +44,6 @@ export {
 export {
 	getSession,
 	latestSessionForWorkstream,
-	threadWorkstreamId,
 	userSessionWorkstreamId,
 } from './platform/sessions.repository';
 export { workstreamAgentCount, workstreamShipContext } from './platform/ship-context.repository';

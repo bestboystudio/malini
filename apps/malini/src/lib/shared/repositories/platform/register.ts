@@ -7,6 +7,7 @@ import {
 	REPOSITORIES_GITHUB_REACH_CHANGED_CHANNEL,
 	REPOSITORIES_WORKSTREAM_CHECKOUT_HEALTH_CHANNEL,
 	REPOSITORIES_WORKSTREAM_REMOVED_CHANNEL,
+	REPOSITORIES_WORKSTREAM_RENAMED_CHANNEL,
 } from '$contract/events';
 import type { StartedContainerInput } from '$contract/system';
 import { listWorkstreamSnapshotRefs } from '$lib/chat/chat.platform';
@@ -55,6 +56,7 @@ import { runGit } from '$main/git/run';
 import { statusCollector } from '$main/git/status';
 import { createNodeProcessRunner, processIsAlive, type ProcessRunner } from '$main/process/runner';
 import { isRetiredChat } from '../domain/retired-chats';
+import { MAX_WORKSTREAM_NAME_CHARS, typedWorkstreamName } from '../domain/workstream-names';
 import type { RepositoriesPlatform } from '../repositories.platform';
 import {
 	field,
@@ -120,6 +122,7 @@ import {
 	getWorkstream,
 	listWorkstreams,
 	recordMergedPullRequest,
+	renameWorkstreamByUser,
 	workstreamActiveTimes,
 	type Workstream,
 } from './workstreams.repository';
@@ -467,6 +470,20 @@ export function registerRepositories(
 
 	commands.define('repositories.reveal-workstream', async (args: unknown) => {
 		await shell.reveal(await checkout(args));
+	});
+
+	commands.define('repositories.rename-workstream', (args: unknown) => {
+		const workstreamId = knownWorkstreamId(args);
+		const name = typedWorkstreamName(requireString(args, 'name'));
+		if (name === null) {
+			throw new WorkstreamError(
+				'invalid-argument',
+				`invalid args: \`name\` must be 1-${MAX_WORKSTREAM_NAME_CHARS} characters`,
+			);
+		}
+		const named = renameWorkstreamByUser(db, workstreamId, name);
+		if (named !== null)
+			events.emit(REPOSITORIES_WORKSTREAM_RENAMED_CHANNEL, { workstreamId, name: named });
 	});
 
 	commands.define('repositories.open-workstream-in-editor', async (args: unknown) => {

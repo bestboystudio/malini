@@ -1,17 +1,26 @@
 import {
+	clipboard,
 	dialog,
+	Menu,
 	session,
+	shell,
+	webContents,
 	WebContentsView,
 	type BrowserWindow,
+	type ContextMenuParams,
+	type MenuItemConstructorOptions,
 	type Session,
 	type WebContents,
 } from 'electron';
+import { AUTOFILL_MENU_CHANNEL } from '$contract/autofill';
 import { DEFAULT_BROWSER_PROFILE } from '$contract/browser';
+import { BACKGROUND_WINDOW } from '$main/window';
 import { rememberMediaAnswers } from './media-permission';
 import { copiedCookie } from './profiles';
-import { MALINI_WORLD_ID, type PageEvents, type PageView } from './page';
+import { MALINI_WORLD_ID, type PageContents, type PageEvents, type PageView } from './page';
+import { pageMenu, type PageMenuAction } from './page-menu';
 import { isAllowedNavigation } from './url';
-import { chromeUserAgent, googleSignInUserAgent } from './user-agent';
+import { googleSignInUserAgent, siteUserAgent } from './user-agent';
 
 const DEFAULT_PARTITION = 'persist:malini-browser';
 const GOOGLE_SIGN_IN_PAGES = 'https://accounts.google.com/*';
@@ -50,8 +59,13 @@ export async function copyCookies(from: Session, to: Session): Promise<void> {
 export function createElectronView(
 	events: PageEvents,
 	partition: Session,
+	guest?: PageContents,
+	follow: (view: WebContentsView) => void = () => undefined,
+	detailsSaved: () => boolean = () => false,
 ): PageView<BrowserWindow> {
+	const adopted = electronContents(guest);
 	const view = new WebContentsView({
+		...(adopted && { webContents: adopted }),
 		webPreferences: {
 			session: partition,
 			sandbox: true,
@@ -62,6 +76,7 @@ export function createElectronView(
 			webviewTag: false,
 		},
 	});
+	follow(view);
 	const contents = view.webContents;
 	contents.on('will-navigate', (event) => {
 		if (!isAllowedNavigation(contents.getURL(), event.url)) event.preventDefault();
@@ -71,11 +86,31 @@ export function createElectronView(
 			event.preventDefault();
 		}
 	});
-	contents.setWindowOpenHandler(({ url }) => {
-		if (isAllowedNavigation(contents.getURL(), url)) {
+	contents.setWindowOpenHandler(({ url, disposition }) => {
+		if (!isAllowedNavigation(contents.getURL(), url)) return { action: 'deny' };
+		if (events.agentActs()) {
 			void contents.loadURL(url).catch(() => undefined);
+			return { action: 'deny' };
 		}
-		return { action: 'deny' };
+		const background = disposition === 'background-tab';
+		return {
+			action: 'allow',
+			outlivesOpener: true,
+			createWindow: (options) => {
+				const opened = electronContents(field(options, 'webContents'));
+				events.openTab({ url, background, ...(opened && { guest: opened }) });
+				return opened ?? contents;
+			},
+		};
+	});
+	let host: BrowserWindow | null = null;
+	contents.on('context-menu', (_event, params) => {
+		if (events.agentActs()) return;
+		const menu = Menu.buildFromTemplate(
+			menuTemplate(contents, events, params, detailsSaved() && params.frame === contents.mainFrame),
+		);
+		if (BACKGROUND_WINDOW || !host || host.isDestroyed()) return;
+		menu.popup({ window: host, ...(params.frame && { frame: params.frame }) });
 	});
 	contents.on('did-start-loading', () => events.changed());
 	contents.on('did-stop-loading', () => events.changed());
@@ -86,7 +121,6 @@ export function createElectronView(
 	contents.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
 		if (!isMainFrame) return;
 		events.changed();
-		events.movedInPage();
 	});
 	contents.on('page-title-updated', () => events.changed());
 	contents.on('did-start-navigation', (details) => {
@@ -99,7 +133,6 @@ export function createElectronView(
 		void contents
 			.executeJavaScriptInIsolatedWorld(MALINI_WORLD_ID, [{ code: ERROR_PAGE_FOLLOWS_THEME }])
 			.catch(() => undefined);
-		events.ready();
 	});
 	let pageVisit = 0;
 	contents.on('did-navigate', () => {
@@ -124,13 +157,19 @@ export function createElectronView(
 	contents.on('input-event', (_event, input) => {
 		if (input.type === 'mouseDown') events.pressed();
 	});
+	const emitter: NodeJS.EventEmitter = contents;
+	let closing = false;
+	emitter.on('close', () => {
+		closing = true;
+	});
 	contents.on('render-process-gone', () => events.gone());
-	contents.on('destroyed', () => events.gone());
+	contents.on('destroyed', () => (closing ? events.closed() : events.gone()));
 	return {
 		contents,
 		setBounds: (bounds) => view.setBounds(bounds),
 		setBorderRadius: (radius) => view.setBorderRadius(radius),
 		placeIn: (window, layer) => {
+			host = window;
 			window.contentView.addChildView(view, layer === 'front' ? undefined : 0);
 			view.setVisible(layer === 'front');
 		},
@@ -177,6 +216,78 @@ function field(value: unknown, key: string): unknown {
 	return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
+function electronContents(value: unknown): WebContents | undefined {
+	const id = field(value, 'id');
+	return typeof id === 'number' ? webContents.fromId(id) : undefined;
+}
+
+function menuTemplate(
+	contents: WebContents,
+	events: PageEvents,
+	params: ContextMenuParams,
+	detailsSaved: boolean,
+): MenuItemConstructorOptions[] {
+	const history = {
+		canGoBack: contents.navigationHistory.canGoBack(),
+		canGoForward: contents.navigationHistory.canGoForward(),
+	};
+	return pageMenu(params, history, detailsSaved).flatMap((group, index) => [
+		...(index === 0 ? [] : [{ type: 'separator' as const }]),
+		...group.map(({ label, enabled, action }) => ({
+			label,
+			enabled,
+			click: () => runMenuAction(contents, events, params, action),
+		})),
+	]);
+}
+
+function runMenuAction(
+	contents: WebContents,
+	events: PageEvents,
+	{ x, y }: ContextMenuParams,
+	action: PageMenuAction,
+): void {
+	if (contents.isDestroyed()) return;
+	switch (action.kind) {
+		case 'back':
+			return contents.navigationHistory.goBack();
+		case 'forward':
+			return contents.navigationHistory.goForward();
+		case 'reload':
+			return contents.reload();
+		case 'open-tab':
+			return events.openTab({ url: action.url, background: action.background });
+		case 'open-externally':
+			void shell.openExternal(action.url).catch(() => undefined);
+			return;
+		case 'copy-text':
+			void clipboard.writeText(action.text).catch(() => undefined);
+			return;
+		case 'cut':
+			return contents.cut();
+		case 'copy':
+			return contents.copy();
+		case 'paste':
+			return contents.paste();
+		case 'paste-and-match-style':
+			return contents.pasteAndMatchStyle();
+		case 'select-all':
+			return contents.selectAll();
+		case 'replace-misspelling':
+			return contents.replaceMisspelling(action.word);
+		case 'learn-spelling':
+			contents.session.addWordToSpellCheckerDictionary(action.word);
+			return;
+		case 'copy-image':
+			return contents.copyImageAt(x, y);
+		case 'fill-details':
+			return contents.send(AUTOFILL_MENU_CHANNEL);
+		case 'inspect':
+			if (!contents.isDevToolsOpened()) contents.openDevTools({ mode: 'detach' });
+			return contents.inspectElement(x, y);
+	}
+}
+
 export function watchRendererReset(window: BrowserWindow, reset: () => void): void {
 	window.webContents.on('did-start-navigation', (details) => {
 		if (details.isMainFrame && !details.isSameDocument) reset();
@@ -198,8 +309,8 @@ async function faviconDataUrl(partition: Session, url: string | undefined): Prom
 	}
 }
 
-export function browseAsChrome(partition: Session): void {
-	const userAgent = chromeUserAgent(partition.getUserAgent());
+export function presentAsElectron(partition: Session): void {
+	const userAgent = siteUserAgent(partition.getUserAgent());
 	const signInUserAgent = googleSignInUserAgent(userAgent);
 	partition.setUserAgent(userAgent);
 	partition.webRequest.onBeforeSendHeaders(

@@ -45,7 +45,10 @@ const ALL_TABLES = [
 	'automation_setups',
 	'automation_suggestions',
 	'brain_captures',
+	'browser_autofill',
+	'browser_autofill_never_sites',
 	'browser_profiles',
+	'browser_site_choices',
 	'chatgpt_account',
 	'claude_plan_usage',
 	'connected_repositories',
@@ -1555,6 +1558,31 @@ describe('migrate', () => {
 });
 
 describe('automation_runs', () => {
+	it('archives the chats that page threads started, as plain chats', () => {
+		const db = openDatabase(':memory:');
+		db.exec(SCHEMA);
+		const before = MIGRATIONS.findIndex((migration) =>
+			migration.includes("WHERE origin = 'thread'"),
+		);
+		for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
+		db.exec(`PRAGMA user_version = ${BASELINE_USER_VERSION + before};`);
+		seedWorkstream(db);
+		db.exec(`
+			INSERT INTO agent_sessions (id, workstream_id, status, started_at, origin) VALUES
+			  ('chat', 'w', 'idle', '2026-11-20T00:00:00Z', 'user'),
+			  ('thread', 'w', 'completed', '2026-11-20T00:00:00Z', 'thread');
+		`);
+
+		migrate(db);
+
+		const sessions = all(db, 'SELECT id, origin, archived_at FROM agent_sessions ORDER BY id');
+		expect(sessions).toEqual([
+			{ id: 'chat', origin: 'user', archived_at: null },
+			{ id: 'thread', origin: 'user', archived_at: expect.any(String) },
+		]);
+		db.close();
+	});
+
 	it('takes every status an automation run can have, and refuses any other', () => {
 		const db = openMigratedDatabase(':memory:');
 		const at = '2026-11-09T00:00:00Z';

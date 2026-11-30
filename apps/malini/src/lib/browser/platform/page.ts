@@ -15,6 +15,7 @@ export interface PageImage {
 	resize(options: { width?: number; height?: number; quality?: string }): PageImage;
 	toPNG(): Buffer;
 	toJPEG(quality: number): Buffer;
+	toBitmap(): Buffer;
 }
 
 export interface PageContents {
@@ -57,19 +58,22 @@ export interface PageEvents {
 	changed(): void;
 	favicon(favicon: string | null): void;
 	navigating(url: string): void;
-	ready(): void;
-	movedInPage(): void;
 	committed(): void;
 	failed(reason: string): void;
 	console(line: BrowserConsoleLine): void;
 	dialog(dialog: PageDialog): void;
 	dialogsClosed(): void;
 	leaving(): boolean;
+	agentActs(): boolean;
+	openTab(tab: OpenedTab): void;
+	closed(): void;
 	focused(): void;
 	blurred(): void;
 	pressed(): void;
 	gone(): void;
 }
+
+export type OpenedTab = Readonly<{ url: string; background: boolean; guest?: PageContents }>;
 
 export interface PageDialog extends BrowserDialog {
 	answer(accept: boolean): void;

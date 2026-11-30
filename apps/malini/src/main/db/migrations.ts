@@ -2136,6 +2136,35 @@ CREATE TABLE browser_profiles (
   created_at TEXT NOT NULL
 );
 `,
+	`
+ALTER TABLE workstreams ADD COLUMN named_by_user INTEGER NOT NULL DEFAULT 0
+  CHECK (named_by_user IN (0, 1));
+`,
+	`
+CREATE TABLE browser_autofill (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  sealed BLOB NOT NULL,
+  saved_at TEXT NOT NULL
+);
+CREATE TABLE browser_autofill_never_sites (
+  site TEXT PRIMARY KEY,
+  declined_at TEXT NOT NULL
+);
+`,
+	`
+CREATE TABLE browser_site_choices (
+  site TEXT NOT NULL,
+  choice TEXT NOT NULL,
+  value INTEGER NOT NULL CHECK (value IN (0, 1)),
+  PRIMARY KEY (site, choice)
+);
+`,
+	`
+UPDATE agent_sessions
+  SET origin = 'user',
+      archived_at = COALESCE(archived_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  WHERE origin = 'thread';
+`,
 ];
 
 export const TARGET_USER_VERSION = BASELINE_USER_VERSION + MIGRATIONS.length;

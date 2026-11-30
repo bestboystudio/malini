@@ -6,11 +6,15 @@ import { loadBrowserTabsCommand } from './load-browser-tabs.command';
 
 export { addBrowserTabCommand };
 
-function addBrowserTabCommand({ workstreamId, tabId }: BrowserTabArgs): void {
+function addBrowserTabCommand({ workstreamId, tabId }: BrowserTabArgs, openerTabId?: string): void {
 	loadBrowserTabsCommand(workstreamId);
 	const tabs = browserTabsAggregate.tabsOf(workstreamId);
 	if (tabs.some((tab) => tab.tabId === tabId)) return;
-	const next = [...tabs, { tabId, profile: DEFAULT_BROWSER_PROFILE, panel: tabId }];
+	const opener = tabs.find((tab) => tab.tabId === openerTabId);
+	const tab = opener
+		? { tabId, profile: opener.profile, panel: tabId, opener: opener.panel }
+		: { tabId, profile: DEFAULT_BROWSER_PROFILE, panel: tabId };
+	const next = [...tabs, tab];
 	browserTabsAggregate.set(workstreamId, next);
 	saveBrowserTabs(workstreamId, next);
 }

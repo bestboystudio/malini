@@ -5,6 +5,7 @@ import { net, protocol, type CustomScheme, type Session } from 'electron';
 import { BROWSER_WORKTREE_SCHEME, stillPageUrl } from '$contract/browser';
 import { isInsideDirectory } from '$main/fs/paths';
 import { AGENT_ATTACHMENTS_PATH } from '$main/git/paths';
+import { BrowserError } from '../browser.platform';
 import type { PageStills } from './page-stills';
 
 const APP_MANAGED_DIR = dirname(AGENT_ATTACHMENTS_PATH);
@@ -79,6 +80,26 @@ export function served(file: string, response: Response): Response {
 	headers.set('Cache-Control', 'no-store');
 	if (PLAIN_TEXT.test(file)) headers.set('Content-Type', 'text/plain; charset=utf-8');
 	return new Response(response.body, { status: response.status, headers });
+}
+
+// ponytail: a file that is not a page opens in the app macOS picks for its type; open it with the https handler's app if that matters
+export async function outsideUrl(
+	page: string,
+	worktreeOf: (host: string) => string | null,
+): Promise<string> {
+	const url = URL.parse(page);
+	if (url?.protocol === 'http:' || url?.protocol === 'https:') return url.href;
+	if (url?.protocol !== `${BROWSER_WORKTREE_SCHEME}:`)
+		throw new BrowserError('bad-url', `${page || 'This tab'} cannot open outside Malini.`);
+	const path = decodeURIComponent(url.pathname);
+	const worktree = worktreeOf(url.hostname);
+	const file = worktree === null ? null : await worktreeFile(worktree, path);
+	if (file === null)
+		throw new BrowserError('outside-worktree', `${path} is not a file in this worktree.`);
+	const outside = pathToFileURL(file);
+	outside.search = url.search;
+	outside.hash = url.hash;
+	return outside.href;
 }
 
 export async function worktreeFile(worktree: string, pathname: string): Promise<string | null> {

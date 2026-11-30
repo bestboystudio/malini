@@ -21,10 +21,11 @@
 		onclose: () => void;
 		onRemoved: (workstreamId: string) => void;
 		removedNavigationTarget: (workstreamId: string) => string | undefined;
+		onrename?: (workstreamId: string) => void;
 		actions?: Snippet<[{ workstreamId: string; close: () => void }]>;
 	}
 
-	let { target, onclose, onRemoved, removedNavigationTarget, actions }: Props = $props();
+	let { target, onclose, onRemoved, removedNavigationTarget, onrename, actions }: Props = $props();
 
 	let anchor = $state<HTMLDivElement | null>(null);
 	let confirmingDeleteOf = $state<string | null>(null);
@@ -52,6 +53,13 @@
 		if (!workstreamId) return;
 		close();
 		revealWorkstreamInFinderCommand(workstreamId);
+	}
+
+	function onRename(): void {
+		if (!workstreamId) return;
+		const renamed = workstreamId;
+		close();
+		onrename?.(renamed);
 	}
 
 	function onDelete(): void {
@@ -133,6 +141,18 @@
 			<Icon name="folder-open" class="shrink-0" size={15} />
 			Reveal in Finder
 		</DropdownItem>
+		{#if onrename}
+			<DropdownItem
+				role="menuitem"
+				focusOnHover={false}
+				class="gap-2.5"
+				aria-label="Rename workstream"
+				onclick={onRename}
+			>
+				<Icon name="pencil" class="shrink-0" size={15} />
+				Rename
+			</DropdownItem>
+		{/if}
 
 		<div class="border-surface-elevated-border mx-1 my-1 border-t" role="separator"></div>
 

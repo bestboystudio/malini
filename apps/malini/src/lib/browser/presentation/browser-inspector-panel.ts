@@ -1,7 +1,9 @@
 import type { ExtensionPanelRegistration } from '@malini/extension-api';
 import { mount, unmount } from 'svelte';
+import type { InspectorPanel } from '$shared/extensions/inspector-panel';
 
 import { closeBrowserTabsCommand } from '../application/commands/close-browser-tabs.command';
+import type { AddPagePick } from '../application/hooks/pick-element.hook';
 import { splitBrowserPanelCommand } from '../application/commands/split-browser-panel.command';
 import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
 import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
@@ -17,14 +19,19 @@ import type { OfferedVariants } from '../domain/variant-pages';
 import BrowserSplit from './BrowserSplit.svelte';
 
 const BROWSER_TAB_ORDER = 30;
-const registrations = new Map<string, ExtensionPanelRegistration>();
+type BrowserPanelRegistration = ExtensionPanelRegistration & Pick<InspectorPanel, 'after'>;
+
+const registrations = new Map<string, BrowserPanelRegistration>();
 
 export function browserTabPanels(
 	workstreamId: string,
 	tabs: readonly BrowserTab[],
 	offered: OfferedVariants,
+	onpick: AddPagePick,
 ): readonly ExtensionPanelRegistration[] {
-	const panels = browserPanels(tabs).map((panel) => browserPanel(workstreamId, panel, offered));
+	const panels = browserPanels(tabs).map((panel) =>
+		browserPanel(workstreamId, panel, offered, onpick, browserColumns(tabs, panel)[0]?.opener),
+	);
 	const open = new Set(panels.map((panel) => registrationKey(workstreamId, panel.id)));
 	for (const key of registrations.keys()) {
 		if (key.startsWith(`${workstreamId}/`) && !open.has(key)) registrations.delete(key);
@@ -62,7 +69,9 @@ function browserPanel(
 	workstreamId: string,
 	panel: string,
 	offered: OfferedVariants,
-): ExtensionPanelRegistration {
+	onpick: AddPagePick,
+	opener: string | undefined,
+): BrowserPanelRegistration {
 	const id = browserTabPanelId(panel);
 	const key = registrationKey(workstreamId, id);
 	const existing = registrations.get(key);
@@ -71,8 +80,9 @@ function browserPanel(
 		browserColumns(browserTabsQuery.data(workstreamId), panel).map(({ tabId }) =>
 			browserStateQuery.data(browserTabKey({ workstreamId, tabId })),
 		);
-	const registration: ExtensionPanelRegistration = {
+	const registration: BrowserPanelRegistration = {
 		id,
+		after: opener === undefined ? undefined : browserTabPanelId(opener),
 		get label() {
 			const shown = states();
 			return shown.length === 0 ? browserTabLabel(null) : shown.map(browserTabLabel).join(' | ');
@@ -87,7 +97,10 @@ function browserPanel(
 		component: {
 			workstreamScope: 'context',
 			mount: (target) => {
-				const split = mount(BrowserSplit, { target, props: { workstreamId, panel, offered } });
+				const split = mount(BrowserSplit, {
+					target,
+					props: { workstreamId, panel, offered, onpick },
+				});
 				return { dispose: () => unmount(split) };
 			},
 		},

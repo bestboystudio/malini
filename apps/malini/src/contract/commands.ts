@@ -29,15 +29,27 @@ import type {
 	StagedAgentAttachmentBytes,
 } from './agent';
 import type { PermissionGrantRecord, RevokePermissionGrantArgs } from './approvals';
+import type {
+	AutofillAnswerArgs,
+	AutofillDetailsArgs,
+	AutofillOffer,
+	AutofillOfferArgs,
+	AutofillSettings,
+	AutofillSiteArgs,
+} from './autofill';
 import type { WorkstreamReport } from './deliveries';
 import type {
 	BrowserNavigateArgs,
-	BrowserPickArgs,
+	BrowserPick,
 	BrowserResizedArgs,
+	BrowserPageColorsArgs,
+	BrowserDarkPageArgs,
+	BrowserSetDarkPageArgs,
+	BrowserSetHidesPersonalDataArgs,
+	BrowserSiteArgs,
 	BrowserShowArgs,
 	BrowserState,
 	BrowserTabArgs,
-	BrowserThreadStarted,
 } from './browser';
 import type { DiagnosticEntry, RecentDiagnosticsArgs, ReportToastArgs } from './diagnostics';
 import type { GithubReach } from './github-failure';
@@ -356,6 +368,8 @@ export type WorkstreamDiffArgs = Readonly<{
 
 export type WorkstreamBaseBranchArgs = Readonly<{ workstreamId: string; baseBranch: string }>;
 
+export type RenameWorkstreamArgs = Readonly<{ workstreamId: string; name: string }>;
+
 export type CommitWorkstreamRun = Readonly<{ id: string; messageIfAlreadyCommitted: string }>;
 
 export type CommitWorkstreamArgs = Readonly<{
@@ -510,12 +524,23 @@ export interface ContractCommands {
 	'browser.go-back': { args: BrowserTabArgs; result: void };
 	'browser.go-forward': { args: BrowserTabArgs; result: void };
 	'browser.reload': { args: BrowserTabArgs; result: void };
+	'browser.open-externally': { args: BrowserTabArgs; result: void };
 	'browser.state': { args: BrowserTabArgs; result: BrowserState };
 	'browser.snapshot': { args: BrowserTabArgs; result: string | null };
-	'browser.pick-element': { args: BrowserPickArgs; result: BrowserThreadStarted | null };
+	'browser.pick-element': { args: BrowserTabArgs; result: BrowserPick | null };
 	'browser.cancel-pick': { args: BrowserTabArgs; result: void };
 	'browser.close': { args: BrowserTabArgs; result: void };
 	'browser.resized': { args: BrowserResizedArgs; result: void };
+	'browser.page-colors': { args: BrowserPageColorsArgs; result: void };
+	'browser.dark-page': { args: BrowserDarkPageArgs; result: boolean };
+	'browser.set-dark-page': { args: BrowserSetDarkPageArgs; result: void };
+	'browser.hides-personal-data': { args: BrowserSiteArgs; result: boolean };
+	'browser.set-hides-personal-data': { args: BrowserSetHidesPersonalDataArgs; result: void };
+	'browser.autofill-settings': { args: undefined; result: AutofillSettings };
+	'browser.save-autofill-details': { args: AutofillDetailsArgs; result: void };
+	'browser.allow-autofill-offers': { args: AutofillSiteArgs; result: void };
+	'browser.autofill-offer': { args: AutofillOfferArgs; result: AutofillOffer | null };
+	'browser.answer-autofill-offer': { args: AutofillAnswerArgs; result: void };
 	'chat.activate-session': { args: SessionIdArgs; result: void };
 	'chat.agent-health': { args: undefined; result: boolean };
 	'providers.install-claude-code': { args: undefined; result: void };
@@ -823,6 +848,7 @@ export interface ContractCommands {
 	};
 	'repositories.restore-workstream': { args: WorkstreamIdArgs; result: void };
 	'repositories.reveal-workstream': { args: WorkstreamIdArgs; result: void };
+	'repositories.rename-workstream': { args: RenameWorkstreamArgs; result: void };
 	'repositories.sync-workstream-base': {
 		args: WorkstreamIdArgs;
 		result: WorkstreamBaseSyncOutcome;
@@ -939,12 +965,23 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'browser.go-back',
 	'browser.go-forward',
 	'browser.reload',
+	'browser.open-externally',
 	'browser.state',
 	'browser.snapshot',
 	'browser.pick-element',
 	'browser.cancel-pick',
 	'browser.close',
 	'browser.resized',
+	'browser.page-colors',
+	'browser.dark-page',
+	'browser.set-dark-page',
+	'browser.hides-personal-data',
+	'browser.set-hides-personal-data',
+	'browser.autofill-settings',
+	'browser.save-autofill-details',
+	'browser.allow-autofill-offers',
+	'browser.autofill-offer',
+	'browser.answer-autofill-offer',
 	'app.copy-text',
 	'app.copy-image',
 	'chat.activate-session',
@@ -1157,6 +1194,7 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'chat.restore-checkpoint',
 	'repositories.restore-workstream',
 	'repositories.reveal-workstream',
+	'repositories.rename-workstream',
 	'repositories.sync-workstream-base',
 	'repositories.list-own-pull-requests',
 	'repositories.continue-own-pull-request',

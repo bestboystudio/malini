@@ -269,8 +269,9 @@
 
 	function resolveChipPreview(ref: PromptChipRef) {
 		const owner = attachmentPreviewOwner;
-		if (owner && ref.kind === 'attachment') {
-			const staged = localAttachments.find((attachment) => attachment.id === ref.id);
+		const shown = ref.kind === 'element' ? pickScreenshot(ref.id) : ref.id;
+		if (owner && (ref.kind === 'attachment' || ref.kind === 'element')) {
+			const staged = localAttachments.find((attachment) => attachment.id === shown);
 			if (staged) previewStagedAttachmentCommand({ owner, workstreamId, attachment: staged });
 		}
 		return promptChipPreview(ref, {
@@ -458,10 +459,17 @@
 	}
 
 	function removeElementReference(key: string): void {
+		const screenshot = pickScreenshot(key);
 		elementReferences = elementReferences.filter(
 			(reference) => elementReferenceKey(reference) !== key,
 		);
 		writeElementReferenceDraft(draftScope, elementReferences);
+		if (screenshot) detachNativeFile(screenshot);
+	}
+
+	function pickScreenshot(key: string): string | undefined {
+		return elementReferences.find((reference) => elementReferenceKey(reference) === key)
+			?.screenshot;
 	}
 
 	let restoredForScope = $state<string | null>(null);

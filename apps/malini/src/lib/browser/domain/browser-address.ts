@@ -13,3 +13,16 @@ export function browserAddressLabel(address: string): string {
 		return address;
 	}
 }
+
+export function fullBrowserAddress(typed: string, pageUrl: string): string {
+	let page: URL;
+	try {
+		page = new URL(pageUrl);
+	} catch {
+		return typed;
+	}
+	const web = page.protocol === 'http:' || page.protocol === 'https:';
+	const ownHost =
+		typed.startsWith(page.host) && /^(?:[/?#]|$)/u.test(typed.slice(page.host.length));
+	return web && ownHost ? `${page.protocol}//${typed}` : typed;
+}

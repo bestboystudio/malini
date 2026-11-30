@@ -54,8 +54,7 @@ test('a game locks the cursor when you click it, and Escape unlocks it', async (
 		const inspector = page.getByRole('region', { name: 'Inspector' });
 		await expect(inspector.getByRole('tab', { name: 'Files' })).toBeVisible({ timeout: 20_000 });
 
-		await page.getByRole('button', { name: 'Open inspector panel' }).click();
-		await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+		await page.getByRole('button', { name: 'New browser tab' }).click();
 		const address = page.getByRole('textbox', { name: 'Page address' }).last();
 		await address.fill('./game.html');
 		await address.press('Enter');

@@ -75,11 +75,13 @@ function storedTab(value: unknown): BrowserTab[] {
 	const tabId: unknown = Reflect.get(value, 'tabId');
 	const profile: unknown = Reflect.get(value, 'profile');
 	const panel: unknown = Reflect.get(value, 'panel') ?? tabId;
+	const opener: unknown = Reflect.get(value, 'opener');
 	if (typeof tabId !== 'string' || typeof profile !== 'string' || typeof panel !== 'string') {
 		return [];
 	}
 	const name = browserProfileName(profile);
-	return name === null ? [] : [{ tabId, profile: name, panel }];
+	if (name === null) return [];
+	return [{ tabId, profile: name, panel, ...(typeof opener === 'string' && { opener }) }];
 }
 
 function pageKey(tab: BrowserTabArgs): string {

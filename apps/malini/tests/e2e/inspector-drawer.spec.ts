@@ -143,8 +143,7 @@ test('the inspector starts closed, its Changes row opens Files on the changed fi
 		await expect(page.getByRole('treeitem', { name: 'Open seed.txt' })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Remove the changed files filter' }).click();
 		await expect(page.getByRole('treeitem', { name: 'Open seed.txt' })).toBeVisible();
-		await page.getByRole('button', { name: 'Open inspector panel' }).click();
-		await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+		await page.getByRole('button', { name: 'New browser tab' }).click();
 		await expect(inspectorTab(page, 'New tab')).toHaveAttribute('aria-selected', 'true');
 
 		await visit(page, alpha.workstreamId);

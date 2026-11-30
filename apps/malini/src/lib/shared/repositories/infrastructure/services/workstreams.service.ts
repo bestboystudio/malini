@@ -98,6 +98,10 @@ class WorkstreamsService {
 		return invoke('repositories.reveal-workstream', { workstreamId });
 	}
 
+	rename(workstreamId: WorkstreamId, name: string): Promise<void> {
+		return invoke('repositories.rename-workstream', { workstreamId, name });
+	}
+
 	openInEditor(workstreamId: WorkstreamId): Promise<void> {
 		return invoke('repositories.open-workstream-in-editor', { workstreamId });
 	}

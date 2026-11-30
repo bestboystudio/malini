@@ -13,6 +13,7 @@
 	import { makeWidgetDefaultCommand } from '$lib/app/application/commands/make-widget-default.command';
 	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
 	import { workstreamStandingQuery } from '$lib/app/application/queries/workstream-standing.query.svelte';
+	import { addPagePickCommand } from '$lib/chat/application/commands/add-page-pick.command';
 	import { askAgentToFixCheckoutCommand } from '$lib/chat/application/commands/ask-agent-to-fix-checkout.command';
 	import { shipPromptCommand } from '$lib/chat/application/commands/ship-prompt.command';
 	import { checkoutFixTurnQuery } from '$lib/chat/application/queries/checkout-fix-turn.query.svelte';
@@ -63,8 +64,11 @@
 
 	const workstreamId = $derived(page.params.workstreamId ?? '');
 	const browserTabs = $derived(browserTabsQuery.data(workstreamId));
-	const builtInPanels = $derived(browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery));
+	const builtInPanels = $derived(
+		browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery, addPagePickCommand),
+	);
 	let mediaOpen = $state(false);
+	const newBrowserTab = (): void => openBrowserTabCommand(workstreamId);
 	const panelActions = $derived([
 		{
 			id: 'media',
@@ -79,7 +83,7 @@
 			id: 'new-browser-tab',
 			label: 'Browser',
 			icon: 'browser',
-			run: (): void => openBrowserTabCommand(workstreamId),
+			run: newBrowserTab,
 		},
 	]);
 
@@ -192,6 +196,7 @@
 	oncreationannounced={consumeWorkstreamCreationCommand}
 	onruntimeretry={retryRepositoryScope}
 	{builtInPanels}
+	addAction={{ label: 'New browser tab', run: newBrowserTab }}
 	{panelActions}
 	tabActions={(panelId, shownPanelId) => browserTabActions(workstreamId, panelId, shownPanelId)}
 	belowGutter={automations.length > 0 ? automationsHere : undefined}

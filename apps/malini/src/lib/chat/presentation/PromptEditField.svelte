@@ -109,12 +109,17 @@
 					),
 				});
 				return;
-			case 'element':
+			case 'element': {
+				const removed = draft.elementReferences.find(
+					(reference) => elementReferenceKey(reference) === ref.id,
+				);
 				updateDraftCommand(scope, {
-					elementReferences: draft.elementReferences.filter(
-						(reference) => elementReferenceKey(reference) !== ref.id,
-					),
+					elementReferences: draft.elementReferences.filter((reference) => reference !== removed),
 				});
+				if (removed?.screenshot) {
+					detachAttachmentCommand({ draftScope: scope, attachmentId: removed.screenshot });
+				}
+			}
 		}
 	}
 

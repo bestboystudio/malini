@@ -10,6 +10,14 @@ export function isPlaceholderWorkstreamName(name: string): boolean {
 	return PLACEHOLDER_NAME.test(name.trim());
 }
 
+export const MAX_WORKSTREAM_NAME_CHARS = 80;
+
+export function typedWorkstreamName(typed: string): string | null {
+	const name = typed.replace(/\p{Cc}+/gu, ' ').trim();
+	const length = [...name].length;
+	return length > 0 && length <= MAX_WORKSTREAM_NAME_CHARS ? name : null;
+}
+
 export function uniqueWorkstreamName(takenNames: readonly string[]): string {
 	const taken = new Set(takenNames.map(comparableName));
 	let candidate = NEW_WORKSTREAM_NAME;

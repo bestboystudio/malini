@@ -231,7 +231,7 @@ export interface AgentEventEnvelope {
 
 export type LiveEventEnvelope = AgentEventEnvelope & { ephemeral?: true };
 
-export type AgentSessionOrigin = 'user' | 'automation' | 'thread';
+export type AgentSessionOrigin = 'user' | 'automation';
 
 export interface AgentSessionSummary {
 	id: string;
@@ -266,10 +266,13 @@ export interface AgentElementRect {
 
 export interface AgentElementReference {
 	url: string;
-	domPath: string;
 	rect: AgentElementRect;
-	html: string;
+	domPath?: string;
+	html?: string;
+	text?: string;
 	source?: string;
+	comment?: string;
+	screenshot?: string;
 }
 
 export type AgentApprovalDecision = 'allow' | 'deny';

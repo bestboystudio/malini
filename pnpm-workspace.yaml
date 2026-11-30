@@ -55,4 +55,5 @@ overrides:
 
 patchedDependencies:
   app-builder-lib@26.16.1: patches/app-builder-lib@26.16.1.patch
+  darkreader@4.9.135: patches/darkreader@4.9.135.patch
   svelte-sonner@1.2.1: patches/svelte-sonner@1.2.1.patch

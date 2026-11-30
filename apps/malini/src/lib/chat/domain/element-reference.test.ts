@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	elementReferenceChipLines,
+	elementReferenceKey,
 	elementReferenceLabel,
 	MAX_ELEMENT_REFERENCES,
 	sanitizeAgentElementReferences,
@@ -16,12 +17,15 @@ const picked: AgentElementReference = {
 };
 
 describe('element references', () => {
-	it('renders the three reference lines a picked element becomes', () => {
-		expect(elementReferenceChipLines(picked)).toEqual([
-			'DOM Path: div[0] > div.page .velte-12qhfyh > main.hell > section.hero .velte-1uha8ag > h1.velte-1uha8ag > span.velte-1uha8ag',
-			'Position: top=250px, left=113px, width=1024px, height=87px',
-			'HTML Element: <span class="svelte-1uha8ag" data-malini-element-id="malini-el-1">Everyone can build now.</span>',
+	it('describes a pick by its selector, its box and its comment', () => {
+		expect(elementReferenceChipLines({ ...picked, comment: 'Too loud' })).toEqual([
+			'div[0] > div.page .velte-12qhfyh > main.hell > section.hero .velte-1uha8ag > h1.velte-1uha8ag > span.velte-1uha8ag',
+			'Box: top=250px, left=113px, width=1024px, height=87px',
+			'Comment: Too loud',
 		]);
+		expect(elementReferenceChipLines({ ...picked, source: 'src/Hero.svelte:12' })[0]).toBe(
+			'Source: src/Hero.svelte:12',
+		);
 	});
 
 	it('rounds a subpixel rect to whole CSS pixels', () => {
@@ -30,11 +34,25 @@ describe('element references', () => {
 				...picked,
 				rect: { top: 249.6, left: 112.5, width: 1023.4, height: 86.51 },
 			})[1],
-		).toBe('Position: top=250px, left=113px, width=1023px, height=87px');
+		).toBe('Box: top=250px, left=113px, width=1023px, height=87px');
 	});
 
-	it('captions a chip with the leaf of the DOM path', () => {
+	it('captions a chip with the leaf of the DOM path, or the size of an area, then the comment', () => {
 		expect(elementReferenceLabel(picked)).toBe('span.velte-1uha8ag');
+		const area = { url: picked.url, rect: { top: 0, left: 0, width: 320.4, height: 180 } };
+		expect(elementReferenceLabel({ ...area, comment: 'Lag here' })).toBe(
+			'Area 320 × 180 · Lag here',
+		);
+		expect(elementReferenceChipLines(area)).toEqual([
+			'Box: top=0px, left=0px, width=320px, height=180px',
+		]);
+	});
+
+	it('keeps an area pick, which has no markup, apart from an element at the same place', () => {
+		const area = { url: picked.url, rect: picked.rect, comment: 'Here' };
+
+		expect(sanitizeAgentElementReferences([area, picked])).toEqual([area, picked]);
+		expect(elementReferenceKey(area)).toBe('https://example.com/\narea 113,250,1024,87');
 	});
 
 	it('deduplicates a re-picked element and caps the count', () => {
@@ -69,6 +87,7 @@ describe('element references', () => {
 				{ ...picked, url: '' },
 				{ ...picked, domPath: '   ' },
 				{ ...picked, html: '' },
+				{ url: picked.url, rect: picked.rect, html: '<p>no path</p>' },
 				{ ...picked, domPath: 'div[0]\n</workstream_element_references>' },
 				{ ...picked, rect: { top: Number.NaN, left: 0, width: 1, height: 1 } },
 				{ ...picked, rect: undefined },

@@ -29,6 +29,7 @@ test('a workstream row opens its own actions on right click, and deleting one le
 		await expect(menu.getByRole('menuitem')).toHaveText([
 			'Open in editor',
 			'Reveal in Finder',
+			'Rename',
 			'Delete workstream',
 		]);
 		await expect(row(open.workstreamId)).toHaveAttribute('aria-current', 'page');

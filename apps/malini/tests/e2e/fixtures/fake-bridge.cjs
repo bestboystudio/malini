@@ -1788,6 +1788,27 @@ const respond = async (sessionId, runId, prompt) => {
 						.join(''),
 		);
 	}
+	if (prompt.includes('ECHO_PICKS')) {
+		const block = /<page_picks>\n([\s\S]*?)\n<\/page_picks>/.exec(prompt);
+		const shots = block
+			? [...block[1].matchAll(/^screenshot: "(.+)"$/gm)].map(([, path]) => {
+					const file = worktree ? nodePath.join(worktree, path) : '';
+					const png = file && fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0);
+					const isPng = png.length > 24 && png.toString('latin1', 12, 16) === 'IHDR';
+					return (
+						'\n\nShot ' + (isPng ? png.readUInt32BE(16) + 'x' + png.readUInt32BE(20) : 'missing')
+					);
+				})
+			: [];
+		return completeRun(
+			sessionId,
+			runId,
+			'done',
+			[],
+			[],
+			block ? '\n\n```text\n' + block[1] + '\n```' + shots.join('') : '\n\nNo page picks',
+		);
+	}
 	const replyFile = /REPLY_FILE:([^\s]+)/.exec(prompt);
 	const replyPath = replyFile && worktree ? nodePath.join(worktree, replyFile[1]) : null;
 	if (replyPath && fs.existsSync(replyPath)) {

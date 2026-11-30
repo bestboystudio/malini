@@ -41,6 +41,7 @@ import {
 	listArchivedWorkstreams,
 	listWorkstreams,
 	upsertWorkstream,
+	workstreamNamedByUser,
 } from './workstreams.repository';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -865,6 +866,46 @@ describe('the workstream commands', () => {
 		await invoke('repositories.reveal-workstream', { workstreamId: 'ws-1' });
 		await invoke('repositories.open-workstream-in-editor', { workstreamId: 'ws-1' });
 		expect(opened).toEqual([`reveal:${canonical}`, `edit:${canonical}`]);
+	});
+
+	it('renames a workstream to the name you type, marks it yours, keeps its branch and tells every list', async () => {
+		const dir = await tempDir();
+		cleanups.push(() => removeDir(dir));
+		const { invoke, db, events } = harness(dir);
+		seed(db, 'ws-1', join(dir, 'base'), join(dir, 'ws-1'));
+		seed(db, 'ws-2', join(dir, 'base'), join(dir, 'ws-2'));
+		const renamed: unknown[] = [];
+		events.subscribe('repositories:workstream-renamed', (payload) => renamed.push(payload));
+
+		await invoke('repositories.rename-workstream', {
+			workstreamId: 'ws-1',
+			name: '  Buffer application ',
+		});
+		await invoke('repositories.rename-workstream', {
+			workstreamId: 'ws-2',
+			name: 'buffer application',
+		});
+
+		expect(getWorkstream(db, 'ws-1')).toMatchObject({
+			name: 'Buffer application',
+			branch: 'malini/ws-1',
+			path: join(dir, 'ws-1'),
+		});
+		expect(getWorkstream(db, 'ws-2')?.name).toBe('buffer application 2');
+		expect(workstreamNamedByUser(db, 'ws-1')).toBe(true);
+		expect(renamed).toEqual([
+			{ workstreamId: 'ws-1', name: 'Buffer application' },
+			{ workstreamId: 'ws-2', name: 'buffer application 2' },
+		]);
+
+		await expect(
+			invoke('repositories.rename-workstream', { workstreamId: 'ws-1', name: ' \n ' }),
+		).rejects.toThrow('invalid args: `name` must be 1-80 characters');
+		await expect(
+			invoke('repositories.rename-workstream', { workstreamId: 'ws-gone', name: 'Anything' }),
+		).rejects.toThrow('ws-gone');
+		expect(getWorkstream(db, 'ws-1')?.name).toBe('Buffer application');
+		expect(renamed).toHaveLength(2);
 	});
 });
 

@@ -1,28 +1,25 @@
 import type { AgentElementRect, AgentElementReference } from '$contract/agent';
-import type {
-	BrowserElementPrompt,
-	BrowserScreenshot,
-	BrowserThreadStarted,
-} from '$contract/browser';
+import type { BrowserPick } from '$contract/browser';
 import { BrowserError } from '../browser.platform';
 import { MALINI_WORLD_ID, type PageContents, type PageImage, type Rectangle } from './page';
-import { pickerScript, sourceScript, type PickerCommand, type PickerModel } from './picker-page';
+import { MAX_COMMENT_CHARS, pickerScript, sourceScript, type PickerCommand } from './picker-page';
 
 export const ELEMENT_PADDING = 8;
 
 const MAX_HTML_CHARS = 2_048;
+const MAX_TEXT_CHARS = 300;
 const MAX_URL_CHARS = 8_192;
 const MAX_DOM_PATH_CHARS = 8_192;
 const MAX_SOURCE_CHARS = 1_024;
-const MAX_PROMPT_CHARS = 20_000;
-const MAX_ERROR_CHARS = 300;
 const LINE_BREAK = /[\n\r\0]/;
+
+export type CoverPersonalData = (image: PageImage, area: Rectangle) => Promise<PageImage>;
 
 export interface PickerPage {
 	run(command: PickerCommand): Promise<unknown>;
 	readSource(domPath: string): Promise<unknown>;
-	capture(area: Rectangle | undefined): Promise<PageImage>;
 	zoomFactor(): number;
+	capture(area: Rectangle, zoom: number): Promise<PageImage>;
 }
 
 interface Viewport {
@@ -30,32 +27,23 @@ interface Viewport {
 	readonly height: number;
 }
 
-interface Selection {
+interface PickedElement {
 	readonly domPath: string;
-	readonly rect: AgentElementRect;
 	readonly html: string;
+	readonly text: string;
+}
+
+interface Selection {
+	readonly element: PickedElement | null;
+	readonly rect: AgentElementRect;
+	readonly scroll: { readonly x: number; readonly y: number };
 	readonly url: string;
 	readonly viewport: Viewport;
 }
 
-type Answer =
-	| {
-			readonly kind: 'send';
-			readonly prompt: string;
-			readonly provider: string;
-			readonly model: string;
-	  }
-	| { readonly kind: 'reselect' };
+type Answer = { readonly kind: 'add'; readonly comment: string } | { readonly kind: 'reselect' };
 
-export interface PickRequest {
-	readonly provider: string;
-	readonly model: string;
-	readonly models: readonly PickerModel[];
-}
-
-export type StartThread = (picked: BrowserElementPrompt) => Promise<string>;
-
-export function pickerPage(contents: PageContents): PickerPage {
+export function pickerPage(contents: PageContents, cover: CoverPersonalData): PickerPage {
 	return {
 		run: (command) =>
 			contents.executeJavaScriptInIsolatedWorld(
@@ -64,65 +52,39 @@ export function pickerPage(contents: PageContents): PickerPage {
 				true,
 			),
 		readSource: (domPath) => contents.executeJavaScript(sourceScript(domPath)),
-		capture: (area) => contents.capturePage(area, { stayHidden: true }),
 		zoomFactor: () => contents.getZoomFactor(),
+		capture: async (area, zoom) =>
+			cover(await contents.capturePage(area, { stayHidden: true }), {
+				x: area.x / zoom,
+				y: area.y / zoom,
+				width: area.width / zoom,
+				height: area.height / zoom,
+			}),
 	};
 }
 
 export async function pickElement(
 	page: PickerPage,
 	signal: AbortSignal,
-	request: PickRequest,
-	start: StartThread,
-): Promise<BrowserThreadStarted | null> {
+): Promise<BrowserPick | null> {
 	try {
-		let reselect = false;
-		let provider = request.provider;
-		let model = request.model;
 		for (;;) {
-			const selection = readSelection(
-				await untilAborted(page.run({ kind: 'select', reselect }), signal),
-			);
+			const selection = readSelection(await untilAborted(page.run({ kind: 'select' }), signal));
 			if (selection === null || signal.aborted) return null;
-			const source = readSourceLocation(
-				await untilAborted(readSourceQuietly(page, selection.domPath), signal),
-			);
-			const screenshot = await captureElement(page, selection);
-			const element: AgentElementReference = {
-				url: selection.url,
-				domPath: selection.domPath,
-				rect: selection.rect,
-				html: selection.html,
-				...(source === null ? {} : { source }),
+			const source = selection.element
+				? readSourceLocation(
+						await untilAborted(readSourceQuietly(page, selection.element.domPath), signal),
+					)
+				: null;
+			const base64 = await capturePick(page, selection);
+			if (signal.aborted) return null;
+			const answer = readAnswer(await untilAborted(page.run({ kind: 'comment' }), signal));
+			if (answer === null || signal.aborted) return null;
+			if (answer.kind === 'reselect') continue;
+			return {
+				reference: reference(selection, source, answer.comment),
+				screenshot: { mediaType: 'image/png', base64 },
 			};
-			let error: string | null = null;
-			for (;;) {
-				const asked = page.run({
-					kind: 'prompt',
-					models: request.models,
-					provider,
-					model,
-					error,
-				});
-				const answer = readAnswer(await untilAborted(asked, signal), request);
-				if (answer === null || signal.aborted) return null;
-				if (answer.kind === 'reselect') break;
-				provider = answer.provider;
-				model = answer.model;
-				try {
-					const sessionId = await start({
-						prompt: answer.prompt,
-						provider,
-						model,
-						element,
-						screenshot,
-					});
-					return { sessionId, provider, model };
-				} catch (failure) {
-					error = failureMessage(failure);
-				}
-			}
-			reselect = true;
 		}
 	} finally {
 		void page.run({ kind: 'end' }).catch(() => undefined);
@@ -133,25 +95,48 @@ export function cropArea(
 	rect: AgentElementRect,
 	viewport: Viewport,
 	zoom: number,
+	padding: number,
 ): Rectangle | undefined {
-	const left = clamp(rect.left - ELEMENT_PADDING, 0, viewport.width);
-	const top = clamp(rect.top - ELEMENT_PADDING, 0, viewport.height);
-	const right = clamp(rect.left + rect.width + ELEMENT_PADDING, 0, viewport.width);
-	const bottom = clamp(rect.top + rect.height + ELEMENT_PADDING, 0, viewport.height);
+	const left = clamp(rect.left - padding, 0, viewport.width);
+	const top = clamp(rect.top - padding, 0, viewport.height);
+	const right = clamp(rect.left + rect.width + padding, 0, viewport.width);
+	const bottom = clamp(rect.top + rect.height + padding, 0, viewport.height);
 	if (right <= left || bottom <= top) return undefined;
 	const x = Math.floor(left * zoom);
 	const y = Math.floor(top * zoom);
 	return { x, y, width: Math.ceil(right * zoom) - x, height: Math.ceil(bottom * zoom) - y };
 }
 
-async function captureElement(page: PickerPage, selection: Selection): Promise<BrowserScreenshot> {
-	const image = await page.capture(cropArea(selection.rect, selection.viewport, page.zoomFactor()));
-	if (image.isEmpty())
-		throw new BrowserError(
-			'empty-capture',
-			'The browser returned an empty frame for the picked element.',
-		);
-	return { mediaType: 'image/png', base64: image.toPNG().toString('base64') };
+function reference(
+	selection: Selection,
+	source: string | null,
+	comment: string,
+): AgentElementReference {
+	const { rect, scroll, url, element } = selection;
+	return {
+		url,
+		rect: { ...rect, top: rect.top + scroll.y, left: rect.left + scroll.x },
+		...(element === null
+			? {}
+			: {
+					domPath: element.domPath,
+					html: element.html,
+					...(element.text.length === 0 ? {} : { text: element.text }),
+				}),
+		...(source === null ? {} : { source }),
+		...(comment.length === 0 ? {} : { comment }),
+	};
+}
+
+async function capturePick(page: PickerPage, selection: Selection): Promise<string> {
+	const zoom = page.zoomFactor();
+	const padding = selection.element === null ? 0 : ELEMENT_PADDING;
+	const area = cropArea(selection.rect, selection.viewport, zoom, padding);
+	const image = area === undefined ? null : await page.capture(area, zoom);
+	if (image === null || image.isEmpty()) {
+		throw new BrowserError('empty-capture', 'The browser returned an empty frame for the pick.');
+	}
+	return image.toPNG().toString('base64');
 }
 
 async function readSourceQuietly(page: PickerPage, domPath: string): Promise<unknown> {
@@ -173,63 +158,47 @@ export async function untilAborted(work: Promise<unknown>, signal: AbortSignal):
 
 function readSelection(value: unknown): Selection | null {
 	if (value === null || value === undefined) return null;
-	const domPath = boundedText(field(value, 'domPath'), MAX_DOM_PATH_CHARS);
-	const html = field(value, 'html');
+	const kind = field(value, 'kind');
 	const url = field(value, 'url');
 	const rect = readRect(field(value, 'rect'));
+	const scroll = readScroll(field(value, 'scroll'));
 	const viewport = readViewport(field(value, 'viewport'));
+	const element = kind === 'element' ? readElement(value) : null;
 	if (
-		domPath === null ||
-		typeof html !== 'string' ||
-		html.length === 0 ||
+		(kind !== 'area' && element === null) ||
 		typeof url !== 'string' ||
 		url.length === 0 ||
 		LINE_BREAK.test(url) ||
 		rect === null ||
+		scroll === null ||
 		viewport === null
 	) {
-		throw new BrowserError(
-			'bad-answer',
-			'The element picker returned a selection Malini cannot read.',
-		);
+		throw new BrowserError('bad-answer', 'The picker returned a selection Malini cannot read.');
 	}
+	return { element, rect, scroll, url: url.slice(0, MAX_URL_CHARS), viewport };
+}
+
+function readElement(value: unknown): PickedElement | null {
+	const domPath = boundedText(field(value, 'domPath'), MAX_DOM_PATH_CHARS);
+	const html = field(value, 'html');
+	const text = field(value, 'text');
+	if (domPath === null || typeof html !== 'string' || html.length === 0) return null;
 	return {
 		domPath,
-		rect,
 		html: html.slice(0, MAX_HTML_CHARS),
-		url: url.slice(0, MAX_URL_CHARS),
-		viewport,
+		text: typeof text === 'string' ? text.slice(0, MAX_TEXT_CHARS) : '',
 	};
 }
 
-function readAnswer(value: unknown, request: PickRequest): Answer | null {
+function readAnswer(value: unknown): Answer | null {
 	if (value === null || value === undefined) return null;
 	const kind = field(value, 'kind');
 	if (kind === 'reselect') return { kind };
-	const prompt = field(value, 'prompt');
-	const provider = request.models.length === 0 ? request.provider : field(value, 'provider');
-	const model = request.models.length === 0 ? request.model : field(value, 'model');
-	const offered =
-		request.models.length === 0 ||
-		request.models.some((choice) => choice.provider === provider && choice.id === model);
-	if (
-		kind === 'send' &&
-		typeof prompt === 'string' &&
-		typeof provider === 'string' &&
-		typeof model === 'string' &&
-		offered
-	) {
-		const trimmed = prompt.trim();
-		if (trimmed.length > 0) {
-			return { kind, prompt: trimmed.slice(0, MAX_PROMPT_CHARS), provider, model };
-		}
+	const comment = field(value, 'comment');
+	if (kind === 'add' && typeof comment === 'string') {
+		return { kind, comment: comment.trim().slice(0, MAX_COMMENT_CHARS) };
 	}
-	throw new BrowserError('bad-answer', 'The element picker returned a prompt Malini cannot read.');
-}
-
-function failureMessage(failure: unknown): string {
-	const message = failure instanceof Error ? failure.message : String(failure);
-	return message.trim().slice(0, MAX_ERROR_CHARS) || 'The thread did not start.';
+	throw new BrowserError('bad-answer', 'The picker returned a comment Malini cannot read.');
 }
 
 function readSourceLocation(value: unknown): string | null {
@@ -244,6 +213,12 @@ function readRect(value: unknown): AgentElementRect | null {
 	if (!isFiniteNumber(top) || !isFiniteNumber(left)) return null;
 	if (!isFiniteNumber(width) || !isFiniteNumber(height)) return null;
 	return { top, left, width, height };
+}
+
+function readScroll(value: unknown): { x: number; y: number } | null {
+	const x = field(value, 'x');
+	const y = field(value, 'y');
+	return isFiniteNumber(x) && isFiniteNumber(y) ? { x, y } : null;
 }
 
 function readViewport(value: unknown): Viewport | null {

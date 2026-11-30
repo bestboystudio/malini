@@ -42,7 +42,7 @@ export const CONTRACT_REFERENCE: ContractReference = {
 		{
 			channel: 'chat:turn-finished',
 			description:
-				"Fires when a turn of one of your chats ends, not an automation's or a thread's you started from a page, with how it ended and the `Outcome:` and `Needs:` lines of its report; `needs` is `null` when the turn needs nothing from you. A turn that ends with its report while only background commands run, such as a dev server, fires it at once, naming them in `backgroundCommands`, and fires it again when the agent goes on after them and ends; `backgroundCommands` is `null` once the run itself ended. A turn that ends without its report while a command it started runs, such as a test suite the agent waits for, fires nothing until the agent goes on and ends, and a prompt sent during that wait carries the turn, so only its run fires. A turn that Malini quitting, an agent restart or a reset cut short ends `interrupted`, not `failed`, so `where status is failed` skips it.",
+				"Fires when a turn of one of your chats ends, not an automation's, with how it ended and the `Outcome:` and `Needs:` lines of its report; `needs` is `null` when the turn needs nothing from you. A turn that ends with its report while only background commands run, such as a dev server, fires it at once, naming them in `backgroundCommands`, and fires it again when the agent goes on after them and ends; `backgroundCommands` is `null` once the run itself ended. A turn that ends without its report while a command it started runs, such as a test suite the agent waits for, fires nothing until the agent goes on and ends, and a prompt sent during that wait carries the turn, so only its run fires. A turn that Malini quitting, an agent restart or a reset cut short ends `interrupted`, not `failed`, so `where status is failed` skips it.",
 			facts: ['workstreamId', 'sessionId', 'runId', 'status'],
 			payloadType: 'ChatTurnFinishedPayload',
 			payload:
@@ -642,15 +642,16 @@ export const CONTRACT_REFERENCE: ContractReference = {
 		{
 			channel: 'browser:tab-opened',
 			description:
-				'Fires when a new browser tab opens in a workstream, for example when an agent opens a page.',
-			facts: ['workstreamId', 'tabId'],
-			payloadType: 'BrowserTabArgs',
-			payload: 'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;',
+				'Fires when a new browser tab opens in a workstream: when an agent opens a page, or when a page opens a link or a window in a new tab, with the tab it opened from and whether it opened in the background.',
+			facts: ['workstreamId', 'tabId', 'openerTabId', 'background'],
+			payloadType: 'BrowserTabOpened',
+			payload:
+				'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;\n\ntype BrowserTabOpened = BrowserTabArgs &\n\tReadonly<{ openerTabId: string | null; background: boolean }>;',
 		},
 		{
 			channel: 'browser:tab-closed',
 			description:
-				'Fires when an agent closes the browser tab it opened in a workstream; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay.',
+				'Fires when an agent closes the browser tab it opened in a workstream, or a page closes its own tab, as a sign-in window does once it is done; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay when an agent closes its own.',
 			facts: ['workstreamId', 'tabId'],
 			payloadType: 'BrowserTabArgs',
 			payload: 'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;',
@@ -665,12 +666,13 @@ export const CONTRACT_REFERENCE: ContractReference = {
 				'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;\n\ntype BrowserResizeRequest = BrowserTabArgs & Readonly<{ requestId: string; width: number }>;',
 		},
 		{
-			channel: 'browser:thread-opened',
+			channel: 'browser:autofill-offered',
 			description:
-				'Fires when you open the thread behind a pin on a page in the browser, with its workstream and chat; Malini shows that chat in a tab of its own. Malini does not keep it in its event log.',
-			facts: ['workstreamId', 'sessionId'],
-			payloadType: 'BrowserThreadOpened',
-			payload: 'type BrowserThreadOpened = Readonly<{ workstreamId: string; sessionId: string }>;',
+				'Fires when you submit a form in a browser tab with contact details that differ from the ones Malini keeps for you, so Malini can ask above the page whether to save them. It carries only the tab and the offer, never the details. Malini does not keep it in its event log.',
+			facts: ['workstreamId', 'tabId'],
+			payloadType: 'AutofillOffered',
+			payload:
+				'type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;\n\ntype AutofillOffered = BrowserTabArgs & Readonly<{ offerId: string }>;',
 		},
 		{
 			channel: 'extensions:file-open-requested',

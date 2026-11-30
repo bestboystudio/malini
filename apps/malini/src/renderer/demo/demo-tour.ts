@@ -124,17 +124,14 @@ export async function playTour(): Promise<void> {
 			});
 		}
 		await wait(400);
-		await click(await find('.panel .send:not([disabled])', page));
+		await click(await find('.panel .add', page));
 
-		const pin = await find('.pin.done', page);
-		aim(around([footer, pin], 60));
-		await wait(700);
-		await click(pin);
+		const chip = await find('[data-testid="chat-composer-input"] [data-chip-kind="element"]');
+		aim(around([chip, frame], 16));
 		await wait(900);
-		await click(await find('.card .open', page));
+		await click(await find('[data-testid="chat-composer-submit"]:not([disabled])'));
 
-		await find('[data-testid="chat-agent-tab"][data-session-id^="thread-"]');
-		await wait(600);
+		await find('a.changelog.fixed', page);
 		aim(around([await find('[data-testid="chat-composer-input"]'), frame], 16));
 		await wait(2_600);
 		cursor.element.dataset['gone'] = '';

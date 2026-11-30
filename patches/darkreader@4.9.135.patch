@@ -1,0 +1,62 @@
+diff --git a/darkreader.js b/darkreader.js
+index 36389f7ca8454de13b0e47ccc51b00f5c4a8b8dd..118fad3d23e0a80818a6b6f828144f5c3a7987a5 100644
+--- a/darkreader.js
++++ b/darkreader.js
+@@ -1861,7 +1861,7 @@
+             node != null;
+             node = walker.nextNode()
+         ) {
+-            if (node.classList.contains("surfingkeys_hints_host")) {
++            if (node.classList.contains("surfingkeys_hints_host") || node.localName.startsWith("malini-")) {
+                 continue;
+             }
+             iterator(node);
+@@ -2570,7 +2570,7 @@
+     function modifyBgHSL({h, s, l, a}, pole) {
+         const isDark = l < 0.5;
+         const isBlue = h > 200 && h < 280;
+-        const isNeutral = s < 0.12 || (l > 0.8 && isBlue);
++        const isNeutral = (1 - Math.abs(2 * l - 1)) * s < 0.12 || (l > 0.8 && isBlue);
+         if (isDark) {
+             const lx = scale(l, 0, 0.5, 0, MAX_BG_LIGHTNESS);
+             if (isNeutral) {
+@@ -8208,7 +8208,7 @@
+         }
+         function subscribeForShadowRootChanges(node) {
+             const {shadowRoot} = node;
+-            if (shadowRoot == null || observedRoots.has(shadowRoot)) {
++            if (shadowRoot == null || node.localName.startsWith("malini-") || observedRoots.has(shadowRoot)) {
+                 return;
+             }
+             observe(shadowRoot);
+diff --git a/darkreader.mjs b/darkreader.mjs
+index e875b0f2e4f22879d97382517b674b10f12019bb..e03dd8ff5aef7dedeb70001d3f2db016caf149e9 100644
+--- a/darkreader.mjs
++++ b/darkreader.mjs
+@@ -1820,7 +1820,7 @@ function iterateShadowHosts(root, iterator) {
+         node != null;
+         node = walker.nextNode()
+     ) {
+-        if (node.classList.contains("surfingkeys_hints_host")) {
++        if (node.classList.contains("surfingkeys_hints_host") || node.localName.startsWith("malini-")) {
+             continue;
+         }
+         iterator(node);
+@@ -2514,7 +2514,7 @@ const MAX_BG_LIGHTNESS = 0.4;
+ function modifyBgHSL({h, s, l, a}, pole) {
+     const isDark = l < 0.5;
+     const isBlue = h > 200 && h < 280;
+-    const isNeutral = s < 0.12 || (l > 0.8 && isBlue);
++    const isNeutral = (1 - Math.abs(2 * l - 1)) * s < 0.12 || (l > 0.8 && isBlue);
+     if (isDark) {
+         const lx = scale(l, 0, 0.5, 0, MAX_BG_LIGHTNESS);
+         if (isNeutral) {
+@@ -7939,7 +7939,7 @@ function watchForStylePositions(currentStyles, update, shadowRootDiscovered) {
+     }
+     function subscribeForShadowRootChanges(node) {
+         const {shadowRoot} = node;
+-        if (shadowRoot == null || observedRoots.has(shadowRoot)) {
++        if (shadowRoot == null || node.localName.startsWith("malini-") || observedRoots.has(shadowRoot)) {
+             return;
+         }
+         observe(shadowRoot);

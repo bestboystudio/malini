@@ -218,6 +218,7 @@ export interface LaunchOptions {
 	readonly env?: Readonly<Record<string, string>>;
 	readonly shellProfile?: string;
 	readonly soundsNote?: boolean;
+	readonly hosts?: readonly string[];
 }
 
 export interface PreparedProfile {
@@ -336,7 +337,7 @@ export function prepareProfile(options: LaunchOptions = {}): PreparedProfile {
 	const args = [
 		'.',
 		`--user-data-dir=${userDataDir}`,
-		'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+		`--host-resolver-rules=${(options.hosts ?? []).map((host) => `MAP ${host} 127.0.0.1, `).join('')}MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
 		'--use-mock-keychain',
 		'--use-fake-device-for-media-stream',
 	];

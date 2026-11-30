@@ -4,8 +4,9 @@ import type {
 	BrowserResizeRequest,
 	BrowserState,
 	BrowserTabArgs,
-	BrowserThreadOpened,
+	BrowserTabOpened,
 } from './browser';
+import type { AutofillOffered } from './autofill';
 import type { BrainChangedEvent } from './brain';
 import type { ChatDeliveryChangedEvent } from './deliveries';
 import type { GithubReach } from './github-failure';
@@ -284,10 +285,10 @@ export interface ContractEvents {
 	'app:update-staged': UpdateStagedPayload;
 	'app:update-status-changed': UpdateStatus;
 	'browser:state-changed': BrowserState;
-	'browser:tab-opened': BrowserTabArgs;
+	'browser:tab-opened': BrowserTabOpened;
 	'browser:tab-closed': BrowserTabArgs;
 	'browser:resize-requested': BrowserResizeRequest;
-	'browser:thread-opened': BrowserThreadOpened;
+	'browser:autofill-offered': AutofillOffered;
 	'extensions:file-open-requested': FileOpenRequestedPayload;
 	'stats:resources-sampled': ResourceSample;
 	'stats:workstream-running-changed': readonly WorkstreamRunning[];
@@ -365,7 +366,7 @@ const EVENT_CHANNEL_INDEX: Readonly<Record<EventChannel, null>> = {
 	'browser:tab-opened': null,
 	'browser:tab-closed': null,
 	'browser:resize-requested': null,
-	'browser:thread-opened': null,
+	'browser:autofill-offered': null,
 	'extensions:file-open-requested': null,
 	'stats:resources-sampled': null,
 	'stats:workstream-running-changed': null,
@@ -484,7 +485,7 @@ export const BROWSER_TAB_CLOSED_CHANNEL = 'browser:tab-closed' satisfies EventCh
 
 export const BROWSER_RESIZE_REQUESTED_CHANNEL = 'browser:resize-requested' satisfies EventChannel;
 
-export const BROWSER_THREAD_OPENED_CHANNEL = 'browser:thread-opened' satisfies EventChannel;
+export const BROWSER_AUTOFILL_OFFERED_CHANNEL = 'browser:autofill-offered' satisfies EventChannel;
 
 export const EXTENSIONS_FILE_OPEN_REQUESTED_CHANNEL =
 	'extensions:file-open-requested' satisfies EventChannel;

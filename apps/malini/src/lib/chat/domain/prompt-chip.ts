@@ -102,6 +102,8 @@ export function promptChipFallbackLabel(ref: PromptChipRef): string {
 		case 'element': {
 			const parsed = parseElementChipId(ref.id);
 			if (!parsed) return ref.id;
+			const area = /^area \d+,\d+,(\d+),(\d+)$/u.exec(parsed.domPath);
+			if (area) return `Area ${area[1]} × ${area[2]}`;
 			return parsed.domPath.split('>').pop()?.trim() || parsed.url;
 		}
 		case 'transcript':

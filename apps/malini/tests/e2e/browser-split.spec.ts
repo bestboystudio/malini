@@ -34,8 +34,7 @@ async function feedServer(): Promise<{ server: Server; origin: string }> {
 }
 
 async function openTab(page: Page, url: string): Promise<void> {
-	await page.getByRole('button', { name: 'Open inspector panel' }).click();
-	await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+	await page.getByRole('button', { name: 'New browser tab' }).click();
 	const address = page.getByRole('textbox', { name: 'Page address' }).last();
 	await expect(address).toBeFocused();
 	await address.fill(url);
