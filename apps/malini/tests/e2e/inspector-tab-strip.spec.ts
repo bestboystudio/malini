@@ -193,7 +193,7 @@ test('a click on the + opens a new browser tab, and its right-click menu offers 
 		const add = page.getByRole('button', { name: 'New browser tab' });
 		const menu = page.getByTestId('extension-inspector-panel-picker');
 		const address = page.getByRole('textbox', { name: 'Page address' });
-		await expect(add).toHaveAttribute('aria-haspopup', 'menu');
+		await expect(add).not.toHaveAttribute('aria-haspopup');
 		await expect(add).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
 
 		await add.click();

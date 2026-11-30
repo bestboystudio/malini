@@ -21,6 +21,8 @@ A sign-in window, such as the one **Continue with Google** opens, becomes a tab 
 While the agent acts on a page, a link it clicks opens in the same tab, so the agent sees where it went.
 A right-click on a page shows the menu Chrome shows there: Back, Forward and Reload, the link and image items, Cut, Copy and Paste, spelling suggestions, **Search Google** for the selection, and **Inspect Element**, which opens DevTools in a window of its own.
 **Open in your browser** in the toolbar opens the page in your default browser, and a file from the worktree opens as the file itself, never one outside the worktree.
+The address field shows the page's host and path, and a click in it brings back the whole address, with the caret where you clicked, so a drag selects text and never drags the address out.
+Hover on the address field and the globe becomes **Reload**.
 
 | Tool                 | What it does                                                                                   |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
@@ -82,6 +84,7 @@ A small box at the pick takes your comment, and **Add to chat**, or Cmd+Return, 
 Escape or a click outside the box goes back to picking.
 Each pick is one chip in the composer, and its × removes it before you send.
 The agent gets a screenshot of the pick, the page address and your comment, and for an element also its selector, its tag, its text and the start of its markup.
+On a web site, the personal data in that text and markup is hidden from the agent as everywhere else, and gray boxes cover it in the screenshot.
 On a web site, gray boxes cover the personal data in that screenshot, as in the agent's own screenshots.
 A page that asks for your microphone or camera asks you first, and Malini remembers your answer until it quits.
 A page can lock your cursor when you click it, as games do, and Escape unlocks it.

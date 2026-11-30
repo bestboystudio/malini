@@ -537,7 +537,19 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 			await this.notePersonalFields(entry.tab);
 			return (await this.covered(entry, image, () => area)).image;
 		};
-		return pickElement(pickerPage(contents, cover), signal);
+		const pick = await pickElement(pickerPage(contents, cover), signal);
+		if (pick === null) return null;
+		const hide = this.hider(entry.tab);
+		const { url, html, text } = pick.reference;
+		return {
+			...pick,
+			reference: {
+				...pick.reference,
+				url: hide(url),
+				...(html === undefined ? {} : { html: hide(html) }),
+				...(text === undefined ? {} : { text: hide(text) }),
+			},
+		};
 	}
 
 	private act(

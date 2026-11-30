@@ -939,7 +939,6 @@
 						<IconButton
 							bare
 							ariaLabel={addAction.label}
-							ariaHasPopup="menu"
 							ariaExpanded={panelPickerOpen}
 							ariaKeyshortcuts="Shift+F10"
 							disabled={!inspectorInteractive}

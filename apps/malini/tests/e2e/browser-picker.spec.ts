@@ -239,7 +239,7 @@ test('a picked element and a dragged area go to the composer with their comments
 		await captureFlow(app, 'browser-picker-in-chat');
 
 		await sendPrompt(page, 'Fix these ECHO_PICKS');
-		const reply = page.locator('pre').filter({ hasText: 'Pick 2, an area' });
+		const reply = page.getByText('Pick 2, an area');
 		await expect(reply).toBeVisible({ timeout: 20_000 });
 		const text = (await reply.textContent()) ?? '';
 		expect(text).toContain(`Pick 1, an element on "${served.origin}/"`);

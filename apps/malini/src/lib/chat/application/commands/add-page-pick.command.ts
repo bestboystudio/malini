@@ -32,6 +32,7 @@ function addPagePickCommand(workstreamId: string, pick: BrowserPick): void {
 			if (replaced?.screenshot) agentDrafts.detachAttachment(scope, replaced.screenshot);
 			agentDrafts.setAttachments(scope, [...agentDrafts.draftFor(scope).attachments, screenshot]);
 			const kept = agentDrafts.draftFor(scope).attachments.some(({ id }) => id === screenshot.id);
+			if (!kept) composerAttachments.release(workstreamId, [screenshot]);
 			agentDrafts.setElementReferences(scope, [
 				...picks.filter((existing) => existing !== replaced),
 				kept ? { ...pick.reference, screenshot: screenshot.id } : pick.reference,

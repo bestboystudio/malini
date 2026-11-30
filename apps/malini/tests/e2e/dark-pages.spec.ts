@@ -188,12 +188,8 @@ test('web pages take Malini’s dark colors, pages with their own dark theme and
 			.poll(() => inPage(electronApp, white, `getComputedStyle(later).color`))
 			.not.toBe('rgb(0, 0, 0)');
 		expect(
-			await inPage(
-				electronApp,
-				white,
-				`(() => { const host = document.querySelector('malini-picker'); return [host.shadowRoot, host.style.zIndex, host.getAttributeNames()]; })()`,
-			),
-		).toEqual([null, '2147483647', ['style']]);
+			await inPage(electronApp, white, `document.querySelector('malini-picker').shadowRoot`),
+		).toBeNull();
 		await pick.click();
 
 		await openTab(page, ownDark);

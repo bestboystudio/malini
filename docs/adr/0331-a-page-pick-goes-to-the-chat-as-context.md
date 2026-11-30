@@ -19,7 +19,7 @@ Threads also needed their own model memory, pins redrawn on every load and a lon
   An element carries `cssPath`'s selector, its tag, its text up to 300 characters and its outer HTML up to 2,048; an area carries only its box.
 - **The main process captures the pick.**
   `pickElement` in `picker.ts` runs `select`, then `comment`, then `end`, and crops the view with `cropArea`: the element padded by 8 px, the area as dragged, clamped to the viewport and scaled to device pixels.
-  The crop goes through `BrowserViews.covered`, so on a web site gray boxes cover personal data as in the agent's screenshots (ADR 0330).
+  The crop goes through `BrowserViews.covered`, so on a web site gray boxes cover personal data as in the agent's screenshots, and the pick's address, text and markup go through the same `Hide` as every other browser tool answer (ADR 0330).
   `browser.pick-element` takes `BrowserTabArgs` and answers `BrowserPick | null`: the `AgentElementReference` with page coordinates and the PNG as base64.
 - **The renderer adds it to the open chat's draft.**
   `addPagePickCommand` in `apps/malini/src/lib/chat/application/commands/add-page-pick.command.ts` stages the PNG with `chat.stage-attachment-bytes` and appends the reference, with that attachment's id as `screenshot`, to the `elementReferences` of the workstream's open chat draft, without sending.

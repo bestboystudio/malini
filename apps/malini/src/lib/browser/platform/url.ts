@@ -48,7 +48,7 @@ export function isPrivateSite(url: string): boolean {
 	const host = parsed.hostname.toLowerCase();
 	return (
 		host === 'localhost' ||
-		!host.includes('.') ||
+		(!host.startsWith('[') && !host.includes('.')) ||
 		PRIVATE_SUFFIX.test(host) ||
 		(IPV4.test(host) && PRIVATE_IPV4.test(host)) ||
 		PRIVATE_IPV6.test(host)

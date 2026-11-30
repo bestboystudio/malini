@@ -41,9 +41,11 @@ export function darkPages(db: MaliniDatabase): DarkPages {
 		);
 	const refresh = (): void => {
 		for (const view of followed) {
-			const url = view.webContents.getURL();
-			paint(view, url);
-			view.webContents.send(DARK_PAGE_CHANNEL, themeFor(url));
+			const contents = view.webContents;
+			paint(view, contents.getURL());
+			for (const frame of contents.mainFrame.framesInSubtree) {
+				frame.send(DARK_PAGE_CHANNEL, themeFor(frame.url));
+			}
 		}
 	};
 
@@ -62,8 +64,8 @@ export function darkPages(db: MaliniDatabase): DarkPages {
 			contents.ipc.on(DARK_PAGE_CHANNEL, (event, url: unknown) => {
 				event.returnValue = themeFor(url);
 			});
-			contents.ipc.handle(DARK_PAGE_RESOURCE_CHANNEL, (_event, url: unknown) =>
-				pageResource(contents, url),
+			contents.ipc.handle(DARK_PAGE_RESOURCE_CHANNEL, (event, url: unknown) =>
+				pageResource(contents, event.senderFrame?.url ?? contents.getURL(), url),
 			);
 			contents.on('did-start-navigation', ({ isMainFrame, isSameDocument, url }) => {
 				if (isMainFrame && !isSameDocument) paint(view, url);
@@ -84,11 +86,12 @@ export function darkPages(db: MaliniDatabase): DarkPages {
 
 async function pageResource(
 	contents: WebContents,
+	pageUrl: string,
 	url: unknown,
 ): Promise<BrowserPageResource | null> {
 	if (typeof url !== 'string') return null;
 	const site = pageSite(url);
-	const page = pageSite(contents.getURL());
+	const page = pageSite(pageUrl);
 	if (!site || !page || (isPrivateSite(site) && !isPrivateSite(page))) return null;
 	try {
 		const response = await contents.session.fetch(url, {

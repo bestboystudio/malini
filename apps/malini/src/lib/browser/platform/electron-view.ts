@@ -106,7 +106,9 @@ export function createElectronView(
 	let host: BrowserWindow | null = null;
 	contents.on('context-menu', (_event, params) => {
 		if (events.agentActs()) return;
-		const menu = Menu.buildFromTemplate(menuTemplate(contents, events, params, detailsSaved()));
+		const menu = Menu.buildFromTemplate(
+			menuTemplate(contents, events, params, detailsSaved() && params.frame === contents.mainFrame),
+		);
 		if (BACKGROUND_WINDOW || !host || host.isDestroyed()) return;
 		menu.popup({ window: host, ...(params.frame && { frame: params.frame }) });
 	});

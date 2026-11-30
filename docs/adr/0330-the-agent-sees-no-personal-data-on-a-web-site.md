@@ -27,7 +27,7 @@ A local dev server is the opposite case: it is the user's own app, usually on ma
 - A page with personal data reaches the agent masked by default, and the user decides per site when the agent needs to see it.
 - `browser_site_choices` is generic per-origin storage: the next per-site browser switch adds a choice name instead of a table, and dark pages keep theirs there as `dark-pages`.
 - Masking matches text, so a script in `browser_evaluate` can still split, encode or compute a value past it, a canvas or an image that draws the text shows it, and a closed shadow root or a CSS-transformed iframe can sit outside the boxes; the `ponytail:` comments in `views.ts` name the evaluate and full-page ceilings.
-- The element-picker prompt's screenshot, which the user starts, is not masked.
+- A page pick, which the user starts, is masked too, since ADR 0331 sends it to the agent through the chat.
 - Every screenshot on a masked page costs one more isolated-world read per frame, and a page that does not answer gets no screenshot instead of an unmasked one.
 - `personal-data.test.ts` fails when a pattern, a saved value or a local-address rule stops matching, or when prose such as dates, versions, prices and IPs gets masked.
 - `personal-page.test.ts` fails when a box lands off its device pixels or past the image.

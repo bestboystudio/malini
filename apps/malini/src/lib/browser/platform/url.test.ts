@@ -127,10 +127,13 @@ describe('isPrivateSite', () => {
 		expect(isPrivateSite(url)).toBe(true);
 	});
 
-	it.each([['https://example.com/'], ['http://8.8.8.8/'], ['http://172.32.0.1/'], ['not a url']])(
-		'treats %s as a web site',
-		(url) => {
-			expect(isPrivateSite(url)).toBe(false);
-		},
-	);
+	it.each([
+		['https://example.com/'],
+		['http://8.8.8.8/'],
+		['http://172.32.0.1/'],
+		['http://[2606:4700::1111]/'],
+		['not a url'],
+	])('treats %s as a web site', (url) => {
+		expect(isPrivateSite(url)).toBe(false);
+	});
 });
