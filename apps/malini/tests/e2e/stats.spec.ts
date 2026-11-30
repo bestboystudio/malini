@@ -105,7 +105,11 @@ function seedRtkHistory(
 	home: string,
 	rows: readonly (readonly [command: string, input: number, output: number, saved: number])[],
 ): void {
-	const folder = join(home, 'Library', 'Caches', 'malini-rtk');
+	const folder = join(
+		home,
+		process.platform === 'darwin' ? 'Library/Caches' : '.cache',
+		'malini-rtk',
+	);
 	mkdirSync(folder, { recursive: true });
 	const db = new DatabaseSync(join(folder, 'history.db'));
 	db.exec(`CREATE TABLE commands (
