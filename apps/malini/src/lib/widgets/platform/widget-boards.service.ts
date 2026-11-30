@@ -323,12 +323,16 @@ export class WidgetBoards {
 	): Promise<void> {
 		const { origin } = new URL(source.url);
 		const scopes = [...(this.#grant(origin)?.scopes ?? []), ...(source.oauth?.scopes ?? [])];
+		let watched: Array<Opened | null>;
 		try {
 			const grant = await signIn(
 				source.url,
 				[...new Set(scopes)],
 				this.#deps,
 				AbortSignal.any([signal, AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)]),
+			);
+			watched = await Promise.all(
+				[...this.#watches.keys()].map((id) => this.#open(id).catch(() => null)),
 			);
 			this.#saveGrant(origin, grant);
 		} catch (error) {
@@ -344,9 +348,6 @@ export class WidgetBoards {
 			this.#emitReading(opened.board, widget);
 			return;
 		}
-		const watched = await Promise.all(
-			[...this.#watches.keys()].map((id) => this.#open(id).catch(() => null)),
-		);
 		void this.#read(opened, widget);
 		for (const board of watched) {
 			for (const each of board?.widgets ?? []) {
