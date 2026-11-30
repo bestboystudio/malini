@@ -410,6 +410,7 @@ function writeAtomically(path: string, contents: string): void {
 
 function gitShim(remote: string, offline: string, plans: string): string {
 	return `#!/bin/sh
+export MSYS_NO_PATHCONV=1
 [ -f "${offline}" ] && exec '${REAL_GIT}' "$@"
 fetching=
 for arg do
