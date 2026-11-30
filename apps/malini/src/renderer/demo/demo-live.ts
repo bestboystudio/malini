@@ -425,7 +425,7 @@ function firstRunSteps(
 	];
 }
 
-function rename(emit: DemoEmit, workstreamId: string, name: string): void {
+export function rename(emit: DemoEmit, workstreamId: string, name: string): void {
 	const index = listed.findIndex((workstream) => workstream.id === workstreamId);
 	const workstream = listed[index];
 	if (!workstream) return;

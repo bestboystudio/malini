@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { AgentRunProfile } from '$contract/agent';
 import {
 	DEFAULT_BROWSER_PROFILE,
@@ -7,6 +8,7 @@ import {
 	type BrowserResizeRequest,
 	type BrowserState,
 	type BrowserTabArgs,
+	type BrowserTabOpened,
 	type BrowserThreadStarted,
 } from '$contract/browser';
 import {
@@ -51,6 +53,7 @@ import {
 } from './automation';
 import type {
 	HostWindow,
+	OpenedTab,
 	PageContents,
 	PageDialog,
 	PageEvents,
@@ -58,6 +61,13 @@ import type {
 	PageView,
 	Rectangle,
 } from './page';
+import { hidePersonalData, savedValues, type Hiding, type PersonalValue } from './personal-data';
+import {
+	paintBoxes,
+	personalBoxes,
+	personalFields,
+	type PageView as PersonalView,
+} from './personal-page';
 import { pickElement, pickerPage, untilAborted } from './picker';
 import {
 	pinsOnPage,
@@ -78,18 +88,24 @@ export const MAX_CONSOLE_LINES = 200;
 export const MAX_CONSOLE_TEXT = 1_000;
 export const NO_DIALOG = 'No dialog is open on the page.';
 export const USER_FOCUS_MS = 300;
+export const MAX_PERSONAL_VALUES = 500;
+export const UNMEASURED =
+	'Malini could not find the personal data on this page to cover it, so it took no screenshot. Call browser_screenshot again.';
 const PICK_WITHOUT_PAGE = 'Open a page before picking an element.';
 
 export interface BrowserViewsDeps<W extends HostWindow> {
 	getMainWindow(): W | null;
 	onScreen(window: W): boolean;
-	createView(events: PageEvents, profile: string): PageView<W>;
+	createView(events: PageEvents, profile: string, guest?: PageContents): PageView<W>;
 	imageFromPng(png: Buffer): PageImage;
+	imageFromBitmap(bitmap: Buffer, size: { width: number; height: number }): PageImage;
+	hidesPersonalData(url: string): boolean;
+	personalValues(): readonly string[];
 	watchRendererReset(window: W, reset: () => void): void;
 	workstreamExists(workstreamId: string): boolean;
 	worktree(workstreamId: string): string;
 	stateChanged(state: BrowserState): void;
-	tabOpened(tab: BrowserTabArgs): void;
+	tabOpened(tab: BrowserTabOpened): void;
 	tabClosed(tab: BrowserTabArgs): void;
 	resizeRequested(request: BrowserResizeRequest): void;
 	threads(workstreamId: string): readonly ThreadPin[];
@@ -126,7 +142,13 @@ interface Entry<W extends HostWindow> {
 	interrupted: Promise<unknown> | null;
 	pressedAt: number;
 	userFocused: boolean;
+	agentWorked: boolean;
+	personal: Map<string, PersonalValue>;
 }
+
+type Hide = (text: string) => string;
+
+type Hider<T> = (value: T, hide: Hide) => T;
 
 export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	private readonly entries = new Map<string, Entry<W>>();
@@ -169,7 +191,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	}
 
 	goBack(tab: BrowserTabArgs): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const contents = this.page(tab);
 			if (!contents.navigationHistory.canGoBack()) {
 				throw new BrowserError('no-history', 'There is no page to go back to.');
@@ -180,7 +202,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	}
 
 	goForward(tab: BrowserTabArgs): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const contents = this.page(tab);
 			if (!contents.navigationHistory.canGoForward()) {
 				throw new BrowserError('no-history', 'There is no page to go forward to.');
@@ -191,7 +213,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	}
 
 	reload(tab: BrowserTabArgs): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const contents = this.page(tab);
 			contents.reload();
 			return settledPage(contents);
@@ -202,6 +224,12 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		return [...this.entries.values()].some(
 			(entry) => entry.view.contents === contents && this.userHolds(entry),
 		);
+	}
+
+	userTab(contents: unknown): BrowserTabArgs | null {
+		const entry = [...this.entries.values()].find((each) => each.view.contents === contents);
+		const untouched = entry && entry.alive && !entry.agentWorked;
+		return untouched && !this.acting.has(tabKey(entry.tab)) ? entry.tab : null;
 	}
 
 	tabProcesses(): BrowserTabProcess[] {
@@ -299,20 +327,27 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	}
 
 	open(tab: BrowserTabArgs, url: string): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const address = this.address(tab, url);
 			const fresh = this.openContents(tab) === null;
 			const { contents } = this.ensure(tab).view;
 			contents.setBackgroundThrottling(false);
 			const opening = openUrl(contents, address);
-			if (fresh) this.deps.tabOpened({ workstreamId: tab.workstreamId, tabId: tab.tabId });
+			if (fresh) {
+				this.deps.tabOpened({
+					workstreamId: tab.workstreamId,
+					tabId: tab.tabId,
+					openerTabId: null,
+					background: false,
+				});
+			}
 			await opening;
 			return pageInfo(contents);
 		});
 	}
 
 	readPage(tab: BrowserTabArgs): Promise<string> {
-		return this.agentTurn(tab, async () => readPage(this.loaded(tab).contents));
+		return this.agentTurn(tab, hideText, async () => readPage(this.loaded(tab).contents));
 	}
 
 	screenshot(
@@ -320,23 +355,30 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		worktree: string,
 		part: BrowserScreenshotPart,
 	): Promise<BrowserScreenshotFile> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hideFileUrl, async () => {
 			const { contents, entry } = this.loaded(tab);
 			return this.rendered(entry, async () => {
 				const now = new Date();
 				if (part.selector === undefined && !part.fullPage) {
-					const image = await captureVisible(contents);
-					return saveScreenshot(
-						image,
-						await visibleWidth(contents),
-						contents.getURL(),
-						worktree,
-						now,
-					);
+					const shot = await this.covered(entry, await captureVisible(contents), (view) => ({
+						x: 0,
+						y: 0,
+						width: view.width,
+						height: view.height,
+					}));
+					const width = await visibleWidth(contents);
+					const file = await saveScreenshot(shot.image, width, contents.getURL(), worktree, now);
+					return withHidden(file, shot.hidden);
 				}
-				const { png, width, pageHeight } = await captureRegion(contents, part);
-				const image = this.deps.imageFromPng(png);
-				const file = await saveScreenshot(image, width, contents.getURL(), worktree, now);
+				const { png, width, area, pageHeight } = await captureRegion(contents, part);
+				// ponytail: boxes come from the normal viewport, so a fixed element can sit elsewhere in a full-page capture; measure inside the capture viewport if that bites.
+				const shot = await this.covered(entry, this.deps.imageFromPng(png), (view) => ({
+					...area,
+					x: area.x - view.x,
+					y: area.y - view.y,
+				}));
+				const saved = await saveScreenshot(shot.image, width, contents.getURL(), worktree, now);
+				const file = withHidden(saved, shot.hidden);
 				return pageHeight === undefined ? file : { ...file, pageHeight };
 			});
 		});
@@ -360,7 +402,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		text: string,
 		submit: boolean,
 	): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const { contents } = this.loaded(tab);
 			await typeInto(contents, selector, text, submit);
 			return pageInfo(contents);
@@ -371,22 +413,25 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		tab: BrowserTabArgs,
 		by: { readonly x: number; readonly y: number; readonly selector?: string },
 	): Promise<BrowserScrollPosition> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hideScroll, async () => {
 			const { contents, entry } = this.loaded(tab);
 			return this.rendered(entry, () => scrollPage(contents, by));
 		});
 	}
 
 	wait(tab: BrowserTabArgs, until: BrowserWait): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const { contents } = this.loaded(tab);
 			await waitFor(contents, until);
 			return pageInfo(contents);
 		});
 	}
 
+	// ponytail: masking matches text, so a script can still compute, split or encode a value past it; only a page the agent cannot run scripts in closes that.
 	evaluate(tab: BrowserTabArgs, script: string): Promise<string> {
-		return this.agentTurn(tab, async () => evaluateScript(this.loaded(tab).contents, script));
+		return this.agentTurn(tab, hideText, async () =>
+			evaluateScript(this.loaded(tab).contents, script),
+		);
 	}
 
 	upload(
@@ -395,7 +440,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		selector: string,
 		paths: readonly string[],
 	): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const { contents, entry } = this.loaded(tab);
 			const files = await worktreeUploads(worktree, paths);
 			await this.rendered(entry, () => uploadFiles(contents, selector, files));
@@ -404,7 +449,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	}
 
 	answerDialog(tab: BrowserTabArgs, accept: boolean): Promise<BrowserDialogAnswer> {
-		return this.inTurn(tab, async () => {
+		return this.hiddenTurn(tab, hideDialogAnswer, async () => {
 			const entry = this.entries.get(tabKey(tab));
 			const dialog = entry?.alive ? entry.dialog : null;
 			if (!entry || !dialog) throw new BrowserError('no-dialog', NO_DIALOG);
@@ -423,7 +468,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	}
 
 	consoleLines(tab: BrowserTabArgs): Promise<BrowserConsole> {
-		return this.inTurn(tab, async () => {
+		return this.hiddenTurn(tab, hideConsole, async () => {
 			const contents = this.page(tab);
 			const entry = this.entries.get(tabKey(tab));
 			return {
@@ -435,7 +480,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 	}
 
 	resize(tab: BrowserTabArgs, width: number, height?: number): Promise<BrowserSize> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, keep, async () => {
 			const { contents, entry } = this.loaded(tab);
 			const window = entry.window;
 			if (!entry.shown || !window || window.isDestroyed()) {
@@ -497,6 +542,18 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		});
 	}
 
+	private openTab(opener: Entry<W>, { url, background, guest }: OpenedTab): void {
+		if (!opener.alive || this.entries.get(tabKey(opener.tab)) !== opener) return;
+		const tab = { workstreamId: opener.tab.workstreamId, tabId: randomUUID() };
+		const entry = this.create(tab, undefined, opener.profile, guest);
+		entry.bounds = opener.bounds;
+		entry.view.setBounds(entry.bounds);
+		if (guest) entry.pending = url;
+		else this.load(entry, url);
+		this.attach(entry);
+		this.deps.tabOpened({ ...tab, openerTabId: opener.tab.tabId, background });
+	}
+
 	private async pickOnceLoaded(
 		entry: Entry<W>,
 		signal: AbortSignal,
@@ -519,7 +576,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		tab: BrowserTabArgs,
 		action: (contents: PageContents) => Promise<void>,
 	): Promise<BrowserPageInfo> {
-		return this.agentTurn(tab, async () => {
+		return this.agentTurn(tab, hidePage, async () => {
 			const { contents, entry } = this.loaded(tab);
 			await this.rendered(entry, () => action(contents));
 			return pageInfo(contents);
@@ -542,8 +599,68 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		return turn;
 	}
 
-	private agentTurn<T>(tab: BrowserTabArgs, work: () => Promise<T>): Promise<T> {
-		return this.inTurn(tab, () => this.guarded(tab, work));
+	private agentTurn<T>(tab: BrowserTabArgs, hide: Hider<T>, work: () => Promise<T>): Promise<T> {
+		return this.hiddenTurn(tab, hide, () => this.guarded(tab, work));
+	}
+
+	private hiddenTurn<T>(tab: BrowserTabArgs, hide: Hider<T>, work: () => Promise<T>): Promise<T> {
+		return this.inTurn(tab, async () => {
+			await this.notePersonalFields(tab);
+			try {
+				const value = await work();
+				await this.notePersonalFields(tab);
+				return hide(value, this.hider(tab));
+			} catch (error) {
+				throw hiddenError(error, this.hider(tab));
+			}
+		});
+	}
+
+	private async notePersonalFields(tab: BrowserTabArgs): Promise<void> {
+		const entry = this.entries.get(tabKey(tab));
+		const contents =
+			entry?.alive && !entry.view.contents.isDestroyed() ? entry.view.contents : null;
+		if (!entry || !contents || entry.dialog || !this.deps.hidesPersonalData(contents.getURL())) {
+			return;
+		}
+		for (const found of await personalFields(contents).catch(() => [])) {
+			entry.personal.delete(found.value);
+			entry.personal.set(found.value, found);
+		}
+		for (const oldest of entry.personal.keys()) {
+			if (entry.personal.size <= MAX_PERSONAL_VALUES) break;
+			entry.personal.delete(oldest);
+		}
+	}
+
+	private hider(tab: BrowserTabArgs): Hide {
+		const entry = this.entries.get(tabKey(tab));
+		const alive = entry?.alive && !entry.view.contents.isDestroyed();
+		return hidePersonalData(this.hiding(entry, alive ? entry.view.contents.getURL() : ''));
+	}
+
+	private hiding(entry: Entry<W> | undefined, url: string): Hiding {
+		const saved = savedValues(this.deps.personalValues());
+		if (!this.deps.hidesPersonalData(url)) return { patterns: false, values: saved };
+		return { patterns: true, values: [...(entry?.personal.values() ?? []), ...saved] };
+	}
+
+	private async covered(
+		entry: Entry<W>,
+		image: PageImage,
+		area: (view: PersonalView) => Rectangle,
+	): Promise<{ readonly image: PageImage; readonly hidden: number }> {
+		const { contents } = entry.view;
+		const hiding = this.hiding(entry, contents.getURL());
+		if (!hiding.patterns && hiding.values.length === 0) return { image, hidden: 0 };
+		const found = await personalBoxes(contents, hiding).catch((error: unknown) => {
+			throw new BrowserError('page-unresponsive', UNMEASURED, error);
+		});
+		if (found.boxes.length === 0) return { image, hidden: 0 };
+		const size = image.getSize();
+		const bitmap = image.toBitmap();
+		const hidden = paintBoxes(bitmap, size, found.boxes, area(found.view));
+		return { image: hidden > 0 ? this.deps.imageFromBitmap(bitmap, size) : image, hidden };
 	}
 
 	private async guarded<T>(tab: BrowserTabArgs, work: () => Promise<T>): Promise<T> {
@@ -558,6 +675,8 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		waiters.add(wake);
 		this.dialogWaiters.set(key, waiters);
 		this.acting.add(key);
+		const worked = this.entries.get(key);
+		if (worked) worked.agentWorked = true;
 		try {
 			const running = work();
 			const ending = running.catch(() => undefined);
@@ -639,7 +758,12 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		return entry;
 	}
 
-	private create(tab: BrowserTabArgs, previous: Entry<W> | undefined, profile: string): Entry<W> {
+	private create(
+		tab: BrowserTabArgs,
+		previous: Entry<W> | undefined,
+		profile: string,
+		guest?: PageContents,
+	): Entry<W> {
 		if (!this.deps.workstreamExists(tab.workstreamId)) {
 			throw new WorkstreamError('unknown', `${UNKNOWN_WORKSTREAM}: ${tab.workstreamId}`);
 		}
@@ -665,6 +789,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 					ready: () => this.showPins(entry),
 					movedInPage: () => this.showPins(entry),
 					committed: () => {
+						entry.agentWorked = false;
 						entry.failure = null;
 						entry.pending = null;
 						entry.consoleLines = [];
@@ -698,6 +823,13 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 						entry.dialog = null;
 					},
 					leaving: () => this.acting.has(tabKey(entry.tab)),
+					agentActs: () => this.acting.has(tabKey(entry.tab)),
+					openTab: (opened) => this.openTab(entry, opened),
+					closed: () => {
+						if (this.entries.get(tabKey(entry.tab)) !== entry) return;
+						this.destroy(entry.tab);
+						this.deps.tabClosed(entry.tab);
+					},
 					focused: () => setTimeout(() => this.keepFocusFromUser(entry), 0),
 					blurred: () => {
 						if (entry.window?.isFocused()) entry.userFocused = false;
@@ -716,6 +848,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 					},
 				},
 				profile,
+				guest,
 			),
 			window: null,
 			alive: true,
@@ -732,6 +865,8 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 			interrupted: null,
 			pressedAt: Number.NEGATIVE_INFINITY,
 			userFocused: false,
+			agentWorked: false,
+			personal: previous?.personal ?? new Map(),
 		};
 		entry.view.setBounds(entry.bounds);
 		entry.view.setBorderRadius(CORNER_RADIUS);
@@ -884,4 +1019,55 @@ function plain({ type, message }: BrowserDialog): BrowserDialog {
 
 function pageInfo(contents: PageContents): BrowserPageInfo {
 	return { url: contents.getURL(), title: contents.getTitle() };
+}
+
+function keep<T>(value: T): T {
+	return value;
+}
+
+function hideText(text: string, hide: Hide): string {
+	return hide(text);
+}
+
+function hideFileUrl(file: BrowserScreenshotFile, hide: Hide): BrowserScreenshotFile {
+	return { ...file, url: hide(file.url) };
+}
+
+function hidePage({ url, title }: BrowserPageInfo, hide: Hide): BrowserPageInfo {
+	return { url: hide(url), title: hide(title) };
+}
+
+function hideScroll(position: BrowserScrollPosition, hide: Hide): BrowserScrollPosition {
+	const { container } = position;
+	return container === undefined ? position : { ...position, container: hide(container) };
+}
+
+function hideConsole({ url, lines, dropped }: BrowserConsole, hide: Hide): BrowserConsole {
+	return {
+		url: hide(url),
+		lines: lines.map((line) => ({ ...line, text: hide(line.text), source: hide(line.source) })),
+		dropped,
+	};
+}
+
+function hideDialogAnswer(answer: BrowserDialogAnswer, hide: Hide): BrowserDialogAnswer {
+	const { dialog, page } = answer;
+	return {
+		...answer,
+		dialog: { ...dialog, message: hide(dialog.message) },
+		page: hidePage(page, hide),
+	};
+}
+
+function withHidden(file: BrowserScreenshotFile, hidden: number): BrowserScreenshotFile {
+	return hidden > 0 ? { ...file, hidden } : file;
+}
+
+function hiddenError(error: unknown, hide: Hide): unknown {
+	if (error instanceof BrowserDialogOpen) {
+		const { dialog, openedByAction } = error;
+		return new BrowserDialogOpen({ ...dialog, message: hide(dialog.message) }, openedByAction);
+	}
+	if (error instanceof Error) error.message = hide(error.message);
+	return error;
 }

@@ -204,6 +204,9 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
 - Open a repository on GitHub from its right-click menu, the repository list, or its page.
 - Each workstream holds many chats, as tabs, named for you.
   A new workstream is **New workstream** until its first chat has a name, and that name names the workstream too.
+  Double-click a workstream's name, or pick **Rename** in its right-click menu, to name it yourself.
+  **Enter** or a click elsewhere keeps the new name, and **Escape** keeps the old one.
+  Malini never renames a workstream you named, and its branch and folder keep their id.
   **Name chats** names a chat from your message as you send it, and again from the reply once the turn ends.
   A name is three words at most.
   A message with no task in it, such as hi, leaves the name as it is, and the next turn tries again.

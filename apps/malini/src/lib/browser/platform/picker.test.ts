@@ -18,6 +18,7 @@ const PNG: PageImage = {
 	resize: () => PNG,
 	toPNG: () => Buffer.from('element png'),
 	toJPEG: () => Buffer.from('element jpeg'),
+	toBitmap: () => Buffer.alloc(400),
 };
 
 interface Script {

@@ -426,7 +426,7 @@ export function openPage(emit: DemoEmit, workstreamId: string, url: string): voi
 	const tab = { workstreamId, tabId: `tab-${workstreamId}` };
 	const state: BrowserState = { ...blank(tab), url, title: 'Tony' };
 	states.set(keyOf(tab), state);
-	emit('browser:tab-opened', tab);
+	emit('browser:tab-opened', { ...tab, openerTabId: null, background: false });
 	emit('browser:state-changed', state);
 }
 

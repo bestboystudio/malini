@@ -12,7 +12,14 @@ The rest, such as `browser_hover` and every tool past the browser, load through 
 
 The agent drives the same browser tabs you see in the inspector, and the tabs it opens show up beside yours.
 A tab shows up as soon as the agent starts opening its page, and a page that does not load says why, such as `ERR_CONNECTION_REFUSED` while your dev server starts.
-Pages see a plain Chrome: its user agent names neither Malini nor Electron, so a site that sends desktop apps elsewhere shows its web page.
+Pages see Chrome running in Electron: its user agent names Electron but not Malini, so a Cloudflare check lets the page through without a click.
+A site that takes Electron for its own desktop app, such as Microsoft Teams, may send the tab there instead of showing its web page.
+
+A link that asks for a new tab, a Cmd-click, a middle-click or a Shift-click opens a new tab beside its page, in the same profile.
+A Cmd-click or a middle-click opens it behind the page, as in Chrome, and the others bring it to the front.
+A sign-in window, such as the one **Continue with Google** opens, becomes a tab too, still talks to the page that opened it, and closes its tab once it is done.
+While the agent acts on a page, a link it clicks opens in the same tab, so the agent sees where it went.
+A right-click on a page shows the menu Chrome shows there: Back, Forward and Reload, the link and image items, Cut, Copy and Paste, spelling suggestions, **Search Google** for the selection, and **Inspect Element**, which opens DevTools in a window of its own.
 
 | Tool                 | What it does                                                                                   |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
@@ -100,6 +107,51 @@ The agent is told the theme too, so it switches anything else it captures, such 
 Commands the agent runs see it as `MALINI_THEME`, `light` or `dark`.
 Any other screenshot, recording, or image the agent makes goes under `.context/` in the worktree, which Malini keeps out of git, so it shows in the chat and stays with the workstream.
 The agent gives each capture a new name and leaves it there, and Malini keeps its own copy of whatever a chat shows until the workstream is deleted.
+
+### Dark pages
+
+While Malini is dark, a white web site in the browser turns dark too, in Malini's own background and text colors.
+A cream or gray page lands on the same colors, not a brown or blue cousin of them.
+A page with its own dark theme keeps it.
+A dark logo on a clear background turns light, and a photo keeps its colors.
+The contrast button in the browser toolbar, **Dark pages**, turns it off or on for the site you see, and Malini remembers your choice after it restarts.
+It starts on for web sites and off for local addresses, such as `localhost`, a `.local` or `.test` name, or a private IP, since that is usually your own app.
+In Malini's light theme, every page looks the way its site made it.
+A page inside an iframe stays light, and a site with unusual styles can come out a little rough.
+
+### Forms that fill themselves
+
+Save your details once in **Settings > Autofill**: your name, email, phone, company, job title, address, website, LinkedIn and GitHub.
+Malini seals them with your Mac's keychain and keeps them on this Mac.
+Click an empty field that asks for one of them, or press the Down arrow in it, and **Fill in my details** shows under it, with the fields it fills.
+Pick it, and Malini fills every empty field of that form it knows.
+The page gets nothing before you pick it.
+Right-click a field for **Fill In My Details** in the page menu too.
+
+When you send a form on an https site with details that differ from the saved ones, a bar above the page asks **Save these details?**, each value partly hidden.
+**Save** keeps them, **Not now** keeps nothing, and **Never on this site** stops asking there.
+**Settings > Autofill** lists those sites, and **Ask again** undoes it.
+Malini does not ask on a local address, a plain http page, or a form with a password, card or code field, and it keeps only what you typed yourself.
+
+The agent never fills a form with your details and never teaches Malini new ones, and it reads them as `[your details hidden]` on every page.
+Passwords and payment cards are not part of autofill.
+A form inside an iframe gets no help, and neither does one a site sends without submitting it.
+
+### Personal data the agent does not see
+
+On a web site, the agent does not see the emails, phone numbers, card numbers or IBANs on a page.
+It also does not see what a field holds when the field asks for a name, an address, a birthday, an ID number, a card, a username or a password.
+The page you see stays as it is: only what the agent reads changes.
+In text, the agent reads a marker instead, such as `[email hidden]` or `[address hidden]`: in a snapshot, a script's result, the console, a dialog, and a page's title and address.
+In a screenshot, a gray box covers each one, in the image the agent reads and in the file it saves, and the agent hears that the boxes are there.
+Pages inside an iframe get the boxes too, and an iframe Malini cannot read is covered whole.
+When Malini cannot find them on a page, it takes no screenshot, and the agent hears to try again.
+The details you saved for autofill stay hidden on every page.
+
+A local address, such as `localhost`, a `.local` or `.test` name, or a private IP, shows the agent the rest, since it is usually your own app on made-up data.
+The eye button in the browser toolbar, **Hide personal data from agents**, turns it off or on for the site you see, and Malini remembers your choice after it restarts.
+The agent hears that you chose this, that it must not work around a hidden value, and that it asks you when the task needs one.
+Malini reads text, so text drawn in a canvas or an image shows, and a script can still rebuild a value piece by piece.
 
 ## Secrets
 

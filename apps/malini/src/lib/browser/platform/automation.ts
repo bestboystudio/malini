@@ -85,7 +85,7 @@ interface Located extends Point {
 	readonly inner: Point;
 }
 
-interface PageFrame {
+export interface PageFrame {
 	readonly frameId: string;
 	readonly session: string | undefined;
 	readonly parent: PageFrame | null;
@@ -168,7 +168,12 @@ export async function captureVisible(contents: PageContents): Promise<PageImage>
 export async function captureRegion(
 	contents: PageContents,
 	part: BrowserScreenshotPart,
-): Promise<{ readonly png: Buffer; readonly width: number; readonly pageHeight?: number }> {
+): Promise<{
+	readonly png: Buffer;
+	readonly width: number;
+	readonly area: Rectangle;
+	readonly pageHeight?: number;
+}> {
 	const element = part.selector === undefined ? null : await locate(contents, part.selector, 'see');
 	const metrics = await devtools(contents, 'Page.getLayoutMetrics');
 	const viewport = field(metrics, 'cssVisualViewport');
@@ -200,8 +205,8 @@ export async function captureRegion(
 		throw new BrowserError('empty-capture', 'The browser returned an empty screenshot.');
 	const cut = element === null && height > FULL_PAGE_MAX_HEIGHT;
 	return cut
-		? { png, width: clip.width, pageHeight: Math.round(height) }
-		: { png, width: clip.width };
+		? { png, width: clip.width, area: clip, pageHeight: Math.round(height) }
+		: { png, width: clip.width, area: clip };
 }
 
 export async function saveScreenshot(
@@ -800,7 +805,7 @@ export function clipResult(text: string): string {
 	return `${text.slice(0, MAX_RESULT_CHARS)}\n… ${text.length - MAX_RESULT_CHARS} more characters. Return less, for example with .slice().`;
 }
 
-async function runInFrame(
+export async function runInFrame(
 	contents: PageContents,
 	frame: PageFrame,
 	program: string,
@@ -844,7 +849,7 @@ async function evaluateInFrame(
 	return answer;
 }
 
-async function topFrame(contents: PageContents): Promise<PageFrame> {
+export async function topFrame(contents: PageContents): Promise<PageFrame> {
 	const tree = await devtools(contents, 'Page.getFrameTree');
 	const frameId = stringField(field(field(tree, 'frameTree'), 'frame'), 'id');
 	if (frameId === undefined)
@@ -863,17 +868,19 @@ async function frameOf(
 	return { frame, local: `@${ref[2] ?? ''}` };
 }
 
-async function childFrame(
+export async function childFrame(
 	contents: PageContents,
 	parent: PageFrame,
 	index: number,
+	owners = '__maliniFrames',
+	ms = PAGE_ANSWER_MS,
 ): Promise<PageFrame | null> {
-	const expression = `globalThis.__maliniFrames?.[${index}] ?? null`;
-	const owner = await evaluateInFrame(contents, parent, expression, false);
+	const expression = `globalThis.${owners}?.[${index}] ?? null`;
+	const owner = await evaluateInFrame(contents, parent, expression, false, ms);
 	const objectId = stringField(field(owner, 'result'), 'objectId');
 	if (objectId === undefined) return null;
 	try {
-		const node = await devtools(contents, 'DOM.describeNode', { objectId }, parent.session);
+		const node = await devtools(contents, 'DOM.describeNode', { objectId }, parent.session, ms);
 		const frameId = stringField(field(node, 'node'), 'frameId');
 		if (frameId === undefined) return null;
 		const session = framesOf(contents).sessions.get(frameId) ?? parent.session;

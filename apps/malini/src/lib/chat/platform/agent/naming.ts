@@ -8,6 +8,7 @@ import {
 	getWorkstream,
 	isPlaceholderWorkstreamName,
 	renameWorkstream,
+	workstreamNamedByUser,
 } from '$shared/repositories/repositories.platform';
 import { chatName, isPlaceholderChatName, namerTask } from '../../domain/chat-names';
 import { userTurn } from '../runs.repository';
@@ -116,7 +117,8 @@ export class ChatNamer {
 			workstreamFromMessage?.sessionId === sessionId ? workstreamFromMessage : undefined;
 		const namesChat = isPlaceholderChatName(chat) || (refines && chatFromMessage?.name === chat);
 		const namesWorkstream =
-			isPlaceholderWorkstreamName(workstream) || (refines && fromMessage?.name === workstream);
+			!workstreamNamedByUser(this.#db, workstreamId) &&
+			(isPlaceholderWorkstreamName(workstream) || (refines && fromMessage?.name === workstream));
 		if (reply !== null) {
 			this.#fromMessage.delete(sessionId);
 			if (fromMessage) this.#workstreamsFromMessage.delete(workstreamId);
@@ -138,7 +140,8 @@ export class ChatNamer {
 	}
 
 	#renameWorkstream(workstreamId: string, before: string, name: string): string | null {
-		if ((getWorkstream(this.#db, workstreamId)?.name ?? '') !== before) return null;
+		const current = getWorkstream(this.#db, workstreamId)?.name ?? '';
+		if (current !== before || workstreamNamedByUser(this.#db, workstreamId)) return null;
 		const named = renameWorkstream(this.#db, workstreamId, name);
 		if (named !== null && named !== before) this.#renamed.workstream(workstreamId, named);
 		return named;

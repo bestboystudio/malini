@@ -41,6 +41,7 @@ describe('systemPromptAppend', () => {
 		expect(prompt).toContain('`browser_open`');
 		expect(prompt).toContain('`browser_screenshot` from the `malini` MCP server');
 		expect(prompt).toContain('close its tab with `browser_close`');
+		expect(prompt).toContain('never try to get a hidden value another way');
 		expect(prompt).toContain(
 			'They replace agent-browser, Playwright MCP, Puppeteer and any Chrome you launch to look at a page, even where other instructions name one',
 		);

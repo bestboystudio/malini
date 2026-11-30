@@ -8,8 +8,9 @@ import { addBrowserTabCommand } from '../commands/add-browser-tab.command';
 export { revealOpenedBrowserHook };
 
 function revealOpenedBrowserHook(): () => void {
-	return browserService.onTabOpened((tab) => {
-		addBrowserTabCommand(tab);
+	return browserService.onTabOpened(({ openerTabId, background, ...tab }) => {
+		addBrowserTabCommand(tab, openerTabId ?? undefined);
+		if (background) return;
 		const panel = browserTabsAggregate.find(tab)?.panel ?? tab.tabId;
 		inspectorPanelCommands.reveal(tab.workstreamId, browserTabPanelId(panel));
 	});

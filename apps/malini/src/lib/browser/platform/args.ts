@@ -1,6 +1,8 @@
 import {
 	browserProfileName,
+	pageSite,
 	type BrowserBounds,
+	type BrowserPageColors,
 	type BrowserPickArgs,
 	type BrowserTabArgs,
 } from '$contract/browser';
@@ -127,6 +129,49 @@ export function readUrl(args: unknown): string {
 	if (typeof value !== 'string')
 		throw new BrowserError('invalid-argument', 'invalid args: `url` must be a string');
 	return value;
+}
+
+export function readPageColors(args: unknown): BrowserPageColors | null {
+	const colors = field(args, 'colors');
+	if (colors === null) return null;
+	const background = field(colors, 'background');
+	const text = field(colors, 'text');
+	if (!isHexColor(background) || !isHexColor(text)) {
+		throw new BrowserError(
+			'invalid-argument',
+			'invalid args: `colors` must be null or hold `background` and `text` as #rrggbb',
+		);
+	}
+	return { background, text };
+}
+
+export function readDarkPageSite(args: unknown): string {
+	const site = field(args, 'site');
+	if (typeof site !== 'string' || pageSite(site) !== site) {
+		throw new BrowserError(
+			'invalid-argument',
+			'invalid args: `site` must be an http or https origin',
+		);
+	}
+	return site;
+}
+
+export function readDark(args: unknown): boolean {
+	const dark = field(args, 'dark');
+	if (typeof dark !== 'boolean')
+		throw new BrowserError('invalid-argument', 'invalid args: `dark` must be a boolean');
+	return dark;
+}
+
+export function readHides(args: unknown): boolean {
+	const hides = field(args, 'hides');
+	if (typeof hides !== 'boolean')
+		throw new BrowserError('invalid-argument', 'invalid args: `hides` must be a boolean');
+	return hides;
+}
+
+function isHexColor(value: unknown): value is string {
+	return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
 }
 
 function field(args: unknown, key: string): unknown {

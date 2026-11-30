@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BrowserResizeRequest, BrowserState } from '$contract/browser';
+import type { BrowserResizeRequest, BrowserState, BrowserTabOpened } from '$contract/browser';
 import { BrowserDialogOpen } from '../browser.platform';
 import { FULL_PAGE_MAX_HEIGHT, PREVIEW_LONG_EDGE } from './automation';
 import type { PageContents, PageDialog, PageEvents, PageImage, PageView, Rectangle } from './page';
@@ -93,6 +93,10 @@ class FakeImage implements PageImage {
 
 	toJPEG(quality: number): Buffer {
 		return Buffer.from(`jpeg ${this.width}x${this.height} q${quality}`);
+	}
+
+	toBitmap(): Buffer {
+		return Buffer.alloc(this.width * this.height * 4);
 	}
 }
 
@@ -250,7 +254,6 @@ class FakeContents implements PageContents {
 }
 
 class FakeView implements PageView<FakeWindow> {
-	readonly contents = new FakeContents();
 	readonly bounds: Rectangle[] = [];
 	readonly placements: Array<readonly [FakeWindow, 'front' | 'back']> = [];
 	readonly removedFrom: FakeWindow[] = [];
@@ -258,7 +261,10 @@ class FakeView implements PageView<FakeWindow> {
 	radius: number | null = null;
 	closed = false;
 
-	constructor(readonly events: PageEvents) {}
+	constructor(
+		readonly events: PageEvents,
+		readonly contents: FakeContents = new FakeContents(),
+	) {}
 
 	setBounds(bounds: Rectangle): void {
 		this.bounds.push(bounds);
@@ -286,6 +292,7 @@ class FakeView implements PageView<FakeWindow> {
 }
 
 const TAB = { workstreamId: 'ws-1', tabId: 'tab-1' } as const;
+const OPENED = { ...TAB, openerTabId: null, background: false } as const;
 const PICK = {
 	...TAB,
 	provider: 'claude',
@@ -324,7 +331,7 @@ function setup(zoom = 1) {
 	let window: FakeWindow | null = new FakeWindow(zoom);
 	const views: FakeView[] = [];
 	const states: BrowserState[] = [];
-	const opened: unknown[] = [];
+	const opened: BrowserTabOpened[] = [];
 	const profiles: string[] = [];
 	const closed: unknown[] = [];
 	const resizes: BrowserResizeRequest[] = [];
@@ -334,14 +341,17 @@ function setup(zoom = 1) {
 	const browser = new BrowserViews<FakeWindow>({
 		getMainWindow: () => window,
 		onScreen: (shown) => shown.onScreen,
-		createView: (events, profile) => {
-			const view = new FakeView(events);
+		createView: (events, profile, guest) => {
+			const view = new FakeView(events, guest instanceof FakeContents ? guest : undefined);
 			views.push(view);
 			profiles.push(profile);
 			return view;
 		},
 		imageFromPng: (png) =>
 			png.equals(CDP_PNG) ? new FakeImage(2_560, 6_000) : new FakeImage(0, 0),
+		imageFromBitmap: (_bitmap, size) => new FakeImage(size.width, size.height),
+		hidesPersonalData: () => false,
+		personalValues: () => [],
 		watchRendererReset: (watched, reset) => {
 			if (resets.has(watched)) throw new Error('watched the same window twice');
 			resets.set(watched, reset);
@@ -568,9 +578,9 @@ describe('BrowserViews', () => {
 			title: 'Title of http://localhost:5173/',
 		});
 		expect(viewAt(0).contents.loads).toEqual(['http://localhost:5173/']);
-		expect(opened).toEqual([TAB]);
+		expect(opened).toEqual([OPENED]);
 		await browser.open(TAB, 'localhost:5173/next');
-		expect(opened).toEqual([TAB]);
+		expect(opened).toEqual([OPENED]);
 	});
 
 	it('loads a tab in the profile its page asks for, keeps it there for the agent, and swaps the page when the profile changes', async () => {
@@ -601,7 +611,7 @@ describe('BrowserViews', () => {
 		await expect(browser.open(TAB, 'https://nowhere.example')).rejects.toThrow(
 			'ERR_NAME_NOT_RESOLVED',
 		);
-		expect(opened).toEqual([TAB]);
+		expect(opened).toEqual([OPENED]);
 	});
 
 	it('closes the agent tab only after the page it is opening, then opens a fresh one', async () => {
@@ -612,7 +622,7 @@ describe('BrowserViews', () => {
 
 		const opening = browser.open(TAB, 'https://example.com');
 		const closing = browser.close(TAB);
-		await expect.poll(() => opened).toEqual([TAB]);
+		await expect.poll(() => opened).toEqual([OPENED]);
 		expect(viewAt(0).closed).toBe(false);
 		expect(closed).toEqual([]);
 
@@ -625,7 +635,7 @@ describe('BrowserViews', () => {
 
 		await browser.open(TAB, 'https://example.com/next');
 		expect(views).toHaveLength(2);
-		expect(opened).toEqual([TAB, TAB]);
+		expect(opened).toEqual([OPENED, OPENED]);
 	});
 
 	it('tells malini a tab closed even when it has no page for it', async () => {
@@ -635,6 +645,77 @@ describe('BrowserViews', () => {
 
 		expect(views).toHaveLength(0);
 		expect(closed).toEqual([TAB]);
+	});
+
+	it('opens a link a page asks for in a new tab of the same profile, behind the page', () => {
+		const { browser, views, viewAt, opened, profiles } = setup();
+		browser.navigate(TAB, 'https://example.com', 'column-1');
+		browser.show(TAB, { x: 10, y: 20, width: 300, height: 400 });
+
+		viewAt(0).events.openTab({ url: 'https://example.com/next', background: true });
+
+		expect(views).toHaveLength(2);
+		expect(profiles).toEqual(['column-1', 'column-1']);
+		expect(viewAt(1).contents.loads).toEqual(['https://example.com/next']);
+		expect(viewAt(1).bounds.at(-1)).toEqual({ x: 10, y: 20, width: 300, height: 400 });
+		expect(viewAt(1).placements.map(([, layer]) => layer)).toEqual(['back']);
+		expect(opened).toEqual([
+			{ workstreamId: 'ws-1', tabId: expect.any(String), openerTabId: 'tab-1', background: true },
+		]);
+		const [tab] = opened;
+		if (!tab) throw new Error('no tab opened');
+		expect(browser.state(tab).url).toBe('https://example.com/next');
+	});
+
+	it('adopts the page a window.open made, so the popup keeps its opener', () => {
+		const { browser, viewAt, opened } = setup();
+		browser.navigate(TAB, 'https://example.com');
+		const popup = new FakeContents();
+
+		viewAt(0).events.openTab({
+			url: 'https://example.com/sign-in',
+			background: false,
+			guest: popup,
+		});
+
+		expect(viewAt(1).contents).toBe(popup);
+		expect(popup.loads).toEqual([]);
+		const [tab] = opened;
+		if (!tab) throw new Error('no tab opened');
+		expect(tab.background).toBe(false);
+		expect(browser.state(tab).url).toBe('https://example.com/sign-in');
+	});
+
+	it('tells the page an agent acts on it only during the agent turn', async () => {
+		const { browser, viewAt } = setup();
+		browser.show(TAB, { x: 0, y: 0, width: 10, height: 10 });
+		let land = (): void => undefined;
+		viewAt(0).contents.nextLoad = new Promise((resolve) => (land = resolve));
+
+		const opening = browser.open(TAB, 'https://example.com');
+		await expect.poll(() => viewAt(0).events.agentActs()).toBe(true);
+		land();
+		await opening;
+
+		expect(viewAt(0).events.agentActs()).toBe(false);
+	});
+
+	it('takes a tab out once its page closes itself, and only once', () => {
+		const { browser, viewAt, opened, closed } = setup();
+		browser.navigate(TAB, 'https://example.com');
+		viewAt(0).events.openTab({ url: 'https://example.com/popup', background: false });
+		const [tab] = opened;
+		if (!tab) throw new Error('no tab opened');
+
+		viewAt(1).events.closed();
+		viewAt(1).events.closed();
+
+		expect(closed).toEqual([{ workstreamId: 'ws-1', tabId: tab.tabId }]);
+		expect(viewAt(1).closed).toBe(true);
+		expect(browser.state(tab).url).toBe('');
+		browser.destroy(TAB);
+		viewAt(0).events.closed();
+		expect(closed).toHaveLength(1);
 	});
 
 	it('opens a file from the worktree as a page of its own workstream', async () => {
@@ -1389,7 +1470,7 @@ describe('BrowserViews', () => {
 		const { browser, opened, viewAt } = setup();
 		await browser.open(TAB, 'about:blank');
 		await browser.open(TAB, 'about:blank');
-		expect(opened).toEqual([TAB]);
+		expect(opened).toEqual([OPENED]);
 		await expect(browser.screenshot(TAB, worktree, VISIBLE)).resolves.toMatchObject({
 			url: 'about:blank',
 		});

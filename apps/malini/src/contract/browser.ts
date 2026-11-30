@@ -28,6 +28,9 @@ export type BrowserBounds = Readonly<{ x: number; y: number; width: number; heig
 
 export type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;
 
+export type BrowserTabOpened = BrowserTabArgs &
+	Readonly<{ openerTabId: string | null; background: boolean }>;
+
 export const DEFAULT_BROWSER_PROFILE = 'default';
 
 const MAX_PROFILE_NAME = 32;
@@ -97,3 +100,30 @@ export type BrowserNavigateArgs = BrowserTabArgs & Readonly<{ url: string; profi
 export type BrowserResizeRequest = BrowserTabArgs & Readonly<{ requestId: string; width: number }>;
 
 export type BrowserResizedArgs = Readonly<{ requestId: string }>;
+
+export const DARK_PAGE_CHANNEL = 'malini:dark-page';
+
+export const DARK_PAGE_RESOURCE_CHANNEL = 'malini:dark-page-resource';
+
+export type BrowserPageResource = Readonly<{ type: string; body: Uint8Array }>;
+
+export type BrowserPageColors = Readonly<{ background: string; text: string }>;
+
+export type BrowserPageColorsArgs = Readonly<{ colors: BrowserPageColors | null }>;
+
+export type BrowserDarkPageArgs = Readonly<{ site: string }>;
+
+export type BrowserSetDarkPageArgs = BrowserDarkPageArgs & Readonly<{ dark: boolean }>;
+
+export type BrowserSiteArgs = Readonly<{ site: string }>;
+
+export type BrowserSetHidesPersonalDataArgs = BrowserSiteArgs & Readonly<{ hides: boolean }>;
+
+export function pageSite(url: string): string | null {
+	try {
+		const { protocol, origin } = new URL(url);
+		return protocol === 'http:' || protocol === 'https:' ? origin : null;
+	} catch {
+		return null;
+	}
+}

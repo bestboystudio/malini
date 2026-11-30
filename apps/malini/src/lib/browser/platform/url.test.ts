@@ -4,6 +4,7 @@ import {
 	isAllowedUrl,
 	isFileAddress,
 	isLocalUrl,
+	isPrivateSite,
 	normalizeBrowserUrl,
 	worktreeFileUrl,
 } from './url';
@@ -107,4 +108,29 @@ describe('isLocalUrl', () => {
 		expect(isLocalUrl('https://example.com/')).toBe(false);
 		expect(isLocalUrl('malini-worktree://ws-1/')).toBe(false);
 	});
+});
+
+describe('isPrivateSite', () => {
+	it.each([
+		['http://localhost:5173/'],
+		['http://app.localhost/'],
+		['http://printer.local/'],
+		['http://nas.home.arpa/'],
+		['http://devbox/'],
+		['http://192.168.1.20:3000/'],
+		['http://10.0.0.5/'],
+		['http://172.20.0.2/'],
+		['http://127.0.0.1:8080/'],
+		['http://[::1]:3000/'],
+		['malini-worktree://ws-1/index.html'],
+	])('keeps %s private', (url) => {
+		expect(isPrivateSite(url)).toBe(true);
+	});
+
+	it.each([['https://example.com/'], ['http://8.8.8.8/'], ['http://172.32.0.1/'], ['not a url']])(
+		'treats %s as a web site',
+		(url) => {
+			expect(isPrivateSite(url)).toBe(false);
+		},
+	);
 });

@@ -94,6 +94,7 @@ export interface BrowserAutomation {
 		readonly previewPath: string;
 		readonly url: string;
 		readonly pageHeight?: number;
+		readonly hidden?: number;
 	}>;
 	click(tab: BrowserTabArgs, selector: string): Promise<BrowserPageInfo>;
 	hover(tab: BrowserTabArgs, selector: string): Promise<BrowserPageInfo>;
@@ -212,9 +213,13 @@ export async function answerBrowserRequest(
 					shot.pageHeight === undefined
 						? ''
 						: ` The page is ${shot.pageHeight}px tall, more than one screenshot holds, so it shows the top part. Pass the selector of an element further down for the rest.`;
+				const hidden =
+					shot.hidden === undefined
+						? ''
+						: ` Gray boxes cover the personal data on it, hidden by the user's choice.`;
 				return {
 					ok: true,
-					text: `Screenshot of ${shot.url} saved to ${shot.path}.${cut} Embed it in your report as ![what it shows](${shot.path}).`,
+					text: `Screenshot of ${shot.url} saved to ${shot.path}.${cut}${hidden} Embed it in your report as ![what it shows](${shot.path}).`,
 					imagePath: shot.previewPath,
 				};
 			}

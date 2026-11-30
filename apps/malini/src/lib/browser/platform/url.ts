@@ -9,6 +9,11 @@ export const BLANK_PAGE = 'about:blank';
 const SCHEME = /^[a-z][a-z\d+.-]*:(?!\d)/i;
 const PORT = /:\d+$/;
 const LOCAL_HOST = /^(?:localhost|.+\.localhost|\[[\da-f:.]+\]|\d{1,3}(?:\.\d{1,3}){3})$/i;
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/u;
+const PRIVATE_SUFFIX = /\.(?:localhost|local|lan|internal|home\.arpa|test)$/iu;
+const PRIVATE_IPV4 =
+	/^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|0\.0\.0\.0$)/u;
+const PRIVATE_IPV6 = /^\[(?:::1|f[cd][\da-f]{0,2}:|fe[89ab][\da-f]?:)/iu;
 const FILE_ADDRESS = /^(?:file:|\.{0,2}\/)/i;
 const PATH_QUERY_HASH = /^([^?#]*)(\?[^#]*)?(#.*)?$/su;
 const WORKTREE_PROTOCOL = `${BROWSER_WORKTREE_SCHEME}:`;
@@ -30,6 +35,24 @@ export function isAllowedNavigation(from: string, to: string): boolean {
 
 export function isLocalUrl(url: string): boolean {
 	return LOCAL_HOST.test(new URL(url).hostname);
+}
+
+export function isPrivateSite(url: string): boolean {
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		return false;
+	}
+	if (parsed.protocol === WORKTREE_PROTOCOL) return true;
+	const host = parsed.hostname.toLowerCase();
+	return (
+		host === 'localhost' ||
+		!host.includes('.') ||
+		PRIVATE_SUFFIX.test(host) ||
+		(IPV4.test(host) && PRIVATE_IPV4.test(host)) ||
+		PRIVATE_IPV6.test(host)
+	);
 }
 
 export function isFileAddress(input: string): boolean {

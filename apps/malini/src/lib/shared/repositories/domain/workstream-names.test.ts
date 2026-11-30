@@ -4,6 +4,7 @@ import {
 	displayWorkstreamName,
 	isPlaceholderWorkstreamName,
 	takenWorkstreamNames,
+	typedWorkstreamName,
 	uniqueWorkstreamName,
 } from '$shared/repositories/domain/workstream-names';
 
@@ -109,5 +110,19 @@ describe('isPlaceholderWorkstreamName', () => {
 				isPlaceholderWorkstreamName,
 			),
 		).toBe(false);
+	});
+});
+
+describe('typedWorkstreamName', () => {
+	it('keeps a typed name trimmed, with control characters as spaces, and refuses a blank or overlong one', () => {
+		expect(typedWorkstreamName('  Buffer application ')).toBe('Buffer application');
+		expect(typedWorkstreamName('Buffer\napplication')).toBe('Buffer application');
+		expect(typedWorkstreamName('é'.repeat(80))).toBe('é'.repeat(80));
+		expect(['', '   ', '\n\t', 'x'.repeat(81)].map(typedWorkstreamName)).toEqual([
+			null,
+			null,
+			null,
+			null,
+		]);
 	});
 });

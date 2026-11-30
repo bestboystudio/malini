@@ -528,12 +528,12 @@ export const EVENT_CATALOG: { readonly [C in EventChannel]: EventCatalogEntry<C>
 	},
 	'browser:tab-opened': {
 		description:
-			'Fires when a new browser tab opens in a workstream, for example when an agent opens a page.',
-		facts: ['workstreamId', 'tabId'],
+			'Fires when a new browser tab opens in a workstream: when an agent opens a page, or when a page opens a link or a window in a new tab, with the tab it opened from and whether it opened in the background.',
+		facts: ['workstreamId', 'tabId', 'openerTabId', 'background'],
 	},
 	'browser:tab-closed': {
 		description:
-			'Fires when an agent closes the browser tab it opened in a workstream; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay.',
+			'Fires when an agent closes the browser tab it opened in a workstream, or a page closes its own tab, as a sign-in window does once it is done; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay when an agent closes its own.',
 		facts: ['workstreamId', 'tabId'],
 	},
 	'browser:resize-requested': {
@@ -546,6 +546,12 @@ export const EVENT_CATALOG: { readonly [C in EventChannel]: EventCatalogEntry<C>
 			'Fires when you open the thread behind a pin on a page in the browser, with its workstream and chat; Malini shows that chat in a tab of its own. Malini does not keep it in its event log.',
 		logged: false,
 		facts: ['workstreamId', 'sessionId'],
+	},
+	'browser:autofill-offered': {
+		description:
+			'Fires when you submit a form in a browser tab with contact details that differ from the ones Malini keeps for you, so Malini can ask above the page whether to save them. It carries only the tab and the offer, never the details. Malini does not keep it in its event log.',
+		logged: false,
+		facts: ['workstreamId', 'tabId'],
 	},
 	'extensions:file-open-requested': {
 		description:

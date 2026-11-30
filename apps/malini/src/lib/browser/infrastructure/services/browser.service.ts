@@ -4,6 +4,7 @@ import type {
 	BrowserResizeRequest,
 	BrowserState,
 	BrowserTabArgs,
+	BrowserTabOpened,
 	BrowserThreadOpened,
 	BrowserThreadStarted,
 } from '$contract/browser';
@@ -26,7 +27,7 @@ class BrowserService {
 		return onPlatformEvent(BROWSER_STATE_CHANGED_CHANNEL, listener);
 	}
 
-	onTabOpened(listener: (tab: BrowserTabArgs) => void): () => void {
+	onTabOpened(listener: (tab: BrowserTabOpened) => void): () => void {
 		return onPlatformEvent(BROWSER_TAB_OPENED_CHANNEL, listener);
 	}
 

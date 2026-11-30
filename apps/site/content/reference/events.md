@@ -1390,19 +1390,22 @@ type BrowserState = Readonly<{
 
 ## `browser:tab-opened`
 
-Fires when a new browser tab opens in a workstream, for example when an agent opens a page.
+Fires when a new browser tab opens in a workstream: when an agent opens a page, or when a page opens a link or a window in a new tab, with the tab it opened from and whether it opened in the background.
 
-An automation sees: `workstreamId`, `tabId`
+An automation sees: `workstreamId`, `tabId`, `openerTabId`, `background`
 
-Payload: `BrowserTabArgs`
+Payload: `BrowserTabOpened`
 
 ```ts
 type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;
+
+type BrowserTabOpened = BrowserTabArgs &
+	Readonly<{ openerTabId: string | null; background: boolean }>;
 ```
 
 ## `browser:tab-closed`
 
-Fires when an agent closes the browser tab it opened in a workstream; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay.
+Fires when an agent closes the browser tab it opened in a workstream, or a page closes its own tab, as a sign-in window does once it is done; Malini takes the tab out of the inspector and closes its page. Tabs you opened stay when an agent closes its own.
 
 An automation sees: `workstreamId`, `tabId`
 
@@ -1436,6 +1439,20 @@ Payload: `BrowserThreadOpened`
 
 ```ts
 type BrowserThreadOpened = Readonly<{ workstreamId: string; sessionId: string }>;
+```
+
+## `browser:autofill-offered`
+
+Fires when you submit a form in a browser tab with contact details that differ from the ones Malini keeps for you, so Malini can ask above the page whether to save them. It carries only the tab and the offer, never the details. Malini does not keep it in its event log.
+
+An automation sees: `workstreamId`, `tabId`
+
+Payload: `AutofillOffered`
+
+```ts
+type BrowserTabArgs = Readonly<{ workstreamId: string; tabId: string }>;
+
+type AutofillOffered = BrowserTabArgs & Readonly<{ offerId: string }>;
 ```
 
 ## `extensions:file-open-requested`

@@ -7,11 +7,16 @@
 	import { BusyIcon, Icon } from '$hyper-ui/icons';
 	import { overlaySuppression } from '$hyper-ui/overlay';
 	import { variantChoices } from '$shared/variants/variant-choices.store.svelte';
+	import { pageSite } from '$contract/browser';
 
 	import { cancelElementPickCommand } from '../application/commands/cancel-element-pick.command';
 	import { goBackBrowserCommand } from '../application/commands/go-back-browser.command';
 	import { goForwardBrowserCommand } from '../application/commands/go-forward-browser.command';
 	import { loadBrowserStateCommand } from '../application/commands/load-browser-state.command';
+	import { loadDarkPageCommand } from '../application/commands/load-dark-page.command';
+	import { loadPersonalDataCommand } from '../application/commands/load-personal-data.command';
+	import { togglePersonalDataCommand } from '../application/commands/toggle-personal-data.command';
+	import { toggleDarkPageCommand } from '../application/commands/toggle-dark-page.command';
 	import { navigateBrowserCommand } from '../application/commands/navigate-browser.command';
 	import { openBrowserPageExternallyCommand } from '../application/commands/open-browser-page-externally.command';
 	import { pictureBrowserPageCommand } from '../application/commands/picture-browser-page.command';
@@ -25,6 +30,8 @@
 	import { browserPickingQuery } from '../application/queries/browser-picking.query.svelte';
 	import { browserSnapshotQuery } from '../application/queries/browser-snapshot.query.svelte';
 	import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
+	import { darkPageQuery } from '../application/queries/dark-page.query.svelte';
+	import { personalDataQuery } from '../application/queries/personal-data.query.svelte';
 	import { browserAddressLabel } from '../domain/browser-address';
 	import { browserTabKey, browserTabLabel } from '../domain/browser-tab';
 	import {
@@ -41,6 +48,7 @@
 		type OfferedVariants,
 		type VariantPage,
 	} from '../domain/variant-pages';
+	import AutofillOffer from './AutofillOffer.svelte';
 
 	interface Props {
 		workstreamId: string;
@@ -66,6 +74,11 @@
 	const shownUrl = $derived(browserAddressLabel(url));
 	const hasPage = $derived(url !== '');
 	const failure = $derived(browser?.failure ?? null);
+	const site = $derived(pageSite(url));
+	const darkPage = $derived(site && failure === null ? darkPageQuery.data(site) : null);
+	const hidesPersonalData = $derived(
+		site && failure === null ? personalDataQuery.data(site) : null,
+	);
 	const settledUrl = $derived(browser && !browser.loading && failure === null ? url : '');
 	const variants = $derived(isWorktreePage(url) ? offered.data(workstreamId) : NO_VARIANTS);
 	const switcher = $derived(variantSwitcher(url, workstreamId, variants));
@@ -82,6 +95,14 @@
 
 	$effect(() => {
 		if (settledUrl) pictureBrowserPageCommand(tab);
+	});
+
+	$effect(() => {
+		if (site) loadDarkPageCommand(site);
+	});
+
+	$effect(() => {
+		if (site) loadPersonalDataCommand(site);
 	});
 
 	$effect(() => {
@@ -275,6 +296,40 @@
 				<Icon name="pick-element" size={14} />
 			</IconButton>
 		</Tooltip>
+		{#if site && darkPage !== null}
+			<Tooltip
+				content="Dark pages on {new URL(site).host}"
+				placement="top"
+				class="shrink-0 @max-sm/toolbar:hidden"
+			>
+				<IconButton
+					ariaLabel="Dark pages"
+					variant="ghost"
+					size="md"
+					ariaPressed={darkPage}
+					onclick={() => toggleDarkPageCommand(site)}
+				>
+					<Icon name={darkPage ? 'contrast' : 'sun'} size={14} />
+				</IconButton>
+			</Tooltip>
+		{/if}
+		{#if site && hidesPersonalData !== null}
+			<Tooltip
+				content="Hide personal data from agents on {new URL(site).host}"
+				placement="top"
+				class="shrink-0 @max-sm/toolbar:hidden"
+			>
+				<IconButton
+					ariaLabel="Hide personal data from agents"
+					variant="ghost"
+					size="md"
+					ariaPressed={hidesPersonalData}
+					onclick={() => togglePersonalDataCommand(site)}
+				>
+					<Icon name={hidesPersonalData ? 'eye-off' : 'eye'} size={14} />
+				</IconButton>
+			</Tooltip>
+		{/if}
 		<Tooltip content="Open in your browser" placement="top" class="shrink-0 @max-sm/toolbar:hidden">
 			<IconButton
 				ariaLabel="Open in your browser"
@@ -294,6 +349,8 @@
 			</Tooltip>
 		{/if}
 	</div>
+
+	<AutofillOffer {tabKey} {column} />
 
 	<div
 		{@attach followViewport}

@@ -63,7 +63,9 @@ export {
 	mergedPullRequestOf,
 	recordMergedPullRequest,
 	renameWorkstream,
+	renameWorkstreamByUser,
 	workstreamAwaitsName,
+	workstreamNamedByUser,
 	upsertWorkstream,
 	upsertWorkstreamBundle,
 } from './platform/workstreams.repository';

@@ -30,6 +30,7 @@ import {
 	mergedPullRequest,
 	playDocsScenes,
 	pullRequestUrl,
+	rename as renameWorkstream,
 	sendPrompt,
 	sessionSummaries,
 	shipOf,
@@ -358,6 +359,8 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 		PROJECTS.find((project) => project.remoteUrl === repoUrl)?.id ?? '',
 	'repositories.read-base-branch': () => 'main',
 	'repositories.create-workstream': (args) => createWorkstream(args),
+	'repositories.rename-workstream': ({ workstreamId, name }) =>
+		renameWorkstream(emit, workstreamId, name),
 	'repositories.sync-workstream-base': () => 'current',
 	'repositories.provision-dependencies': () => ({ status: 'succeeded' }),
 	'repositories.list-archived-workstreams': () => [],

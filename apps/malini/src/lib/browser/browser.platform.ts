@@ -12,6 +12,7 @@ export interface BrowserScreenshotFile {
 	readonly previewPath: string;
 	readonly url: string;
 	readonly pageHeight?: number;
+	readonly hidden?: number;
 }
 
 export interface BrowserScreenshotPart {
@@ -77,6 +78,7 @@ const BROWSER_ERROR_VERDICTS = {
 	'script-threw': 'expected',
 	'page-unresponsive': 'expected',
 	'window-hidden': 'expected',
+	'keychain-locked': 'expected',
 	'resize-failed': 'bug',
 	'empty-capture': 'bug',
 	'bad-answer': 'bug',

@@ -58,6 +58,7 @@ export const GLYPHS = {
 		'M2.25 3.5V2.25H3.5M6 2.25h1M9.5 2.25h1.25V3.5M2.25 6v1M2.25 9.5v1.25H3.5M6.75 6.75 13.5 9.25 10.5 10.5 9.25 13.5Z',
 	alert: 'M8 4.25v4.5M8 11.5h.01',
 	chat: 'M13.25 9.75a2 2 0 0 1-2 2H5.5l-2.75 2v-9a2 2 0 0 1 2-2h6.5a2 2 0 0 1 2 2Z',
+	user: 'M5.5 4.75a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM3.75 13.25v-.5a3 3 0 0 1 3-3h2.5a3 3 0 0 1 3 3v.5',
 } as const;
 
 export const SYSTEM_FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif`;
