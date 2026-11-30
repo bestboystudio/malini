@@ -9,7 +9,7 @@ export const TOUR_PAGE_URL = 'http://localhost:5173/';
 export const TOUR_FEEDBACK =
 	'Too loud next to Privacy and Terms. Use the same muted gray, underline it only on hover, and keep it on their baseline on a phone.';
 
-export const TOUR_THREAD_REPORT = [
+export const TOUR_PICK_REPORT = [
 	'- Changed: the Changelog link uses the footer’s muted gray and underlines on hover',
 	'- Verified: it sits on the Privacy and Terms baseline at 375px and at 1280px',
 	'',

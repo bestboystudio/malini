@@ -1,4 +1,4 @@
-import type { AgentElementReference, AgentRunProfile } from './agent';
+import type { AgentElementReference } from './agent';
 
 export const BROWSER_WORKTREE_SCHEME = 'malini-worktree';
 
@@ -62,36 +62,10 @@ export type BrowserState = Readonly<{
 
 export type BrowserScreenshot = Readonly<{ mediaType: 'image/png'; base64: string }>;
 
-export type BrowserElementPrompt = Readonly<{
-	prompt: string;
-	provider: string;
-	model: string;
-	element: AgentElementReference;
+export type BrowserPick = Readonly<{
+	reference: AgentElementReference;
 	screenshot: BrowserScreenshot;
 }>;
-
-export type BrowserPickModel = Readonly<{
-	id: string;
-	label: string;
-	provider: string;
-	providerName: string;
-}>;
-
-export type BrowserPickArgs = BrowserTabArgs &
-	Readonly<{
-		provider: string;
-		model: string;
-		models: readonly BrowserPickModel[];
-		profile: AgentRunProfile;
-	}>;
-
-export type BrowserThreadStarted = Readonly<{
-	sessionId: string;
-	provider: string;
-	model: string;
-}>;
-
-export type BrowserThreadOpened = Readonly<{ workstreamId: string; sessionId: string }>;
 
 export type BrowserShowArgs = BrowserTabArgs & Readonly<{ bounds: BrowserBounds }>;
 

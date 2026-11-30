@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { StagedAgentAttachment } from '$lib/chat/domain/composer-actions';
-import type { AgentElementReference } from '$lib/chat/domain/element-reference';
+import {
+	elementReferenceKey,
+	type AgentElementReference,
+} from '$lib/chat/domain/element-reference';
 import type { AgentTranscriptReference } from '$lib/chat/domain/transcript-reference';
-import { elementChipId } from '$lib/chat/domain/prompt-chip';
 import {
 	describeInlinePromptChip,
 	inlinePromptChipKeys,
@@ -66,7 +68,7 @@ describe('describeInlinePromptChip', () => {
 		});
 
 		const elementChip = describeInlinePromptChip(
-			{ kind: 'element', id: elementChipId(element.url, element.domPath) },
+			{ kind: 'element', id: elementReferenceKey(element) },
 			references,
 		);
 		expect(elementChip.glyph).toBe('⌗');
@@ -126,10 +128,10 @@ describe('referencesOutsidePrompt', () => {
 	});
 
 	it('matches an element by the same key its chip id is built from', () => {
-		const marker = `[[element:${elementChipId(element.url, element.domPath).replaceAll('\n', '%0A')}]]`;
+		const marker = `[[element:${elementReferenceKey(element).replaceAll('\n', '%0A')}]]`;
 		expect(
 			referencesOutsidePrompt(`fix ${marker}`, 'element', [element], (item) =>
-				elementChipId(item.url, item.domPath),
+				elementReferenceKey(item),
 			),
 		).toEqual([]);
 	});

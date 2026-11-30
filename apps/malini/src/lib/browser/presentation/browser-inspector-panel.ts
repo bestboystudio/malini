@@ -3,6 +3,7 @@ import { mount, unmount } from 'svelte';
 import type { InspectorPanel } from '$shared/extensions/inspector-panel';
 
 import { closeBrowserTabsCommand } from '../application/commands/close-browser-tabs.command';
+import type { AddPagePick } from '../application/hooks/pick-element.hook';
 import { splitBrowserPanelCommand } from '../application/commands/split-browser-panel.command';
 import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
 import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
@@ -26,9 +27,10 @@ export function browserTabPanels(
 	workstreamId: string,
 	tabs: readonly BrowserTab[],
 	offered: OfferedVariants,
+	onpick: AddPagePick,
 ): readonly ExtensionPanelRegistration[] {
 	const panels = browserPanels(tabs).map((panel) =>
-		browserPanel(workstreamId, panel, offered, browserColumns(tabs, panel)[0]?.opener),
+		browserPanel(workstreamId, panel, offered, onpick, browserColumns(tabs, panel)[0]?.opener),
 	);
 	const open = new Set(panels.map((panel) => registrationKey(workstreamId, panel.id)));
 	for (const key of registrations.keys()) {
@@ -67,6 +69,7 @@ function browserPanel(
 	workstreamId: string,
 	panel: string,
 	offered: OfferedVariants,
+	onpick: AddPagePick,
 	opener: string | undefined,
 ): BrowserPanelRegistration {
 	const id = browserTabPanelId(panel);
@@ -94,7 +97,10 @@ function browserPanel(
 		component: {
 			workstreamScope: 'context',
 			mount: (target) => {
-				const split = mount(BrowserSplit, { target, props: { workstreamId, panel, offered } });
+				const split = mount(BrowserSplit, {
+					target,
+					props: { workstreamId, panel, offered, onpick },
+				});
 				return { dispose: () => unmount(split) };
 			},
 		},

@@ -74,6 +74,7 @@
 			Record<string, Readonly<{ count: number; ariaLabel: string }> | null | undefined>
 		>;
 		renderIcon?: Snippet<[icon: string, size: number]>;
+		addAction: Readonly<{ label: string; run: () => void }>;
 		panelActions?: readonly InspectorPanelAction[];
 		tabActions?: (panelId: string, shownPanelId: string | null) => readonly InspectorPanelAction[];
 		belowGutter?: Snippet | undefined;
@@ -97,6 +98,7 @@
 		runtimeError = null,
 		panelBadges = {},
 		renderIcon,
+		addAction,
 		panelActions = [],
 		tabActions = () => [],
 		belowGutter,
@@ -137,6 +139,9 @@
 	const presentedPreferences = $derived(panelPresentation.preferences);
 	const visiblePanels = $derived(panelPresentation.visiblePanels);
 	const orderedPanels = $derived(panelPresentation.orderedPanels);
+	const closedPanels = $derived(
+		orderedPanels.filter(({ id }) => presentedPreferences.hidden.includes(id)),
+	);
 	const arrangeable = $derived(orderedPanels.length > 1);
 	const activePanel = $derived(panelPresentation.activePanel);
 	const sharedPanelIds = $derived(
@@ -466,8 +471,18 @@
 		openPanelMenuAt(event, panelId, { x: event.clientX, y: event.clientY, keyboard: false });
 	}
 
+	function menuKey(event: KeyboardEvent): boolean {
+		return event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
+	}
+
+	function openPanelPicker(event: Event): void {
+		event.preventDefault();
+		settingsOpen = false;
+		panelPickerOpen = true;
+	}
+
 	function openPanelMenuByKey(event: KeyboardEvent): void {
-		if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+		if (!menuKey(event)) return;
 		const tab =
 			event.target instanceof HTMLElement
 				? event.target.closest<HTMLElement>('[role="tab"][data-panel-id]')
@@ -916,22 +931,28 @@
 
 				<span class="mr-auto shrink-0" bind:this={panelPickerAnchor}>
 					<Tooltip
-						content="Open inspector panel"
+						content={`${addAction.label}. Right-click for more`}
 						placement="bottom"
 						suppressed={panelPickerOpen}
 						class="size-7 items-center justify-center"
 					>
 						<IconButton
 							bare
-							ariaLabel="Open inspector panel"
+							ariaLabel={addAction.label}
 							ariaHasPopup="menu"
 							ariaExpanded={panelPickerOpen}
+							ariaKeyshortcuts="Shift+F10"
 							disabled={!inspectorInteractive}
 							class="text-fg-tertiary hover:bg-surface-50-selected hover:text-fg-default aria-expanded:bg-surface-50-selected aria-expanded:text-fg-default focus-visible:ring-button-primary/40 relative grid size-5 cursor-pointer place-items-center rounded-sm outline-none before:absolute before:-inset-1 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-30"
 							data-testid="extension-inspector-add"
 							onclick={() => {
 								settingsOpen = false;
-								panelPickerOpen = !panelPickerOpen;
+								panelPickerOpen = false;
+								addAction.run();
+							}}
+							oncontextmenu={openPanelPicker}
+							onkeydown={(event) => {
+								if (menuKey(event)) openPanelPicker(event);
 							}}
 						>
 							<Icon name="plus" size={14} />
@@ -991,19 +1012,15 @@
 				panelClass="w-60 rounded-xl border-[0.5px] border-surface-elevated-border bg-surface-elevated p-1"
 			>
 				<div class="text-fg-tertiary px-2 py-1.5 text-xs">Open panel</div>
-				{#each orderedPanels as panel (panel.id)}
-					{@const isOpen = !presentedPreferences.hidden.includes(panel.id)}
-					{@const isSelected = panel.id === presentedPreferences.activeId}
+				{#each closedPanels as panel (panel.id)}
 					<DropdownItem
 						role="menuitem"
 						closeOnSelect={false}
 						focusOnHover={false}
-						aria-label={`${isOpen ? 'Select' : 'Open'} ${panel.label}`}
+						aria-label={`Open ${panel.label}`}
 						data-testid="extension-inspector-picker-item"
-						data-navigation-local-target={isSelected ? undefined : 'extension-inspector-panel'}
-						data-navigation-path-id={isOpen
-							? 'expected-path:extension-inspector.select-panel'
-							: 'expected-path:extension-inspector.open-panel'}
+						data-navigation-local-target="extension-inspector-panel"
+						data-navigation-path-id="expected-path:extension-inspector.open-panel"
 						data-navigation-target-workstream-id={workstreamId}
 						data-navigation-panel-id={panel.id}
 						data-panel-id={panel.id}
@@ -1019,15 +1036,9 @@
 								/>{/if}
 						</span>
 						<span class="min-w-0 flex-1 truncate">{panel.label}</span>
-						{#if isSelected}
-							<span class="text-fg-default" aria-label="Selected">
-								<Icon name="check" size={11} />
-							</span>
-						{:else if !isOpen}
-							<span class="text-fg-tertiary" aria-label="Closed">
-								<Icon name="plus" size={11} />
-							</span>
-						{/if}
+						<span class="text-fg-tertiary" aria-hidden="true">
+							<Icon name="plus" size={11} />
+						</span>
 					</DropdownItem>
 				{/each}
 				{#each panelActions as action (action.id)}

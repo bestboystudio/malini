@@ -7,32 +7,50 @@ export type AgentElementRect = Readonly<{
 
 export type AgentElementReference = Readonly<{
 	url: string;
-	domPath: string;
 	rect: AgentElementRect;
-	html: string;
+	domPath?: string;
+	html?: string;
+	text?: string;
 	source?: string;
+	comment?: string;
+	screenshot?: string;
 }>;
 
 export const MAX_ELEMENT_REFERENCES = 5;
 
-export function elementReferenceChipLines(
-	reference: AgentElementReference,
-): readonly [string, string, string] {
+const LINE_BREAK = /[\n\r\0]/u;
+
+export function elementReferenceChipLines(reference: AgentElementReference): readonly string[] {
 	const { top, left, width, height } = reference.rect;
+	const place = reference.source ? `Source: ${reference.source}` : reference.domPath;
 	return [
-		reference.source ? `Source: ${reference.source}` : `DOM Path: ${reference.domPath}`,
-		`Position: top=${cssPixels(top)}, left=${cssPixels(left)}, width=${cssPixels(width)}, height=${cssPixels(height)}`,
-		`HTML Element: ${reference.html}`,
+		...(place ? [place] : []),
+		`Box: top=${cssPixels(top)}, left=${cssPixels(left)}, width=${cssPixels(width)}, height=${cssPixels(height)}`,
+		...(reference.comment ? [`Comment: ${reference.comment}`] : []),
 	];
 }
 
-export function elementReferenceLabel(reference: AgentElementReference): string {
+export function elementReferenceName(reference: AgentElementReference): string {
+	if (reference.domPath === undefined) {
+		return `Area ${Math.round(reference.rect.width)} × ${Math.round(reference.rect.height)}`;
+	}
 	const leaf = reference.domPath.split('>').at(-1)?.trim();
 	return leaf || reference.url;
 }
 
+export function elementReferenceLabel(reference: AgentElementReference): string {
+	const name = elementReferenceName(reference);
+	return reference.comment ? `${name} · ${reference.comment}` : name;
+}
+
+export function elementReferenceLocator(reference: AgentElementReference): string {
+	if (reference.domPath !== undefined) return reference.domPath;
+	const { top, left, width, height } = reference.rect;
+	return `area ${[left, top, width, height].map(Math.round).join(',')}`;
+}
+
 export function elementReferenceKey(reference: AgentElementReference): string {
-	return `${reference.url}\n${reference.domPath}`;
+	return `${reference.url}\n${elementReferenceLocator(reference)}`;
 }
 
 export function sanitizeAgentElementReferences(value: unknown): AgentElementReference[] {
@@ -53,26 +71,41 @@ export function sanitizeAgentElementReferences(value: unknown): AgentElementRefe
 
 function readElementReference(candidate: unknown): AgentElementReference | null {
 	if (!isRecord(candidate)) return null;
-	const { url, domPath, html, rect, source } = candidate;
-	if (typeof url !== 'string' || typeof domPath !== 'string' || typeof html !== 'string') {
-		return null;
-	}
+	const { url, domPath, html, rect } = candidate;
+	if (typeof url !== 'string') return null;
 	const normalizedUrl = url.trim();
-	const normalizedDomPath = domPath.trim();
-	if (!normalizedUrl || !normalizedDomPath || !html.trim()) return null;
-	if (/[\n\r\0]/u.test(normalizedUrl) || /[\n\r\0]/u.test(normalizedDomPath)) return null;
 	const normalizedRect = readElementRect(rect);
-	if (!normalizedRect) return null;
-	const normalizedSource = typeof source === 'string' ? source.trim() : '';
+	if (!normalizedUrl || LINE_BREAK.test(normalizedUrl) || !normalizedRect) return null;
+	const element = readElement(domPath, html);
+	if (element === null) return null;
 	return {
 		url: normalizedUrl,
-		domPath: normalizedDomPath,
 		rect: normalizedRect,
-		html,
-		...(normalizedSource && !/[\n\r\0]/u.test(normalizedSource)
-			? { source: normalizedSource }
+		...element,
+		...optionalLine(candidate, 'text'),
+		...optionalLine(candidate, 'source'),
+		...optionalLine(candidate, 'screenshot'),
+		...(typeof candidate.comment === 'string' && candidate.comment.trim()
+			? { comment: candidate.comment.trim() }
 			: {}),
 	};
+}
+
+function readElement(domPath: unknown, html: unknown): { domPath?: string; html?: string } | null {
+	if (domPath === undefined && html === undefined) return {};
+	if (typeof domPath !== 'string' || typeof html !== 'string') return null;
+	const normalizedDomPath = domPath.trim();
+	if (!normalizedDomPath || !html.trim() || LINE_BREAK.test(normalizedDomPath)) return null;
+	return { domPath: normalizedDomPath, html };
+}
+
+function optionalLine(
+	candidate: Record<string, unknown>,
+	key: 'text' | 'source' | 'screenshot',
+): Partial<Record<typeof key, string>> {
+	const value = candidate[key];
+	const normalized = typeof value === 'string' ? value.trim() : '';
+	return normalized && !LINE_BREAK.test(normalized) ? { [key]: normalized } : {};
 }
 
 function readElementRect(value: unknown): AgentElementRect | null {

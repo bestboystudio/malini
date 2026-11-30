@@ -45,6 +45,7 @@
 		class?: ClassValue;
 		onclick?: (event: MouseEvent) => void;
 		onkeydown?: (event: KeyboardEvent) => void;
+		oncontextmenu?: (event: MouseEvent) => void;
 		[attr: `data-${string}`]: string | undefined;
 	}
 

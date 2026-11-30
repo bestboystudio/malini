@@ -13,7 +13,6 @@ import type { BrowserResizeRequest, BrowserState, BrowserTabOpened } from '$cont
 import { BrowserDialogOpen } from '../browser.platform';
 import { FULL_PAGE_MAX_HEIGHT, PREVIEW_LONG_EDGE } from './automation';
 import type { PageContents, PageDialog, PageEvents, PageImage, PageView, Rectangle } from './page';
-import type { PinAction, ThreadPin } from './thread-pins';
 import {
 	BrowserViews,
 	DEFAULT_VIEW_SIZE,
@@ -110,7 +109,6 @@ class FakeContents implements PageContents {
 	readonly loads: string[] = [];
 	readonly loadFailures: string[] = [];
 	readonly scripts: string[] = [];
-	readonly pinActions: unknown[] = [];
 	actionOutcome: unknown = { ...LOCATED, done: true };
 	readonly scriptOutcomes: unknown[] = [];
 	throttled = true;
@@ -236,13 +234,7 @@ class FakeContents implements PageContents {
 		const code = scripts[0]?.code ?? '';
 		this.scripts.push(code);
 		if (code.includes('"kind":"select"')) return new Promise(() => undefined);
-		if (code.includes('"kind":"end"') || code.includes('"kind":"show"'))
-			return Promise.resolve(null);
-		if (code.includes('"kind":"action"')) {
-			return this.pinActions.length > 0
-				? Promise.resolve(this.pinActions.shift())
-				: new Promise(() => undefined);
-		}
+		if (code.includes('"kind":"end"')) return Promise.resolve(null);
 		return this.runProgram(code, false);
 	}
 
@@ -293,27 +285,6 @@ class FakeView implements PageView<FakeWindow> {
 
 const TAB = { workstreamId: 'ws-1', tabId: 'tab-1' } as const;
 const OPENED = { ...TAB, openerTabId: null, background: false } as const;
-const PICK = {
-	...TAB,
-	provider: 'claude',
-	model: 'claude-sonnet-5-5',
-	models: [
-		{
-			id: 'claude-sonnet-5-5',
-			label: 'Sonnet 5.5',
-			provider: 'claude',
-			providerName: 'Claude',
-		},
-	],
-	profile: { effort: 'medium', mode: 'agent', access: 'auto', report: 'low' },
-} as const;
-const PAGE_PIN = {
-	sessionId: 'session-1',
-	domPath: 'main > p',
-	prompt: 'Remove this line',
-	status: 'working',
-	outcome: null,
-} as const;
 const OTHER_TAB = { workstreamId: 'ws-2', tabId: 'tab-1' } as const;
 const VISIBLE = { fullPage: false } as const;
 
@@ -336,8 +307,6 @@ function setup(zoom = 1) {
 	const closed: unknown[] = [];
 	const resizes: BrowserResizeRequest[] = [];
 	const resets = new Map<FakeWindow, () => void>();
-	const threads: ThreadPin[] = [];
-	const actions: Array<readonly [string, PinAction]> = [];
 	const browser = new BrowserViews<FakeWindow>({
 		getMainWindow: () => window,
 		onScreen: (shown) => shown.onScreen,
@@ -362,11 +331,6 @@ function setup(zoom = 1) {
 		tabOpened: (tab) => opened.push(tab),
 		tabClosed: (tab) => closed.push(tab),
 		resizeRequested: (request) => resizes.push(request),
-		threads: (workstreamId) => (workstreamId === 'ws-1' ? threads : []),
-		startThread: async () => 'session-1',
-		threadAction: async (tab, action) => {
-			actions.push([tab.tabId, action]);
-		},
 	});
 	const viewAt = (index: number): FakeView => {
 		const view = views[index];
@@ -381,8 +345,6 @@ function setup(zoom = 1) {
 		profiles,
 		closed,
 		resizes,
-		threads,
-		actions,
 		viewAt,
 		resetRenderer(of: FakeWindow): void {
 			resets.get(of)?.();
@@ -1423,27 +1385,24 @@ describe('BrowserViews', () => {
 		expect(contents.captured).toEqual([]);
 	});
 
-	it('keeps one pick per view: a new pick takes over the open one without handing focus or pins back in between, and a cancel ends it', async () => {
-		const { browser, threads, viewAt, window } = setup();
-		await expect(browser.pick(PICK)).rejects.toThrow('Open a page before picking an element.');
-		threads.push({ ...PAGE_PIN, url: 'https://example.com/' });
+	it('keeps one pick per view: a new pick takes over the open one without handing focus back in between, and a cancel ends it', async () => {
+		const { browser, viewAt, window } = setup();
+		await expect(browser.pick(TAB)).rejects.toThrow('Open a page before picking an element.');
 		await browser.open(TAB, 'https://example.com');
 
 		const scripts = (kind: string) =>
 			viewAt(0).contents.scripts.filter((code) => code.includes(`"kind":"${kind}"`));
-		const first = browser.pick(PICK);
+		const first = browser.pick(TAB);
 		await expect.poll(() => scripts('select')).toHaveLength(1);
-		const second = browser.pick(PICK);
+		const second = browser.pick(TAB);
 		await expect(first).resolves.toBeNull();
 		await expect.poll(() => scripts('select')).toHaveLength(2);
 		expect(window().focusCount).toBe(0);
-		expect(scripts('show')).toEqual([]);
 
 		browser.cancelPick(TAB);
 		await expect(second).resolves.toBeNull();
 		expect(scripts('end')).toHaveLength(2);
 		expect(window().focusCount).toBe(1);
-		expect(scripts('show')).toHaveLength(1);
 	});
 
 	it('ends an open pick when the malini page reloads, since nothing is left to answer it', async () => {
@@ -1453,7 +1412,7 @@ describe('BrowserViews', () => {
 			viewAt(0).contents.scripts.filter((code) => code.includes(`"kind":"${kind}"`));
 		let ended = false;
 		void (async () => {
-			await browser.pick(PICK);
+			await browser.pick(TAB);
 			ended = true;
 		})();
 		await expect.poll(() => scripts('select')).toHaveLength(1);
@@ -1477,7 +1436,7 @@ describe('BrowserViews', () => {
 
 		const selects = () =>
 			viewAt(0).contents.scripts.filter((code) => code.includes('"kind":"select"'));
-		const picking = browser.pick(PICK);
+		const picking = browser.pick(TAB);
 		await expect.poll(selects).toHaveLength(1);
 		browser.cancelPick(TAB);
 		await expect(picking).resolves.toBeNull();
@@ -1598,7 +1557,7 @@ describe('BrowserViews', () => {
 
 		const selects = () =>
 			viewAt(0).contents.scripts.filter((code) => code.includes('"kind":"select"'));
-		const picking = browser.pick(PICK);
+		const picking = browser.pick(TAB);
 		await expect.poll(selects).toHaveLength(1);
 		browser.cancelPick(TAB);
 		await expect(picking).resolves.toBeNull();
@@ -1614,7 +1573,7 @@ describe('BrowserViews', () => {
 		const selects = () => contents.scripts.filter((code) => code.includes('"kind":"select"'));
 		contents.loading = true;
 
-		const picking = browser.pick(PICK);
+		const picking = browser.pick(TAB);
 		await new Promise((resolve) => setTimeout(resolve, 120));
 		expect(selects()).toEqual([]);
 		contents.url = 'https://example.com/';
@@ -1624,35 +1583,11 @@ describe('BrowserViews', () => {
 		await expect(picking).resolves.toBeNull();
 
 		contents.loading = true;
-		const failing = browser.pick(PICK);
+		const failing = browser.pick(TAB);
 		events.failed('ERR_NAME_NOT_RESOLVED');
 		contents.loading = false;
 		await expect(failing).resolves.toBeNull();
 		expect(selects()).toHaveLength(1);
-	});
-
-	it('pins the threads started on the page it shows, and hands back what the user does with one', async () => {
-		const { browser, threads, actions, viewAt } = setup();
-		threads.push(
-			{ ...PAGE_PIN, url: 'https://example.com/#pricing' },
-			{ ...PAGE_PIN, sessionId: 'session-2', url: 'https://example.com/other' },
-		);
-		await browser.open(TAB, 'https://example.com/');
-		const { contents } = viewAt(0);
-		contents.pinActions.push({ kind: 'open', sessionId: 'session-1' });
-
-		browser.showThreads('ws-1');
-
-		const shown = contents.scripts.filter((code) => code.includes('"kind":"show"'));
-		expect(shown).toHaveLength(1);
-		expect(shown[0]).toContain('"sessionId":"session-1"');
-		expect(shown[0]).not.toContain('session-2');
-		await expect.poll(() => actions).toEqual([['tab-1', { kind: 'open', sessionId: 'session-1' }]]);
-
-		viewAt(0).events.navigating('https://example.com/next');
-		threads.splice(0);
-		browser.showThreads('ws-1');
-		expect(contents.scripts.filter((code) => code.includes('"kind":"show"'))).toHaveLength(1);
 	});
 
 	it('asks malini to resize a tab the user sees, then reports the width its page got', async () => {

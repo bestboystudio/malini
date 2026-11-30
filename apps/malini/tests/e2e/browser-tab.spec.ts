@@ -1,10 +1,8 @@
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { createServer as createViteServer } from 'vite';
-import { worktreePageUrl } from '../../src/contract/browser';
 import {
 	captureFlow,
 	createSourceRepo,
@@ -17,7 +15,6 @@ import {
 	sendPrompt,
 	settleAnimations,
 	showInspector,
-	temporaryRoot,
 } from './harness';
 
 type PageInput =
@@ -35,8 +32,6 @@ interface WebPage {
 	input(events: readonly PageInput[]): Promise<void>;
 	clickAt(element: string): Promise<void>;
 }
-
-const PINS = `document.querySelector('malini-pins')?.shadowRoot`;
 
 function webPage(electronApp: ElectronApplication, origin: string): WebPage {
 	const inPage = (code: string): Promise<unknown> =>
@@ -76,44 +71,8 @@ function webPage(electronApp: ElectronApplication, origin: string): WebPage {
 	return { inPage, input, clickAt };
 }
 
-async function askAboutElement(
-	page: Page,
-	web: WebPage,
-	selector: string,
-	prompt: string,
-): Promise<void> {
-	await expect.poll(() => web.inPage('document.readyState')).toBe('complete');
-	const pick = page.getByRole('button', { name: 'Pick an element', exact: true });
-	await expect(pick).toBeEnabled();
-	await pick.click();
-	await expect(pick).toHaveAttribute('aria-pressed', 'true');
-	await expect
-		.poll(() => web.inPage(`Boolean(document.querySelector('malini-picker'))`))
-		.toBe(true);
-	await web.clickAt(`document.querySelector(${JSON.stringify(selector)})`);
-	await expect
-		.poll(() =>
-			web.inPage(
-				`document.querySelector('malini-picker').shadowRoot.activeElement?.getAttribute('aria-label')`,
-			),
-		)
-		.toBe('Prompt');
-	await web.input([...prompt].map((keyCode) => ({ type: 'char' as const, keyCode })));
-	await web.input([
-		{ type: 'keyDown', keyCode: 'Enter' },
-		{ type: 'char', keyCode: '\r' },
-		{ type: 'keyUp', keyCode: 'Enter' },
-	]);
-	await expect
-		.poll(() => web.inPage(`${PINS}?.querySelector('button.pin')?.getAttribute('aria-label')`), {
-			timeout: 30_000,
-		})
-		.toBe(`Thread: ${prompt} · Done`);
-}
-
 async function openTab(page: Page, origin: string, path: string): Promise<void> {
-	await page.getByRole('button', { name: 'Open inspector panel' }).click();
-	await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+	await page.getByRole('button', { name: 'New browser tab' }).click();
 	const address = page.getByRole('textbox', { name: 'Page address' }).last();
 	await address.fill(`${origin}${path}`);
 	await address.press('Enter');
@@ -376,7 +335,7 @@ test('a browser tab opens files of its worktree, shows their latest edit on relo
 		await openTab(page, '', './docs/report.html');
 		await expect(inspector.getByRole('tab', { name: 'Report', exact: true })).toBeVisible();
 		await expect(page.getByRole('textbox', { name: 'Page address' }).last()).toHaveValue(
-			worktreePageUrl(seeded.workstreamId, 'docs/report.html'),
+			'./docs/report.html',
 		);
 
 		writeFileSync(join(seeded.worktree, 'docs', 'title.js'), 'document.title = "Report edited";');
@@ -431,8 +390,7 @@ test('a new browser tab takes the cursor and explains itself, keeps its page und
 		const inspector = page.getByRole('region', { name: 'Inspector' });
 		await expect(inspector.getByRole('tab', { name: 'Files' })).toBeVisible({ timeout: 20_000 });
 
-		await page.getByRole('button', { name: 'Open inspector panel' }).click();
-		await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+		await page.getByRole('button', { name: 'New browser tab' }).click();
 		const address = page.getByRole('textbox', { name: 'Page address' });
 		await expect(address).toBeFocused();
 		await expect(inspector.getByText('Open a page')).toBeVisible();
@@ -446,7 +404,7 @@ test('a new browser tab takes the cursor and explains itself, keeps its page und
 		await expect(inspector.getByText('Open a page')).toHaveCount(0);
 		await expect.poll(pageShown).toBe(true);
 
-		await page.getByRole('button', { name: 'Open inspector panel' }).click();
+		await page.getByRole('button', { name: 'New browser tab' }).click({ button: 'right' });
 		await expect(page.getByRole('menuitem', { name: 'Browser', exact: true })).toBeVisible();
 		await expect.poll(pageShown).toBe(false);
 		await settleAnimations(page);
@@ -493,155 +451,13 @@ test('a new browser tab takes the cursor and explains itself, keeps its page und
 		const inspector = page.getByRole('region', { name: 'Inspector' });
 		await inspector.getByRole('tab', { name: 'Admin' }).click();
 		await expect(page.getByRole('textbox', { name: 'Page address' })).toHaveValue(
-			`${origin}/admin`,
+			`${new URL(origin).host}/admin`,
 		);
 		await expect(inspector.getByText('Open a page')).toHaveCount(0);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
 		server.close();
-	}
-});
-
-test('a picked element starts its own thread, pinned where you asked, that opens as its own tab and leaves the main chat alone', async () => {
-	test.setTimeout(180_000);
-	const server = createServer((_request, response) => {
-		response.writeHead(200, { 'content-type': 'text/html' });
-		response.end(
-			'<!doctype html><title>Pricing</title><main style="padding:80px"><h1>Pricing</h1><p>Plans for every team.</p></main>',
-		);
-	});
-	await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
-	const origin = `http://localhost:${(server.address() as AddressInfo).port}`;
-	const app = await launchMalini();
-	try {
-		const { page, electronApp } = app;
-		const web = webPage(electronApp, origin);
-		const seeded = await seedWorkstream(
-			page,
-			await createSourceRepo(app.root),
-			'e2e-browser-thread-ws',
-			'Browser thread',
-		);
-		await openWorkstream(page, seeded.workstreamId);
-		await showInspector(page);
-		const inspector = page.getByRole('region', { name: 'Inspector' });
-		await expect(inspector.getByRole('tab', { name: 'Files' })).toBeVisible({ timeout: 20_000 });
-		await sendPrompt(page, 'Hello main chat');
-		await expectAssistantReply(page);
-		const chatTabs = page.getByTestId('chat-agent-tab');
-		await expect(chatTabs).toHaveCount(1);
-
-		await openTab(page, origin, '/pricing');
-		await expect(inspector.getByRole('tab', { name: 'Pricing', selected: true })).toBeVisible();
-		await askAboutElement(page, web, 'h1', 'Make the title bigger');
-		await expect(page.getByRole('button', { name: 'Pick an element' })).toHaveAttribute(
-			'aria-pressed',
-			'false',
-		);
-		await expect(chatTabs).toHaveCount(1);
-		await expect(page.getByText('Make the title bigger')).toHaveCount(0);
-
-		await web.clickAt(`${PINS}.querySelector('button.pin')`);
-		await expect
-			.poll(() => web.inPage(`${PINS}.querySelector('[role="dialog"]').hidden`))
-			.toBe(false);
-		await web.clickAt(
-			`Array.from(${PINS}.querySelectorAll('button')).find((button) => button.textContent === 'Open chat')`,
-		);
-		await expect(chatTabs).toHaveCount(2);
-		await expect(page.getByText('Make the title bigger').first()).toBeVisible({ timeout: 20_000 });
-		await captureFlow(app, 'browser-thread-opened');
-
-		await page.locator('[data-testid="chat-agent-tab"][aria-selected="false"]').click();
-		await expect(page.getByText('Hello main chat').first()).toBeVisible();
-		await expect(page.getByText('Make the title bigger')).toHaveCount(0);
-		await expect(chatTabs).toHaveCount(1);
-		expectCleanConsole(app);
-	} finally {
-		await app.close();
-		server.close();
-	}
-});
-
-test('a thread pin stays on its element when a Vite dev server hot-updates the page, changes its classes, or reloads it', async () => {
-	test.setTimeout(180_000);
-	const site = realpathSync(temporaryRoot('malini-hmr-site-'));
-	const writeIndex = (title: string): void =>
-		writeFileSync(
-			join(site, 'index.html'),
-			`<!doctype html><title>${title}</title><style>main { padding: 80px; } h1 { display: inline-block; margin: 0; font: 700 36px system-ui; } h1.text-6xl { font-size: 60px; }</style><main><div id="app"></div></main><script type="module" src="/main.js"></script>`,
-		);
-	const writeApp = (size: string, line: string): void =>
-		writeFileSync(
-			join(site, 'main.js'),
-			`document.querySelector('#app').innerHTML = '<h1 class="${size} font-bold">Pricing</h1><p>${line}</p>';\nimport.meta.hot?.accept();\n`,
-		);
-	writeIndex('Pricing');
-	writeApp('text-4xl', 'Plans for every team.');
-	const vite = await createViteServer({
-		configFile: false,
-		root: site,
-		logLevel: 'error',
-		server: { host: 'localhost', port: 0 },
-	});
-	await vite.listen();
-	const origin = (vite.resolvedUrls?.local[0] ?? '').replace(/\/$/u, '');
-	const app = await launchMalini();
-	try {
-		const { page, electronApp } = app;
-		const web = webPage(electronApp, origin);
-		const pinOnHeading = () =>
-			web.inPage(`(() => {
-				const pin = ${PINS}?.querySelector('button.pin');
-				const heading = document.querySelector('h1')?.getClientRects()[0];
-				if (!pin || pin.hidden || !heading) return false;
-				const box = pin.getBoundingClientRect();
-				return Math.abs(box.left + box.width / 2 - heading.right) <= box.width
-					&& Math.abs(box.top + box.height / 2 - heading.top) <= box.height;
-			})()`);
-		const seeded = await seedWorkstream(
-			page,
-			await createSourceRepo(app.root),
-			'e2e-browser-hmr-ws',
-			'Browser hot reload',
-		);
-		await openWorkstream(page, seeded.workstreamId);
-		await showInspector(page);
-		const inspector = page.getByRole('region', { name: 'Inspector' });
-		await expect(inspector.getByRole('tab', { name: 'Files' })).toBeVisible({ timeout: 20_000 });
-		await openTab(page, origin, '/');
-		await expect(inspector.getByRole('tab', { name: 'Pricing', selected: true })).toBeVisible();
-		await askAboutElement(page, web, 'h1', 'Make the title bigger');
-		await expect.poll(pinOnHeading).toBe(true);
-		await web.inPage('window.stillThisDocument = true');
-
-		writeApp('text-4xl', 'Plans for every team, billed yearly.');
-		await expect
-			.poll(() => web.inPage(`document.querySelector('p')?.textContent`))
-			.toBe('Plans for every team, billed yearly.');
-		expect(await web.inPage('window.stillThisDocument')).toBe(true);
-		await expect.poll(pinOnHeading).toBe(true);
-
-		writeApp('text-6xl', 'Plans for every team, billed yearly.');
-		await expect
-			.poll(() => web.inPage(`document.querySelector('h1')?.className`))
-			.toBe('text-6xl font-bold');
-		expect(await web.inPage('window.stillThisDocument')).toBe(true);
-		await expect.poll(pinOnHeading).toBe(true);
-
-		writeIndex('Pricing plans');
-		await expect(
-			inspector.getByRole('tab', { name: 'Pricing plans', selected: true }),
-		).toBeVisible();
-		expect(await web.inPage('window.stillThisDocument')).toBeUndefined();
-		await expect.poll(pinOnHeading).toBe(true);
-		await captureFlow(app, 'browser-thread-pin-after-reload');
-		expectCleanConsole(app);
-	} finally {
-		await app.close();
-		await vite.close();
-		rmSync(site, { recursive: true, force: true });
 	}
 });
 
@@ -811,7 +627,7 @@ test('an inspector the agent opened stays open after the agent closes its page o
 
 async function openFilesPanel(page: Page): Promise<void> {
 	const inspector = page.getByRole('region', { name: 'Inspector' });
-	await inspector.getByRole('button', { name: 'Open inspector panel' }).click();
+	await inspector.getByRole('button', { name: 'New browser tab' }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Open Files' }).click();
 	await expect(inspector.getByRole('tab', { name: 'Files', selected: true })).toBeVisible();
 }
@@ -1453,7 +1269,7 @@ test('a tab going back shows the address it goes back to while that page loads',
 		hold = true;
 		await page.getByRole('button', { name: 'Back', exact: true }).click();
 		await expect.poll(() => held.length).toBe(1);
-		await expect(address).toHaveValue(`${origin}/first`);
+		await expect(address).toHaveValue(`${new URL(origin).host}/first`);
 		expectCleanConsole(app);
 	} finally {
 		for (const response of held) response.destroy();
@@ -1519,7 +1335,7 @@ test('a restored tab shows its address while its page loads', async () => {
 		await expect(
 			inspector.getByRole('tab', { name: `${host}/slow`, selected: true }),
 		).toBeVisible();
-		await expect(page.getByRole('textbox', { name: 'Page address' })).toHaveValue(`${origin}/slow`);
+		await expect(page.getByRole('textbox', { name: 'Page address' })).toHaveValue(`${host}/slow`);
 		await expect(inspector.getByText('Open a page')).toHaveCount(0);
 		expectCleanConsole(app);
 	} finally {

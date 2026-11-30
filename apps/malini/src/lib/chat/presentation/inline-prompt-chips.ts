@@ -36,7 +36,7 @@ const NOUNS: Readonly<Record<PromptChipKind, string>> = {
 	attachment: 'Attached file',
 	context: 'Workstream file',
 	transcript: 'Transcript',
-	element: 'Page element',
+	element: 'Page pick',
 };
 
 export const INLINE_PROMPT_CHIP_TEST_IDS: Readonly<Record<PromptChipKind, string>> = {
@@ -140,7 +140,7 @@ export function draftChipDescriptors(
 	draft: Omit<AgentDraft, 'text'>,
 ): (PromptChipRef & { label: string })[] {
 	return [
-		...draft.attachments.map((attachment) => ({
+		...attachmentsOutsidePicks(draft.attachments, draft.elementReferences).map((attachment) => ({
 			kind: 'attachment' as const,
 			id: attachment.id,
 			label: attachment.displayName,
@@ -161,6 +161,14 @@ export function draftChipDescriptors(
 			label: elementReferenceLabel(reference),
 		})),
 	];
+}
+
+export function attachmentsOutsidePicks(
+	attachments: readonly StagedAgentAttachment[],
+	picks: readonly AgentElementReference[],
+): readonly StagedAgentAttachment[] {
+	const screenshots = new Set(picks.map(({ screenshot }) => screenshot));
+	return attachments.filter(({ id }) => !screenshots.has(id));
 }
 
 export function promptChipRefKey(ref: PromptChipRef): string {

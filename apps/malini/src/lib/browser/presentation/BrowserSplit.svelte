@@ -5,15 +5,17 @@
 	import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
 	import { browserColumns } from '../domain/browser-split';
 	import type { OfferedVariants } from '../domain/variant-pages';
+	import type { AddPagePick } from '../application/hooks/pick-element.hook';
 	import BrowserPanel from './BrowserPanel.svelte';
 
 	interface Props {
 		workstreamId: string;
 		panel: string;
 		offered: OfferedVariants;
+		onpick: AddPagePick;
 	}
 
-	let { workstreamId, panel, offered }: Props = $props();
+	let { workstreamId, panel, offered, onpick }: Props = $props();
 
 	const tabs = $derived(browserTabsQuery.data(workstreamId));
 	const columns = $derived(browserColumns(tabs, panel));
@@ -46,6 +48,7 @@
 			{workstreamId}
 			tabId={column.tabId}
 			{offered}
+			{onpick}
 			column={split}
 			onclose={split
 				? () => closeBrowserTabCommand({ workstreamId, tabId: column.tabId })

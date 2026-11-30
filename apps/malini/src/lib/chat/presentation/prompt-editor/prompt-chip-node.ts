@@ -379,7 +379,7 @@ function chipKindNoun(kind: PromptChipKind): string {
 		case 'transcript':
 			return 'Transcript';
 		case 'element':
-			return 'Page element';
+			return 'Page pick';
 	}
 }
 

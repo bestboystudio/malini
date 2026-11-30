@@ -1,15 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { AgentRunProfile } from '$contract/agent';
 import {
 	DEFAULT_BROWSER_PROFILE,
 	type BrowserBounds,
-	type BrowserElementPrompt,
-	type BrowserPickArgs,
+	type BrowserPick,
 	type BrowserResizeRequest,
 	type BrowserState,
 	type BrowserTabArgs,
 	type BrowserTabOpened,
-	type BrowserThreadStarted,
 } from '$contract/browser';
 import {
 	BrowserDialogOpen,
@@ -69,14 +66,6 @@ import {
 	type PageView as PersonalView,
 } from './personal-page';
 import { pickElement, pickerPage, untilAborted } from './picker';
-import {
-	pinsOnPage,
-	pinsPage,
-	readPinAction,
-	type PinAction,
-	type PinsPage,
-	type ThreadPin,
-} from './thread-pins';
 import { isFileAddress, normalizeBrowserUrl, worktreeFileUrl } from './url';
 import { UNKNOWN_WORKSTREAM, WorkstreamError } from '$shared/repositories/repositories.platform';
 
@@ -108,13 +97,6 @@ export interface BrowserViewsDeps<W extends HostWindow> {
 	tabOpened(tab: BrowserTabOpened): void;
 	tabClosed(tab: BrowserTabArgs): void;
 	resizeRequested(request: BrowserResizeRequest): void;
-	threads(workstreamId: string): readonly ThreadPin[];
-	startThread(
-		tab: BrowserTabArgs,
-		picked: BrowserElementPrompt,
-		profile: AgentRunProfile,
-	): Promise<string>;
-	threadAction(tab: BrowserTabArgs, action: PinAction): Promise<void>;
 }
 
 interface OpenPick {
@@ -135,7 +117,6 @@ interface Entry<W extends HostWindow> {
 	failure: string | null;
 	pending: string | null;
 	pick: OpenPick | null;
-	pinActions: AbortController | null;
 	consoleLines: BrowserConsoleLine[];
 	consoleDropped: number;
 	dialog: PageDialog | null;
@@ -276,8 +257,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		return snapshot;
 	}
 
-	async pick(args: BrowserPickArgs): Promise<BrowserThreadStarted | null> {
-		const tab = { workstreamId: args.workstreamId, tabId: args.tabId };
+	async pick(tab: BrowserTabArgs): Promise<BrowserPick | null> {
 		const contents = this.openContents(tab);
 		const entry = this.entries.get(tabKey(tab));
 		if (!entry || (!contents && !entry.view.contents.isLoading())) {
@@ -287,7 +267,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		const controller = new AbortController();
 		const picking = (async () => {
 			await previous?.done;
-			return this.pickOnceLoaded(entry, controller.signal, args);
+			return this.pickOnceLoaded(entry, controller.signal);
 		})();
 		const pick: OpenPick = { controller, done: picking.catch(() => null) };
 		entry.pick = pick;
@@ -298,14 +278,7 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 			if (entry.pick === pick) {
 				entry.pick = null;
 				this.returnFocus(entry);
-				this.showPins(entry);
 			}
-		}
-	}
-
-	showThreads(workstreamId: string): void {
-		for (const entry of this.entries.values()) {
-			if (entry.tab.workstreamId === workstreamId) this.showPins(entry);
 		}
 	}
 
@@ -554,22 +527,17 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		this.deps.tabOpened({ ...tab, openerTabId: opener.tab.tabId, background });
 	}
 
-	private async pickOnceLoaded(
-		entry: Entry<W>,
-		signal: AbortSignal,
-		args: BrowserPickArgs,
-	): Promise<BrowserThreadStarted | null> {
+	private async pickOnceLoaded(entry: Entry<W>, signal: AbortSignal): Promise<BrowserPick | null> {
 		await untilAborted(pageLoaded(entry.view.contents), signal);
 		if (signal.aborted || entry.failure !== null) return null;
 		const contents = this.openContents(entry.tab);
 		if (!contents) throw new BrowserError('nothing-open', PICK_WITHOUT_PAGE);
 		if (entry.window?.isFocused()) contents.focus();
-		return pickElement(
-			pickerPage(contents),
-			signal,
-			{ provider: args.provider, model: args.model, models: args.models },
-			(picked) => this.deps.startThread(entry.tab, picked, args.profile),
-		);
+		const cover = async (image: PageImage, area: Rectangle): Promise<PageImage> => {
+			await this.notePersonalFields(entry.tab);
+			return (await this.covered(entry, image, () => area)).image;
+		};
+		return pickElement(pickerPage(contents, cover), signal);
 	}
 
 	private act(
@@ -783,11 +751,8 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 					navigating: (url) => {
 						entry.pending = url;
 						entry.pick?.controller.abort();
-						this.stopPins(entry);
 						this.changed(entry);
 					},
-					ready: () => this.showPins(entry),
-					movedInPage: () => this.showPins(entry),
 					committed: () => {
 						entry.agentWorked = false;
 						entry.failure = null;
@@ -844,7 +809,6 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 					gone: () => {
 						entry.alive = false;
 						entry.pick?.controller.abort();
-						this.stopPins(entry);
 					},
 				},
 				profile,
@@ -858,7 +822,6 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 			failure: null,
 			pending: null,
 			pick: null,
-			pinActions: null,
 			consoleLines: [],
 			consoleDropped: 0,
 			dialog: null,
@@ -928,44 +891,9 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 		if (entry.view.contents.isFocused()) window.webContents.focus();
 	}
 
-	private showPins(entry: Entry<W>): void {
-		if (!entry.alive || this.entries.get(tabKey(entry.tab)) !== entry) return;
-		const contents = this.openContents(entry.tab);
-		if (!contents || entry.pick) return;
-		const pins = pinsOnPage(this.deps.threads(entry.tab.workstreamId), contents.getURL());
-		if (pins.length === 0 && entry.pinActions === null) return;
-		const page = pinsPage(contents);
-		void page.run({ kind: 'show', pins }).catch(() => undefined);
-		if (entry.pinActions === null) void this.watchPins(entry, page);
-	}
-
-	private async watchPins(entry: Entry<W>, page: PinsPage): Promise<void> {
-		const controller = new AbortController();
-		entry.pinActions = controller;
-		try {
-			for (;;) {
-				const action = readPinAction(
-					await untilAborted(page.run({ kind: 'action' }), controller.signal),
-				);
-				if (action === null || controller.signal.aborted) return;
-				await this.deps.threadAction(entry.tab, action);
-			}
-		} catch {
-			return;
-		} finally {
-			if (entry.pinActions === controller) entry.pinActions = null;
-		}
-	}
-
-	private stopPins(entry: Entry<W>): void {
-		entry.pinActions?.abort();
-		entry.pinActions = null;
-	}
-
 	private dispose(entry: Entry<W>): void {
 		entry.alive = false;
 		entry.pick?.controller.abort();
-		this.stopPins(entry);
 		if (entry.window && !entry.window.isDestroyed()) entry.view.removeFrom(entry.window);
 		entry.view.close();
 	}

@@ -140,7 +140,7 @@ function openedLinks(app: LaunchedApp): Promise<string[]> {
 }
 
 async function showHealthyPanel(page: Page): Promise<void> {
-	await page.getByRole('button', { name: 'Open inspector panel' }).click();
+	await page.getByRole('button', { name: 'New browser tab' }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Healthy' }).click();
 	await expect(
 		page.getByRole('region', { name: 'Inspector' }).getByRole('tab', { name: 'Healthy' }),
@@ -241,7 +241,7 @@ test('recovery mode starts no local extension', async () => {
 				expect.arrayContaining([`${HEALTHY} recovery-skipped`, `${CRASHES} recovery-skipped`]),
 			);
 		await showInspector(page);
-		await page.getByRole('button', { name: 'Open inspector panel' }).click();
+		await page.getByRole('button', { name: 'New browser tab' }).click({ button: 'right' });
 		await expect(page.getByRole('menuitem', { name: 'Browser', exact: true })).toBeVisible();
 		await expect(page.getByRole('menuitem', { name: 'Healthy' })).toHaveCount(0);
 		expect(developmentLog(home)).not.toContain(`${HEALTHY} activated`);

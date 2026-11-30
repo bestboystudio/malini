@@ -2159,6 +2159,12 @@ CREATE TABLE browser_site_choices (
   PRIMARY KEY (site, choice)
 );
 `,
+	`
+UPDATE agent_sessions
+  SET origin = 'user',
+      archived_at = COALESCE(archived_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  WHERE origin = 'thread';
+`,
 ];
 
 export const TARGET_USER_VERSION = BASELINE_USER_VERSION + MIGRATIONS.length;

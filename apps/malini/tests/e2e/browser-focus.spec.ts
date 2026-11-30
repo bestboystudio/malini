@@ -102,7 +102,7 @@ async function typeWhileTheAgent(
 
 async function openFilesPanel(page: Page): Promise<void> {
 	const inspector = page.getByRole('region', { name: 'Inspector' });
-	await inspector.getByRole('button', { name: 'Open inspector panel' }).click();
+	await inspector.getByRole('button', { name: 'New browser tab' }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Open Files' }).click();
 	await expect(inspector.getByRole('tab', { name: 'Files', selected: true })).toBeVisible();
 }

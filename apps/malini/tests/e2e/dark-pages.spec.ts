@@ -51,8 +51,7 @@ const PAGES: Readonly<Record<string, string>> = {
 type Rgb = readonly [number, number, number];
 
 async function openTab(page: Page, url: string): Promise<void> {
-	await page.getByRole('button', { name: 'Open inspector panel' }).click();
-	await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+	await page.getByRole('button', { name: 'New browser tab' }).click();
 	const address = page.getByRole('textbox', { name: 'Page address' }).last();
 	await address.fill(url);
 	await address.press('Enter');
@@ -192,9 +191,9 @@ test('web pages take Malini’s dark colors, pages with their own dark theme and
 			await inPage(
 				electronApp,
 				white,
-				`(({ shadowRoot }) => [shadowRoot.adoptedStyleSheets.length, shadowRoot.querySelectorAll('style').length])(document.querySelector('malini-picker'))`,
+				`(() => { const host = document.querySelector('malini-picker'); return [host.shadowRoot, host.style.zIndex, host.getAttributeNames()]; })()`,
 			),
-		).toEqual([1, 0]);
+		).toEqual([null, '2147483647', ['style']]);
 		await pick.click();
 
 		await openTab(page, ownDark);

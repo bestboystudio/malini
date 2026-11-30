@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import type { BrowserElementPrompt } from '$contract/browser';
 import type { PageImage, Rectangle } from './page';
 import { cropArea, pickElement, type PickerPage } from './picker';
 import type { PickerCommand } from './picker-page';
 
-const SELECTION = {
+const ELEMENT = {
+	kind: 'element',
 	domPath: 'main#app > button.buy',
 	rect: { top: 100, left: 50, width: 200, height: 40 },
+	scroll: { x: 0, y: 300 },
 	html: '<button class="buy">Buy</button>',
+	text: 'Buy',
 	url: 'http://localhost:5173/pricing',
+	viewport: { width: 1280, height: 800 },
+};
+
+const AREA = {
+	kind: 'area',
+	rect: { top: 20, left: 30, width: 300.4, height: 150.6 },
+	scroll: { x: 10, y: 0 },
+	url: 'http://localhost:5173/game',
 	viewport: { width: 1280, height: 800 },
 };
 
@@ -16,220 +26,168 @@ const PNG: PageImage = {
 	isEmpty: () => false,
 	getSize: () => ({ width: 10, height: 10 }),
 	resize: () => PNG,
-	toPNG: () => Buffer.from('element png'),
-	toJPEG: () => Buffer.from('element jpeg'),
+	toPNG: () => Buffer.from('pick png'),
+	toJPEG: () => Buffer.from('pick jpeg'),
 	toBitmap: () => Buffer.alloc(400),
 };
+
+const EMPTY: PageImage = { ...PNG, isEmpty: () => true };
 
 interface Script {
 	readonly selections: unknown[];
 	readonly answers: Array<unknown | Promise<unknown>>;
 	readonly source?: unknown;
+	readonly image?: PageImage;
 }
 
 function scriptedPage(script: Script) {
-	const commands: PickerCommand[] = [];
-	const captures: Array<Rectangle | undefined> = [];
+	const commands: PickerCommand['kind'][] = [];
+	const captures: Rectangle[] = [];
 	const page: PickerPage = {
 		run: async (command) => {
-			commands.push(command);
+			commands.push(command.kind);
 			if (command.kind === 'select') return script.selections.shift();
-			if (command.kind === 'prompt') return script.answers.shift();
+			if (command.kind === 'comment') return script.answers.shift();
 			return null;
 		},
 		readSource: async () => script.source ?? null,
 		capture: async (area) => {
 			captures.push(area);
-			return PNG;
+			return script.image ?? PNG;
 		},
 		zoomFactor: () => 2,
 	};
 	return { page, commands, captures };
 }
 
-const MODELS = [
-	{ id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', provider: 'claude', providerName: 'Claude' },
-	{ id: 'claude-opus-5-5', label: 'Opus 5.5', provider: 'claude', providerName: 'Claude' },
-];
-const REQUEST = { provider: 'claude', model: 'claude-sonnet-5-5', models: MODELS };
-const ASK = {
-	kind: 'prompt',
-	models: MODELS,
-	provider: 'claude',
-	model: 'claude-sonnet-5-5',
-	error: null,
-};
-
-function threads(...outcomes: Array<string | Error>) {
-	const started: BrowserElementPrompt[] = [];
-	const start = async (picked: BrowserElementPrompt): Promise<string> => {
-		started.push(picked);
-		const outcome = outcomes.shift() ?? 'session-1';
-		if (outcome instanceof Error) throw outcome;
-		return outcome;
-	};
-	return { started, start };
-}
+const signal = (): AbortSignal => new AbortController().signal;
 
 describe('pickElement', () => {
-	it('starts a thread with the prompt, the model, the element, its source, and a padded crop of it', async () => {
+	it('hands back an element with its comment, its source, its page box and a padded crop', async () => {
 		const { page, commands, captures } = scriptedPage({
-			selections: [SELECTION],
-			answers: [
-				{ kind: 'send', prompt: '  Make it green  ', provider: 'claude', model: 'claude-opus-5-5' },
-			],
-			source: 'src/routes/pricing/+page.svelte:42:6',
+			selections: [ELEMENT],
+			answers: [{ kind: 'add', comment: '  Make it green  ' }],
+			source: 'src/routes/pricing/+page.svelte:42',
 		});
-		const { started, start } = threads('session-1');
 
-		const picked = await pickElement(page, new AbortController().signal, REQUEST, start);
-
-		expect(picked).toEqual({
-			sessionId: 'session-1',
-			provider: 'claude',
-			model: 'claude-opus-5-5',
-		});
-		expect(started).toEqual([
-			{
-				prompt: 'Make it green',
-				provider: 'claude',
-				model: 'claude-opus-5-5',
-				element: {
-					url: SELECTION.url,
-					domPath: SELECTION.domPath,
-					rect: SELECTION.rect,
-					html: SELECTION.html,
-					source: 'src/routes/pricing/+page.svelte:42:6',
-				},
-				screenshot: {
-					mediaType: 'image/png',
-					base64: Buffer.from('element png').toString('base64'),
-				},
+		await expect(pickElement(page, signal())).resolves.toEqual({
+			reference: {
+				url: 'http://localhost:5173/pricing',
+				rect: { top: 400, left: 50, width: 200, height: 40 },
+				domPath: 'main#app > button.buy',
+				html: '<button class="buy">Buy</button>',
+				text: 'Buy',
+				source: 'src/routes/pricing/+page.svelte:42',
+				comment: 'Make it green',
 			},
-		]);
+			screenshot: { mediaType: 'image/png', base64: Buffer.from('pick png').toString('base64') },
+		});
 		expect(captures).toEqual([{ x: 84, y: 184, width: 432, height: 112 }]);
-		expect(commands).toEqual([{ kind: 'select', reselect: false }, ASK, { kind: 'end' }]);
+		expect(commands).toEqual(['select', 'comment', 'end']);
 	});
 
-	it('keeps the prompt open with the reason when the thread does not start, then starts it', async () => {
+	it('hands back an area with no markup and a crop of exactly what was dragged', async () => {
+		const { page, captures } = scriptedPage({
+			selections: [AREA],
+			answers: [{ kind: 'add', comment: '' }],
+			source: 'never read',
+		});
+
+		const pick = await pickElement(page, signal());
+
+		expect(pick?.reference).toEqual({
+			url: 'http://localhost:5173/game',
+			rect: { top: 20, left: 40, width: 300.4, height: 150.6 },
+		});
+		expect(captures).toEqual([{ x: 60, y: 40, width: 601, height: 302 }]);
+	});
+
+	it('goes back to picking when the comment box is dismissed, and keeps the second pick', async () => {
 		const { page, commands } = scriptedPage({
-			selections: [SELECTION],
-			answers: [
-				{ kind: 'send', prompt: 'Bigger', provider: 'claude', model: 'claude-opus-5-5' },
-				{ kind: 'send', prompt: 'Bigger', provider: 'claude', model: 'claude-opus-5-5' },
-			],
+			selections: [ELEMENT, AREA],
+			answers: [{ kind: 'reselect' }, { kind: 'add', comment: 'This one' }],
 		});
-		const { started, start } = threads(new Error('Agent runtime unavailable'), 'session-2');
 
-		const picked = await pickElement(page, new AbortController().signal, REQUEST, start);
+		const pick = await pickElement(page, signal());
 
-		expect(picked).toEqual({
-			sessionId: 'session-2',
-			provider: 'claude',
-			model: 'claude-opus-5-5',
-		});
-		expect(started).toHaveLength(2);
-		expect(commands).toEqual([
-			{ kind: 'select', reselect: false },
-			ASK,
-			{ ...ASK, model: 'claude-opus-5-5', error: 'Agent runtime unavailable' },
-			{ kind: 'end' },
-		]);
+		expect(pick?.reference.url).toBe('http://localhost:5173/game');
+		expect(pick?.reference.comment).toBe('This one');
+		expect(commands).toEqual(['select', 'comment', 'select', 'comment', 'end']);
 	});
 
-	it('picks again when the user clicks another element while the prompt is open', async () => {
-		const { page, commands } = scriptedPage({
-			selections: [SELECTION, { ...SELECTION, domPath: 'main#app > h1' }],
-			answers: [
-				{ kind: 'reselect' },
-				{ kind: 'send', prompt: 'Bigger', provider: 'claude', model: 'claude-sonnet-5-5' },
-			],
-		});
-		const { started, start } = threads();
-
-		await pickElement(page, new AbortController().signal, REQUEST, start);
-
-		expect(started[0]?.element.domPath).toBe('main#app > h1');
-		expect(started[0]?.element.source).toBeUndefined();
-		expect(commands).toEqual([
-			{ kind: 'select', reselect: false },
-			ASK,
-			{ kind: 'select', reselect: true },
-			ASK,
-			{ kind: 'end' },
-		]);
-	});
-
-	it('refuses a model malini did not offer', async () => {
-		const { page, commands } = scriptedPage({
-			selections: [SELECTION],
-			answers: [{ kind: 'send', prompt: 'Bigger', provider: 'claude', model: 'claude-other-1' }],
-		});
-		const { started, start } = threads();
-
-		await expect(pickElement(page, new AbortController().signal, REQUEST, start)).rejects.toThrow(
-			'The element picker returned a prompt Malini cannot read.',
-		);
-		expect(started).toEqual([]);
-		expect(commands.at(-1)).toEqual({ kind: 'end' });
-	});
-
-	it('ends with nothing when the user cancels in the page', async () => {
+	it('ends with nothing when the user leaves pick mode', async () => {
 		const { page, commands } = scriptedPage({ selections: [null], answers: [] });
-		await expect(
-			pickElement(page, new AbortController().signal, REQUEST, threads().start),
-		).resolves.toBeNull();
-		expect(commands.at(-1)).toEqual({ kind: 'end' });
+
+		await expect(pickElement(page, signal())).resolves.toBeNull();
+		expect(commands).toEqual(['select', 'end']);
 	});
 
-	it('ends with nothing when malini cancels while the prompt is open', async () => {
+	it('ends with nothing when the pick is cancelled while the comment box is open', async () => {
 		const controller = new AbortController();
 		const { page, commands } = scriptedPage({
-			selections: [SELECTION],
+			selections: [ELEMENT],
 			answers: [new Promise(() => undefined)],
 		});
 
-		const picking = pickElement(page, controller.signal, REQUEST, threads().start);
-		await Promise.resolve();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		const picking = pickElement(page, controller.signal);
+		await expect.poll(() => commands).toContain('comment');
 		controller.abort();
 
 		await expect(picking).resolves.toBeNull();
-		expect(commands.at(-1)).toEqual({ kind: 'end' });
+		expect(commands.at(-1)).toBe('end');
 	});
 
-	it('refuses a selection it cannot read and still removes the picker', async () => {
+	it('says so when the browser hands back an empty frame', async () => {
 		const { page, commands } = scriptedPage({
-			selections: [{ ...SELECTION, domPath: 'body\n> main' }],
+			selections: [ELEMENT],
+			answers: [{ kind: 'add', comment: '' }],
+			image: EMPTY,
+		});
+
+		await expect(pickElement(page, signal())).rejects.toThrow(
+			'The browser returned an empty frame for the pick.',
+		);
+		expect(commands).toEqual(['select', 'end']);
+	});
+
+	it('refuses a selection or a comment it cannot read', async () => {
+		const broken = scriptedPage({
+			selections: [{ ...ELEMENT, url: 'http://x/\nnext' }],
 			answers: [],
 		});
-		await expect(
-			pickElement(page, new AbortController().signal, REQUEST, threads().start),
-		).rejects.toThrow('The element picker returned a selection Malini cannot read.');
-		expect(commands.at(-1)).toEqual({ kind: 'end' });
-	});
+		await expect(pickElement(broken.page, signal())).rejects.toThrow(
+			'The picker returned a selection Malini cannot read.',
+		);
 
-	it('drops a source location that is not one line', async () => {
-		const { page } = scriptedPage({
-			selections: [SELECTION],
-			answers: [{ kind: 'send', prompt: 'x', provider: 'claude', model: 'claude-sonnet-5-5' }],
-			source: 'src/a.svelte:1:1\nsrc/b.svelte:2:2',
-		});
-		const { started, start } = threads();
-		await pickElement(page, new AbortController().signal, REQUEST, start);
-		expect(started[0]?.element).not.toHaveProperty('source');
+		const muddled = scriptedPage({ selections: [ELEMENT], answers: [{ kind: 'add' }] });
+		await expect(pickElement(muddled.page, signal())).rejects.toThrow(
+			'The picker returned a comment Malini cannot read.',
+		);
 	});
 });
 
 describe('cropArea', () => {
-	it('pads the element and keeps the crop inside the viewport', () => {
-		const viewport = { width: 400, height: 300 };
-		expect(cropArea({ top: 2, left: 390, width: 50, height: 20 }, viewport, 1)).toEqual({
-			x: 382,
-			y: 0,
-			width: 18,
-			height: 30,
+	const VIEWPORT = { width: 1280, height: 800 };
+
+	it('pads a box and scales it to device pixels, rounding outward', () => {
+		expect(cropArea({ top: 10.3, left: 20.6, width: 100, height: 50 }, VIEWPORT, 2, 8)).toEqual({
+			x: 25,
+			y: 4,
+			width: 233,
+			height: 133,
 		});
-		expect(cropArea({ top: 400, left: 0, width: 10, height: 10 }, viewport, 1)).toBeUndefined();
+	});
+
+	it('keeps the crop inside the viewport', () => {
+		expect(cropArea({ top: -40, left: 1200, width: 200, height: 100 }, VIEWPORT, 1, 8)).toEqual({
+			x: 1192,
+			y: 0,
+			width: 88,
+			height: 68,
+		});
+	});
+
+	it('has nothing to crop for a box outside the viewport', () => {
+		expect(cropArea({ top: 900, left: 10, width: 50, height: 50 }, VIEWPORT, 2, 0)).toBeUndefined();
 	});
 });

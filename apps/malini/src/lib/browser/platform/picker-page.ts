@@ -1,23 +1,10 @@
-export type PickerModel = {
-	readonly id: string;
-	readonly label: string;
-	readonly provider: string;
-	readonly providerName: string;
-};
-
 export type PickerCommand =
-	| { readonly kind: 'select'; readonly reselect: boolean }
-	| {
-			readonly kind: 'prompt';
-			readonly models: readonly PickerModel[];
-			readonly provider: string;
-			readonly model: string;
-			readonly error: string | null;
-	  }
-	| { readonly kind: 'end' };
+	{ readonly kind: 'select' } | { readonly kind: 'comment' } | { readonly kind: 'end' };
+
+export const MAX_COMMENT_CHARS = 4_000;
 
 export function pickerScript(command: PickerCommand): string {
-	return `(${PICKER_PROGRAM})(${JSON.stringify(command)}, ${JSON.stringify(PICKER_CSS)}, ${JSON.stringify(GLYPHS)})`;
+	return `(${PICKER_PROGRAM})(${JSON.stringify(command)}, ${JSON.stringify(PICKER_CSS)}, ${JSON.stringify(GLYPHS)}, ${CSS_PATH})`;
 }
 
 export function sourceScript(domPath: string): string {
@@ -37,32 +24,53 @@ export const PAGE_PALETTE = {
 	accent: '#3e9df3',
 	accentFill: '#3e9df31f',
 	accentRing: '#3e9df359',
-	success: '#4eda84',
-	attention: '#ffb224',
-	danger: '#fa716f',
 	send: '#fcfbfb',
 	sendHover: '#ede9e7',
 	sendText: '#161413',
-	sendDisabledText: '#696563',
 	shadow: '#00000066',
 	shadowNear: '#00000033',
 } as const;
 /* eslint-enable @malini/desktop/no-literal-product-colors */
 
 export const GLYPHS = {
-	arrowUp: 'M8 12.75v-9.5M4.25 7 8 3.25 11.75 7',
-	chevronDown: 'M4.25 6.25 8 10l3.75-3.75',
-	check: 'M3.25 8.25l3 3 6.5-6.5',
-	close: 'M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5',
 	element:
 		'M2.25 3.5V2.25H3.5M6 2.25h1M9.5 2.25h1.25V3.5M2.25 6v1M2.25 9.5v1.25H3.5M6.75 6.75 13.5 9.25 10.5 10.5 9.25 13.5Z',
-	alert: 'M8 4.25v4.5M8 11.5h.01',
-	chat: 'M13.25 9.75a2 2 0 0 1-2 2H5.5l-2.75 2v-9a2 2 0 0 1 2-2h6.5a2 2 0 0 1 2 2Z',
+	enter: 'M12.25 3.25v3.25a2.5 2.5 0 0 1-2.5 2.5h-6M7.5 5.25 3.75 9l3.75 3.75',
 	user: 'M5.5 4.75a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM3.75 13.25v-.5a3 3 0 0 1 3-3h2.5a3 3 0 0 1 3 3v.5',
 } as const;
 
 export const SYSTEM_FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif`;
 const MONO_FONT = `ui-monospace, 'SF Mono', Menlo, monospace`;
+
+export const CSS_PATH = String.raw`(element) => {
+	const doc = element.ownerDocument;
+	const escape = (value) =>
+		globalThis.CSS && typeof CSS.escape === 'function' ? CSS.escape(value) : value;
+	const readable = (value) =>
+		/^[A-Za-z_][\w-]{0,31}$/.test(value) &&
+		!value.startsWith('svelte-') &&
+		!/^(?:s|css|sc|jsx)-(?=[\w-]*\d)[\w-]{5,}$/.test(value);
+	const parts = [];
+	for (let at = element; at && at !== doc.documentElement; at = at.parentElement) {
+		if (at === doc.body) {
+			parts.unshift('body');
+			break;
+		}
+		if (at.id && doc.querySelectorAll('#' + escape(at.id)).length === 1) {
+			parts.unshift(at.localName + '#' + escape(at.id));
+			break;
+		}
+		const classes = Array.from(at.classList).filter(readable).slice(0, 2);
+		let piece = at.localName + classes.map((value) => '.' + escape(value)).join('');
+		const parent = at.parentElement;
+		const twins = parent
+			? Array.from(parent.children).filter((sibling) => sibling.localName === at.localName)
+			: [];
+		if (twins.length > 1) piece += ':nth-of-type(' + (twins.indexOf(at) + 1) + ')';
+		parts.unshift(piece);
+	}
+	return parts.length > 0 ? parts.join(' > ') : element.localName;
+}`;
 
 const PICKER_CSS = `
 [hidden] { display: none !important; }
@@ -71,15 +79,18 @@ const PICKER_CSS = `
 	font: 13px/20px ${SYSTEM_FONT}; color: ${PAGE_PALETTE.text};
 	-webkit-font-smoothing: antialiased; letter-spacing: normal; text-align: left;
 }
+.veil { position: fixed; inset: 0; pointer-events: auto; cursor: default; }
+.veil.select { cursor: crosshair; }
 .box {
 	position: fixed; top: 0; left: 0; box-sizing: border-box;
 	border: 1.5px solid ${PAGE_PALETTE.accent}; border-radius: 3px; background: ${PAGE_PALETTE.accentFill};
 	transition: transform 80ms ease-out, width 80ms ease-out, height 80ms ease-out;
 }
+.box.area { border-style: dashed; border-radius: 2px; transition: none; }
 .box.locked {
-	border-width: 2px; background: transparent; box-shadow: 0 0 0 3px ${PAGE_PALETTE.accentRing};
+	border-width: 2px; border-style: solid; background: transparent;
+	box-shadow: 0 0 0 3px ${PAGE_PALETTE.accentRing};
 }
-.shield { position: fixed; top: 0; left: 0; pointer-events: auto; cursor: default; }
 .tag {
 	position: fixed; top: 0; left: 0; display: flex; align-items: baseline; gap: 6px;
 	box-sizing: border-box; max-width: calc(100vw - 12px); padding: 2px 7px;
@@ -88,7 +99,7 @@ const PICKER_CSS = `
 	font: 500 11px/16px ${MONO_FONT}; white-space: nowrap;
 }
 .tag-name, .chip-name { overflow: hidden; text-overflow: ellipsis; }
-.tag-size { flex: none; color: ${PAGE_PALETTE.faint}; font-weight: 400; }
+.tag-size, .chip-size { flex: none; color: ${PAGE_PALETTE.faint}; font-weight: 400; }
 .hint {
 	position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
 	display: flex; gap: 8px; padding: 6px 12px;
@@ -102,13 +113,13 @@ const PICKER_CSS = `
 	box-sizing: border-box; overflow: hidden;
 	border: 1px solid ${PAGE_PALETTE.borderSoft}; border-radius: 12px; background: ${PAGE_PALETTE.surface};
 	box-shadow: 0 16px 40px ${PAGE_PALETTE.shadow}, 0 2px 8px ${PAGE_PALETTE.shadowNear};
-	pointer-events: auto; transition: border-color 150ms ease-out;
+	pointer-events: auto; cursor: default; transition: border-color 150ms ease-out;
 	animation: malini-picker-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .panel:hover, .panel:focus-within { border-color: ${PAGE_PALETTE.border}; }
-.chips { display: flex; padding: 10px 12px 0; }
+.head { display: flex; padding: 10px 12px 0; }
 .chip {
-	display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box;
+	display: inline-flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box;
 	height: 22px; padding: 0 7px 0 6px; border: 1px solid ${PAGE_PALETTE.border}; border-radius: 6px;
 	background: ${PAGE_PALETTE.raised}; color: ${PAGE_PALETTE.secondary};
 	font: 12px/16px ${MONO_FONT}; white-space: nowrap;
@@ -121,62 +132,36 @@ const PICKER_CSS = `
 	cursor: text;
 }
 .field::placeholder { color: ${PAGE_PALETTE.placeholder}; opacity: 1; }
-.field:disabled { color: ${PAGE_PALETTE.secondary}; cursor: default; }
-.error { padding: 2px 14px 0; color: ${PAGE_PALETTE.danger}; font-size: 12px; line-height: 16px; }
-.foot {
-	display: flex; align-items: center; justify-content: space-between; gap: 8px;
-	height: 44px; box-sizing: border-box; padding: 0 8px 4px;
-}
-.model {
-	position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 60%;
-	height: 28px; border-radius: 6px; color: ${PAGE_PALETTE.secondary};
-}
-.model:hover { background: ${PAGE_PALETTE.raised}; }
-.model svg { position: absolute; right: 6px; width: 12px; height: 12px; pointer-events: none; }
-.model-select {
-	all: unset; box-sizing: border-box; height: 28px; max-width: 100%; padding: 0 22px 0 8px;
-	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-	font: 12px/28px ${SYSTEM_FONT}; color: inherit; cursor: pointer;
-}
-.model-select:focus-visible { border-radius: 6px; box-shadow: 0 0 0 2px ${PAGE_PALETTE.accent}; }
-.model-select:disabled { cursor: default; }
-.model-select option { background: ${PAGE_PALETTE.raised}; color: ${PAGE_PALETTE.text}; }
-.send {
-	all: unset; display: grid; place-items: center; flex: none; box-sizing: border-box;
-	width: 28px; height: 28px; border-radius: 999px;
-	background: ${PAGE_PALETTE.send}; color: ${PAGE_PALETTE.sendText}; cursor: pointer;
+.foot { display: flex; justify-content: flex-end; padding: 4px 8px 8px; }
+.add {
+	all: unset; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box;
+	height: 28px; padding: 0 8px 0 12px; border-radius: 999px;
+	background: ${PAGE_PALETTE.send}; color: ${PAGE_PALETTE.sendText};
+	font: 500 12px/16px ${SYSTEM_FONT}; white-space: nowrap; cursor: pointer;
 	transition: transform 100ms ease-out;
 }
-.send:hover:not(:disabled) { background: ${PAGE_PALETTE.sendHover}; }
-.send:active:not(:disabled) { transform: scale(0.94); }
-.send:focus-visible { box-shadow: 0 0 0 2px ${PAGE_PALETTE.surface}, 0 0 0 4px ${PAGE_PALETTE.accent}; }
-.send:disabled { background: transparent; color: ${PAGE_PALETTE.sendDisabledText}; cursor: default; }
-.send.busy:disabled { background: ${PAGE_PALETTE.send}; color: ${PAGE_PALETTE.sendText}; }
-.send svg { width: 16px; height: 16px; }
-.spinner {
-	box-sizing: border-box; width: 14px; height: 14px; border-radius: 999px;
-	border: 2px solid currentColor; border-right-color: transparent;
-	animation: malini-spin 700ms linear infinite;
-}
+.add:hover { background: ${PAGE_PALETTE.sendHover}; }
+.add:active { transform: scale(0.97); }
+.add:focus-visible { box-shadow: 0 0 0 2px ${PAGE_PALETTE.surface}, 0 0 0 4px ${PAGE_PALETTE.accent}; }
+.keys { display: inline-flex; align-items: center; opacity: 0.55; }
+.keys svg { width: 12px; height: 12px; margin-left: -1px; }
 .live { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes malini-picker-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
-@keyframes malini-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-	.box, .send, .panel { transition: none; }
+	.box, .add, .panel { transition: none; }
 	.panel { animation: none; }
-	.spinner { animation-duration: 2s; }
 }
 `;
 
-const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
+const PICKER_PROGRAM = String.raw`(command, css, glyphs, cssPath) => {
 	const KEY = '__maliniPicker';
 	const running = globalThis[KEY];
 	if (command.kind === 'end') {
 		if (running) running.end();
 		return null;
 	}
-	if (command.kind === 'prompt') return running ? running.prompt(command) : null;
-	return (running || start()).select(command.reselect === true);
+	if (command.kind === 'comment') return running ? running.comment() : null;
+	return (running || start()).select();
 
 	function start() {
 		const doc = document;
@@ -185,16 +170,16 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 		const host = doc.createElement('malini-picker');
 		host.style.cssText =
 			'all: initial !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; display: block !important; pointer-events: none !important;';
-		const root = host.attachShadow({ mode: 'open' });
+		const root = host.attachShadow({ mode: 'closed' });
 		adopt(root);
 
 		const layer = part('div', 'layer');
+		const veil = part('div', 'veil');
 		const box = part('div', 'box');
 		const tag = part('div', 'tag');
 		const tagName = part('span', 'tag-name');
 		const tagSize = part('span', 'tag-size');
 		tag.append(tagName, tagSize);
-		const shield = part('div', 'shield');
 		const hint = part('div', 'hint');
 		const hintMain = part('span', 'hint-main');
 		const hintKeys = part('span', 'hint-keys');
@@ -202,186 +187,128 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 		const panel = part('div', 'panel');
 		panel.setAttribute('role', 'dialog');
 		panel.setAttribute('aria-modal', 'true');
-		const chips = part('div', 'chips');
+		const head = part('div', 'head');
 		const chip = part('span', 'chip');
 		const chipName = part('span', 'chip-name');
-		chip.append(glyph(glyphs.element), chipName);
-		chips.append(chip);
+		const chipSize = part('span', 'chip-size');
+		chip.append(glyph(glyphs.element), chipName, chipSize);
+		head.append(chip);
 		const field = doc.createElement('textarea');
 		field.className = 'field';
 		field.rows = 2;
-		field.maxLength = 4000;
-		field.placeholder = 'Describe a change, or ask about it…';
-		field.setAttribute('aria-label', 'Prompt');
-		const error = part('div', 'error');
-		error.setAttribute('role', 'alert');
+		field.maxLength = ${MAX_COMMENT_CHARS};
+		field.placeholder = 'What should change. Optional';
+		field.setAttribute('aria-label', 'Comment');
 		const foot = part('div', 'foot');
-		const model = part('div', 'model');
-		const modelSelect = doc.createElement('select');
-		modelSelect.className = 'model-select';
-		modelSelect.setAttribute('aria-label', 'Model');
-		model.append(modelSelect, glyph(glyphs.chevronDown));
-		const send = doc.createElement('button');
-		send.type = 'button';
-		send.className = 'send';
-		foot.append(model, send);
-		panel.append(chips, field, error, foot);
+		const add = doc.createElement('button');
+		add.type = 'button';
+		add.className = 'add';
+		add.setAttribute('aria-keyshortcuts', 'Meta+Enter');
+		const keys = part('span', 'keys');
+		keys.setAttribute('aria-hidden', 'true');
+		keys.append('⌘', glyph(glyphs.enter));
+		add.append('Add to chat', keys);
+		foot.append(add);
+		panel.append(head, field, foot);
 		const live = part('div', 'live');
 		live.setAttribute('role', 'status');
-		layer.append(box, tag, shield, hint, panel, live);
+		layer.append(veil, box, tag, hint, panel, live);
 		root.append(layer);
-		for (const piece of [box, tag, shield, hint, panel, error]) piece.hidden = true;
+		for (const piece of [box, tag, hint, panel]) piece.hidden = true;
 		doc.documentElement.append(host);
-		hidePins(true);
 
-		let mode = 'select';
+		let mode = 'idle';
 		let current = null;
-		let locked = null;
-		let lockedRect = null;
-		let reselectTarget = null;
+		let picked = null;
+		let drag = null;
+		let lastPoint = null;
 		let side = null;
 		let pending = null;
 		let scheduled = false;
 		let ended = false;
 		let usedKeys = false;
-		setBusy(false);
 
-		const guards = {
-			mouseover: onMove,
-			mousemove: onMove,
-			pointerdown: onPress,
-			pointerup: onPress,
-			mousedown: onPress,
-			mouseup: onPress,
-			dblclick: onPress,
-			auxclick: onPress,
-			contextmenu: onPress,
-			dragstart: onPress,
+		const ui = {
+			pointerdown: onPointerDown,
+			pointermove: onPointerMove,
+			pointerup: onPointerUp,
+			pointercancel: onPointerCancel,
 			click: onClick,
+			contextmenu: onContextMenu,
 			keydown: onKey,
-			keyup: shieldUi,
-			keypress: shieldUi,
-			beforeinput: shieldUi,
-			input: onInput,
-			compositionstart: shieldUi,
-			compositionupdate: shieldUi,
-			compositionend: shieldUi,
-			paste: shieldUi,
-			copy: shieldUi,
-			cut: shieldUi,
-			focusin: shieldUi,
-			focusout: shieldUi,
-			scroll: schedule,
-			resize: schedule,
+			input: refresh,
 		};
-		const passive = { mouseover: true, mousemove: true, scroll: true, resize: true };
-		for (const type of Object.keys(guards)) {
-			window.addEventListener(type, guards[type], { capture: true, passive: passive[type] === true });
-		}
+		const pointerish = new Set([
+			'pointerover', 'pointerout', 'pointerenter', 'pointerleave', 'pointerdown', 'pointermove',
+			'pointerup', 'pointercancel', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave',
+			'mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu',
+			'dragstart',
+		]);
+		const types = [
+			...pointerish, 'wheel', 'keydown', 'keyup', 'keypress', 'beforeinput', 'input',
+			'compositionstart', 'compositionupdate', 'compositionend', 'paste', 'copy', 'cut', 'select',
+			'focusin', 'focusout', 'focus', 'blur',
+		];
+		for (const type of types) window.addEventListener(type, guard, { capture: true });
+		addEventListener('scroll', onScroll, { capture: true, passive: true });
+		addEventListener('resize', schedule, { passive: true });
 
-		const api = { select, prompt, end };
+		const api = { select, comment, end };
 		globalThis[KEY] = api;
 		return api;
 
-		function select(reselect) {
+		function select() {
 			return new Promise((resolve) => {
 				finish(null);
 				pending = resolve;
-				mode = 'select';
-				side = null;
-				panel.hidden = true;
-				const target = reselect ? reselectTarget : null;
-				reselectTarget = null;
-				if (target && target.isConnected) {
-					lock(target);
-					return;
-				}
-				locked = null;
-				showHint();
-				announce(
-					'Pick an element: click it, or move with the arrow keys and press Enter. Press Escape to cancel.',
-				);
-				schedule();
+				if (mode !== 'select') enterSelect();
+				else announce('Pick mode. Click an element, or drag an area. Escape leaves.');
 			});
 		}
 
-		function prompt(request) {
+		function enterSelect() {
+			mode = 'select';
+			picked = null;
+			drag = null;
+			side = null;
+			panel.hidden = true;
+			veil.classList.add('select');
+			showHint();
+			if (lastPoint) hover(lastPoint.x, lastPoint.y);
+			announce('Pick mode. Click an element, or drag an area. Escape leaves.');
+			schedule();
+		}
+
+		function comment() {
 			return new Promise((resolve) => {
 				finish(null);
-				if (!locked || ended) {
+				if (!picked || ended) {
 					resolve(null);
 					return;
 				}
 				pending = resolve;
-				if (mode !== 'sending') side = null;
-				mode = 'prompt';
-				const name = describe(locked);
+				mode = 'comment';
+				side = null;
+				const name = picked.element ? nameOf(picked.element) : 'Area';
 				chipName.textContent = name;
-				chip.title = name + ' · ' + size(lockedRect);
-				panel.setAttribute('aria-label', 'Ask about ' + name);
-				fillModels(request.models, request.provider, request.model);
-				error.textContent = request.error || '';
-				error.hidden = !request.error;
-				setBusy(false);
+				chipSize.textContent = size(picked.rect);
+				panel.setAttribute('aria-label', 'Comment on ' + (picked.element ? name : 'the area'));
+				field.value = '';
+				veil.classList.remove('select');
 				panel.hidden = false;
-				update();
+				refresh();
 				field.focus({ preventScroll: true });
-				announce(
-					request.error
-						? 'Not sent: ' + request.error
-						: 'Selected ' + name + '. Type a prompt, then press Enter to send.',
-				);
+				announce('Picked ' + name + '. Write a comment, then press Command Return.');
 			});
-		}
-
-		function fillModels(models, provider, model) {
-			const choices = Array.isArray(models) ? models : [];
-			const groups = new Map();
-			for (const choice of choices) {
-				const name = choice.providerName || choice.provider;
-				const options = groups.get(name) || [];
-				options.push(choice);
-				groups.set(name, options);
-			}
-			modelSelect.replaceChildren(
-				...Array.from(groups, ([name, options]) => {
-					const group = doc.createElement('optgroup');
-					group.label = name;
-					group.append(
-						...options.map((choice) => {
-							const option = doc.createElement('option');
-							option.value = JSON.stringify({ provider: choice.provider, model: choice.id });
-							option.textContent = choice.label;
-							return option;
-						}),
-					);
-					return group;
-				}),
-			);
-			modelSelect.value = JSON.stringify({ provider, model });
-			model.hidden = choices.length === 0;
-		}
-
-		function setBusy(busy) {
-			field.disabled = busy;
-			modelSelect.disabled = busy;
-			send.classList.toggle('busy', busy);
-			send.replaceChildren(busy ? part('span', 'spinner') : glyph(glyphs.arrowUp));
-			send.setAttribute('aria-label', busy ? 'Sending' : 'Send');
-			refresh();
-		}
-
-		function hidePins(hidden) {
-			const pins = globalThis.__maliniPins;
-			if (pins && typeof pins.hide === 'function') pins.hide(hidden);
 		}
 
 		function end() {
 			if (ended) return;
 			ended = true;
-			for (const type of Object.keys(guards)) window.removeEventListener(type, guards[type], true);
+			for (const type of types) window.removeEventListener(type, guard, true);
+			removeEventListener('scroll', onScroll, true);
+			removeEventListener('resize', schedule);
 			host.remove();
-			hidePins(false);
 			if (globalThis[KEY] === api) delete globalThis[KEY];
 			if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
 				previousFocus.focus({ preventScroll: true });
@@ -395,44 +322,62 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 			if (resolve) resolve(value);
 		}
 
-		async function lock(target) {
+		async function lock(selection) {
 			mode = 'locked';
-			locked = target;
-			current = target;
-			for (const piece of [box, tag, shield, hint]) piece.hidden = true;
+			drag = null;
+			picked = selection;
+			for (const piece of [box, tag, hint]) piece.hidden = true;
 			await nextFrames();
-			if (ended) return;
-			lockedRect = target.getBoundingClientRect();
-			finish({
-				domPath: domPath(target),
-				rect: {
-					top: lockedRect.top,
-					left: lockedRect.left,
-					width: lockedRect.width,
-					height: lockedRect.height,
-				},
-				html: target.outerHTML.slice(0, 2048),
+			if (ended || picked !== selection) return;
+			const element = selection.element;
+			if (element) selection.rect = element.getBoundingClientRect();
+			const rect = {
+				top: selection.rect.top,
+				left: selection.rect.left,
+				width: selection.rect.width,
+				height: selection.rect.height,
+			};
+			selection.page = { top: rect.top + scrollY, left: rect.left + scrollX };
+			const base = {
+				rect,
+				scroll: { x: scrollX, y: scrollY },
 				url: location.href,
 				viewport: { width: innerWidth, height: innerHeight },
+			};
+			if (!element) {
+				finish({ kind: 'area', ...base });
+				return;
+			}
+			finish({
+				kind: 'element',
+				...base,
+				domPath: cssPath(element),
+				html: element.outerHTML.slice(0, 2048),
+				text: (element.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300),
 			});
 		}
 
-		function submit() {
-			const text = field.value.trim();
-			if (mode !== 'prompt' || text.length === 0) return;
-			mode = 'sending';
-			error.hidden = true;
-			setBusy(true);
-			announce('Starting a thread…');
-			let selection = { provider: '', model: modelSelect.value };
-			try {
-				selection = JSON.parse(modelSelect.value);
-			} catch {}
-			finish({ kind: 'send', prompt: text, provider: selection.provider, model: selection.model });
+		function addToChat() {
+			if (mode !== 'comment') return;
+			mode = 'added';
+			finish({ kind: 'add', comment: field.value.trim() });
 		}
 
-		function inUi(event) {
-			return event.composedPath().includes(host);
+		function reselect() {
+			if (mode !== 'comment') return;
+			enterSelect();
+			finish({ kind: 'reselect' });
+		}
+
+		function guard(event) {
+			if (event.target !== host) {
+				if (pointerish.has(event.type)) block(event);
+				else if (event.type === 'keydown') onKey(event);
+				return;
+			}
+			event.stopImmediatePropagation();
+			const handle = ui[event.type];
+			if (handle) handle(event);
 		}
 
 		function block(event) {
@@ -440,82 +385,107 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 			event.stopImmediatePropagation();
 		}
 
-		function onMove(event) {
-			if (mode !== 'select' || inUi(event)) return;
-			const target = event.target;
-			if (target instanceof Element && target !== current) {
-				current = target;
-				schedule();
-			}
+		function inPanel(event) {
+			if (panel.hidden) return false;
+			if (event.detail === 0 && event.type === 'click') return panel.contains(root.activeElement);
+			const hit = root.elementFromPoint(event.clientX, event.clientY);
+			return hit !== null && panel.contains(hit);
 		}
 
-		function onPress(event) {
-			if (inUi(event)) event.stopImmediatePropagation();
-			else block(event);
+		function onPointerDown(event) {
+			lastPoint = { x: event.clientX, y: event.clientY };
+			if (inPanel(event)) return;
+			event.preventDefault();
+			if (mode === 'comment') {
+				reselect();
+				return;
+			}
+			if (mode !== 'select' || event.button !== 0) return;
+			drag = { id: event.pointerId, x: event.clientX, y: event.clientY, area: false, rect: null };
+			try {
+				veil.setPointerCapture(event.pointerId);
+			} catch {}
+		}
+
+		function onPointerMove(event) {
+			lastPoint = { x: event.clientX, y: event.clientY };
+			if (mode !== 'select') return;
+			if (drag && drag.id === event.pointerId) {
+				const dx = event.clientX - drag.x;
+				const dy = event.clientY - drag.y;
+				if (!drag.area && (Math.abs(dx) >= 4 || Math.abs(dy) >= 4)) drag.area = true;
+				if (drag.area) {
+					drag.rect = between(drag.x, drag.y, event.clientX, event.clientY);
+					schedule();
+					return;
+				}
+			}
+			hover(event.clientX, event.clientY);
+		}
+
+		function onPointerUp(event) {
+			if (mode !== 'select' || !drag || drag.id !== event.pointerId) return;
+			const done = drag;
+			drag = null;
+			if (done.area) {
+				const rect = between(done.x, done.y, event.clientX, event.clientY);
+				if (rect.width >= 2 && rect.height >= 2) lock({ element: null, rect });
+				else schedule();
+				return;
+			}
+			hover(event.clientX, event.clientY);
+			if (current) lock({ element: current, rect: current.getBoundingClientRect() });
+		}
+
+		function onPointerCancel() {
+			drag = null;
+			schedule();
+		}
+
+		function onContextMenu(event) {
+			if (!inPanel(event)) event.preventDefault();
+		}
+
+		function onScroll() {
+			if (mode === 'select' && lastPoint && !drag) hover(lastPoint.x, lastPoint.y);
+			schedule();
 		}
 
 		function onClick(event) {
-			const path = event.composedPath();
-			if (path.includes(host)) {
-				event.stopImmediatePropagation();
-				if (mode === 'prompt' && path.includes(send)) submit();
-				if (mode === 'select' && path.includes(shield) && current) lock(current);
+			if (!inPanel(event)) {
+				event.preventDefault();
 				return;
 			}
-			block(event);
-			const target = event.target instanceof Element ? event.target : null;
-			if (!target) return;
-			if (mode === 'select') {
-				lock(target);
-			} else if (mode === 'prompt') {
-				reselectTarget = target;
-				finish({ kind: 'reselect' });
-			}
+			const hit = event.detail === 0 ? root.activeElement : root.elementFromPoint(event.clientX, event.clientY);
+			if (hit && add.contains(hit)) addToChat();
 		}
 
 		function onKey(event) {
-			if (mode === 'sending') {
+			if (event.isComposing) return;
+			const own = event.target === host;
+			if (event.key === 'Escape') {
 				block(event);
-				return;
-			}
-			if (event.key === 'Escape' && !event.isComposing) {
-				block(event);
-				end();
+				if (mode === 'comment') reselect();
+				else end();
 				return;
 			}
 			if (mode === 'select') {
 				if (moveSelection(event)) block(event);
 				return;
 			}
-			if (!inUi(event)) return;
-			event.stopImmediatePropagation();
-			if (
-				event.key === 'Enter' &&
-				!event.shiftKey &&
-				!event.isComposing &&
-				root.activeElement === field
-			) {
+			if (mode !== 'comment' || !own) return;
+			if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
 				event.preventDefault();
-				submit();
+				addToChat();
 			} else if (event.key === 'Tab') {
 				event.preventDefault();
-				cycleFocus(event.shiftKey);
+				(root.activeElement === field ? add : field).focus();
 			}
-		}
-
-		function onInput(event) {
-			if (!inUi(event)) return;
-			event.stopImmediatePropagation();
-			refresh();
-		}
-
-		function shieldUi(event) {
-			if (inUi(event)) event.stopImmediatePropagation();
 		}
 
 		function moveSelection(event) {
 			if (event.key === 'Enter') {
-				if (current) lock(current);
+				if (current) lock({ element: current, rect: current.getBoundingClientRect() });
 				return true;
 			}
 			const steps = {
@@ -532,7 +502,7 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 				if (typeof current.scrollIntoView === 'function') {
 					current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 				}
-				announce(describe(current));
+				announce(nameOf(current));
 			}
 			if (!usedKeys) {
 				usedKeys = true;
@@ -543,24 +513,21 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 		}
 
 		function startingElement() {
-			const center =
-				typeof doc.elementFromPoint === 'function'
-					? doc.elementFromPoint(innerWidth / 2, innerHeight / 2)
-					: null;
-			return center && center !== doc.documentElement ? center : doc.body;
+			const center = doc.elementFromPoint(innerWidth / 2, innerHeight / 2);
+			return center && center !== host && center !== doc.documentElement ? center : doc.body;
 		}
 
-		function cycleFocus(backwards) {
-			const stops = [field, modelSelect, send].filter(
-				(stop) => !stop.disabled && !(stop === modelSelect && model.hidden),
-			);
-			const index = stops.indexOf(root.activeElement);
-			const next = stops[(index + (backwards ? -1 : 1) + stops.length) % stops.length] || field;
-			next.focus();
+		function hover(x, y) {
+			const target = doc
+				.elementsFromPoint(x, y)
+				.find((element) => element !== host && element !== doc.documentElement);
+			if (target && target !== current) {
+				current = target;
+				schedule();
+			}
 		}
 
 		function refresh() {
-			send.disabled = mode === 'sending' || field.value.trim().length === 0;
 			field.style.height = 'auto';
 			field.style.height = Math.min(field.scrollHeight, 160) + 'px';
 			schedule();
@@ -569,61 +536,58 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 		function schedule() {
 			if (scheduled || ended) return;
 			scheduled = true;
-			if (typeof requestAnimationFrame === 'function') requestAnimationFrame(update);
-			else setTimeout(update, 16);
+			requestAnimationFrame(update);
 		}
 
 		function update() {
 			scheduled = false;
 			if (ended) return;
 			if (mode === 'select') {
-				const rect = current && current.isConnected ? current.getBoundingClientRect() : null;
-				outline(rect, false);
-				showTag(rect);
-				cover(rect);
+				const area = drag && drag.area ? drag.rect : null;
+				const rect = area || (current && current.isConnected ? current.getBoundingClientRect() : null);
+				outline(rect, area ? 'area' : '');
+				showTag(rect, area ? 'Area' : current && nameOf(current));
 				placeHint(rect);
-			} else if (mode === 'prompt' || mode === 'sending') {
-				const rect = locked.isConnected ? locked.getBoundingClientRect() : lockedRect;
-				outline(rect, true);
+			} else if (mode === 'comment' && picked) {
+				const rect = pickedRect();
+				outline(rect, picked.element ? 'locked' : 'locked area');
 				placePanel(rect);
 			}
 		}
 
-		function outline(rect, isLocked) {
+		function pickedRect() {
+			if (picked.element && picked.element.isConnected) return picked.element.getBoundingClientRect();
+			const top = picked.page.top - scrollY;
+			const left = picked.page.left - scrollX;
+			return { top, left, width: picked.rect.width, height: picked.rect.height, right: left + picked.rect.width, bottom: top + picked.rect.height };
+		}
+
+		function outline(rect, kind) {
 			box.hidden = !rect;
 			if (!rect) return;
-			box.classList.toggle('locked', isLocked);
+			box.className = kind ? 'box ' + kind : 'box';
 			box.style.transform = 'translate(' + rect.left + 'px, ' + rect.top + 'px)';
 			box.style.width = rect.width + 'px';
 			box.style.height = rect.height + 'px';
 		}
 
-		function showTag(rect) {
-			tag.hidden = !rect;
-			if (!rect) return;
-			tagName.textContent = describe(current);
+		function showTag(rect, name) {
+			tag.hidden = !rect || !name;
+			if (tag.hidden) return;
+			tagName.textContent = name;
 			tagSize.textContent = size(rect);
 			const width = tag.offsetWidth;
 			const height = tag.offsetHeight;
 			let top = rect.top - height - 6;
-			if (top < 6) top = rect.bottom + 6;
+			if (top < 6) top = rect.top + rect.height + 6;
 			if (top + height > innerHeight - 6) top = clamp(rect.top + 6, 6, innerHeight - height - 6);
 			const left = clamp(rect.left, 6, innerWidth - width - 6);
 			tag.style.transform = 'translate(' + left + 'px, ' + top + 'px)';
 		}
 
-		function cover(rect) {
-			const framed = Boolean(rect) && /^(?:iframe|frame|embed|object)$/.test(current.localName);
-			shield.hidden = !framed;
-			if (!framed) return;
-			shield.style.transform = 'translate(' + rect.left + 'px, ' + rect.top + 'px)';
-			shield.style.width = rect.width + 'px';
-			shield.style.height = rect.height + 'px';
-		}
-
 		function showHint() {
-			hintMain.textContent = usedKeys ? 'Arrow keys to move' : 'Click an element to ask about it';
-			hintKeys.textContent = usedKeys ? 'Enter to select · Esc to cancel' : 'Esc to cancel';
+			hintMain.textContent = usedKeys ? 'Arrow keys to move' : 'Click an element. Or drag an area';
+			hintKeys.textContent = usedKeys ? 'Enter to pick · Esc to leave' : 'Esc to leave';
 			hint.hidden = false;
 		}
 
@@ -634,36 +598,53 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 			const covered =
 				Boolean(rect) &&
 				rect.top < height + 20 &&
-				rect.bottom > 0 &&
+				rect.top + rect.height > 0 &&
 				rect.left < (innerWidth + width) / 2 &&
-				rect.right > (innerWidth - width) / 2;
+				rect.left + rect.width > (innerWidth - width) / 2;
 			hint.classList.toggle('bottom', covered);
 		}
 
 		function placePanel(rect) {
 			const margin = 8;
 			const gap = 8;
-			const width = Math.min(360, innerWidth - margin * 2);
+			const width = Math.min(320, innerWidth - margin * 2);
 			panel.style.width = width + 'px';
 			const height = panel.offsetHeight;
+			const right = rect.left + rect.width;
+			const bottom = rect.top + rect.height;
 			if (!side) {
-				if (innerHeight - rect.bottom - gap - margin >= height) side = 'below';
+				if (innerHeight - bottom - gap - margin >= height) side = 'below';
 				else if (rect.top - gap - margin >= height) side = 'above';
-				else if (innerWidth - rect.right - gap - margin >= width) side = 'right';
+				else if (innerWidth - right - gap - margin >= width) side = 'right';
 				else if (rect.left - gap - margin >= width) side = 'left';
 				else side = 'inside';
 			}
-			let left = rect.left;
-			let top = innerHeight - height - margin;
-			if (side === 'below') top = rect.bottom + gap;
+			const endAligned = rect.left + width > innerWidth - margin && right - width >= margin;
+			let left = endAligned ? right - width : rect.left;
+			let top = bottom - height - margin;
+			if (side === 'below') top = bottom + gap;
 			if (side === 'above') top = rect.top - gap - height;
 			if (side === 'right' || side === 'left') {
-				left = side === 'right' ? rect.right + gap : rect.left - gap - width;
+				left = side === 'right' ? right + gap : rect.left - gap - width;
 				top = rect.top;
 			}
 			panel.style.left = clamp(left, margin, innerWidth - width - margin) + 'px';
 			panel.style.top = clamp(top, margin, innerHeight - height - margin) + 'px';
-			panel.style.transformOrigin = side === 'above' ? 'bottom left' : 'top left';
+			panel.style.transformOrigin =
+				(side === 'above' ? 'bottom ' : 'top ') +
+				(side === 'left' || (side !== 'right' && endAligned) ? 'right' : 'left');
+		}
+
+		function between(x1, y1, x2, y2) {
+			const left = clamp(Math.min(x1, x2), 0, innerWidth);
+			const top = clamp(Math.min(y1, y2), 0, innerHeight);
+			const width = clamp(Math.max(x1, x2), 0, innerWidth) - left;
+			const height = clamp(Math.max(y1, y2), 0, innerHeight) - top;
+			return { top, left, width, height };
+		}
+
+		function nameOf(element) {
+			return cssPath(element).split(' > ').pop().replace(/:nth-of-type\(\d+\)$/, '');
 		}
 
 		function announce(text) {
@@ -673,7 +654,6 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 		function nextFrames() {
 			return new Promise((resolve) => {
 				const timer = setTimeout(resolve, 150);
-				if (typeof requestAnimationFrame !== 'function') return;
 				requestAnimationFrame(() =>
 					requestAnimationFrame(() => {
 						clearTimeout(timer);
@@ -681,50 +661,6 @@ const PICKER_PROGRAM = String.raw`(command, css, glyphs) => {
 					}),
 				);
 			});
-		}
-
-		function describe(element) {
-			const name = element.localName;
-			if (element.id) return name + '#' + element.id;
-			const classes = readableClasses(element);
-			return classes.length > 0 ? name + '.' + classes.join('.') : name;
-		}
-
-		function readableClasses(element) {
-			return Array.from(element.classList)
-				.filter(
-					(value) =>
-						/^[A-Za-z_][\w-]{0,31}$/.test(value) &&
-						!value.startsWith('svelte-') &&
-						!/^(?:s|css|sc|jsx)-(?=[\w-]*\d)[\w-]{5,}$/.test(value),
-				)
-				.slice(0, 2);
-		}
-
-		function domPath(element) {
-			const parts = [];
-			for (let at = element; at && at !== doc.documentElement; at = at.parentElement) {
-				if (at === doc.body) {
-					parts.unshift('body');
-					break;
-				}
-				if (at.id && doc.querySelectorAll('#' + cssEscape(at.id)).length === 1) {
-					parts.unshift(at.localName + '#' + cssEscape(at.id));
-					break;
-				}
-				let piece = at.localName + readableClasses(at).map((value) => '.' + cssEscape(value)).join('');
-				const parent = at.parentElement;
-				const twins = parent
-					? Array.from(parent.children).filter((sibling) => sibling.localName === at.localName)
-					: [];
-				if (twins.length > 1) piece += ':nth-of-type(' + (twins.indexOf(at) + 1) + ')';
-				parts.unshift(piece);
-			}
-			return parts.length > 0 ? parts.join(' > ') : element.localName;
-		}
-
-		function cssEscape(value) {
-			return globalThis.CSS && typeof CSS.escape === 'function' ? CSS.escape(value) : value;
 		}
 
 		function size(rect) {

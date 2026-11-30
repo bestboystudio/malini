@@ -5,7 +5,6 @@ import type {
 	BrowserState,
 	BrowserTabArgs,
 	BrowserTabOpened,
-	BrowserThreadOpened,
 } from './browser';
 import type { AutofillOffered } from './autofill';
 import type { BrainChangedEvent } from './brain';
@@ -289,7 +288,6 @@ export interface ContractEvents {
 	'browser:tab-opened': BrowserTabOpened;
 	'browser:tab-closed': BrowserTabArgs;
 	'browser:resize-requested': BrowserResizeRequest;
-	'browser:thread-opened': BrowserThreadOpened;
 	'browser:autofill-offered': AutofillOffered;
 	'extensions:file-open-requested': FileOpenRequestedPayload;
 	'stats:resources-sampled': ResourceSample;
@@ -368,7 +366,6 @@ const EVENT_CHANNEL_INDEX: Readonly<Record<EventChannel, null>> = {
 	'browser:tab-opened': null,
 	'browser:tab-closed': null,
 	'browser:resize-requested': null,
-	'browser:thread-opened': null,
 	'browser:autofill-offered': null,
 	'extensions:file-open-requested': null,
 	'stats:resources-sampled': null,
@@ -487,8 +484,6 @@ export const BROWSER_TAB_OPENED_CHANNEL = 'browser:tab-opened' satisfies EventCh
 export const BROWSER_TAB_CLOSED_CHANNEL = 'browser:tab-closed' satisfies EventChannel;
 
 export const BROWSER_RESIZE_REQUESTED_CHANNEL = 'browser:resize-requested' satisfies EventChannel;
-
-export const BROWSER_THREAD_OPENED_CHANNEL = 'browser:thread-opened' satisfies EventChannel;
 
 export const BROWSER_AUTOFILL_OFFERED_CHANNEL = 'browser:autofill-offered' satisfies EventChannel;
 

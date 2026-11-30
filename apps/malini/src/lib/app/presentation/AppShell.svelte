@@ -13,7 +13,6 @@
 	import { sidebarCollapsedQuery } from '$lib/app/application/queries/sidebar-collapsed.query.svelte';
 	import { sidebarPresenceQuery } from '$lib/app/application/queries/sidebar-presence.query.svelte';
 	import { revealOpenedBrowserHook } from '$lib/browser/application/hooks/reveal-opened-browser.hook';
-	import { revealOpenedThreadHook } from '$lib/browser/application/hooks/reveal-opened-thread.hook';
 	import { removeClosedBrowserHook } from '$lib/browser/application/hooks/remove-closed-browser.hook';
 	import { openRequestedFilesHook } from '$lib/extensions/application/hooks/open-requested-files.hook.svelte';
 	import { followChosenVariantsHook } from '$lib/browser/application/hooks/follow-chosen-variants.hook';
@@ -52,7 +51,6 @@
 		);
 		const stopRevealingBrowsers = revealOpenedBrowserHook();
 		const stopRemovingBrowsers = removeClosedBrowserHook();
-		const stopRevealingThreads = revealOpenedThreadHook();
 		const stopWatchingBrowsers = watchBrowserStateHook();
 		const stopWatchingBrowserDrags = watchBrowserTabDragsHook();
 		const stopFollowingVariants = followChosenVariantsHook();
@@ -68,7 +66,6 @@
 			stopFollowingVariants();
 			stopWatchingBrowserDrags();
 			stopWatchingBrowsers();
-			stopRevealingThreads();
 			stopRemovingBrowsers();
 			stopRevealingBrowsers();
 			stopWatchingShips();

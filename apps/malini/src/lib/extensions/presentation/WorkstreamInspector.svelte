@@ -24,6 +24,7 @@
 		oncreationannounced: (workstreamId: string) => void;
 		onruntimeretry: () => void;
 		builtInPanels?: readonly ExtensionPanelRegistration[];
+		addAction: Readonly<{ label: string; run: () => void }>;
 		panelActions?: readonly InspectorPanelAction[];
 		tabActions?: (panelId: string, shownPanelId: string | null) => readonly InspectorPanelAction[];
 		belowGutter?: Snippet | undefined;
@@ -39,6 +40,7 @@
 		oncreationannounced,
 		onruntimeretry,
 		builtInPanels = [],
+		addAction,
 		panelActions = [],
 		tabActions = () => [],
 		belowGutter,
@@ -91,6 +93,7 @@
 	{ready}
 	{runtimeError}
 	onruntimeretry={onRuntimeRetry}
+	{addAction}
 	{panelActions}
 	{tabActions}
 	{belowGutter}

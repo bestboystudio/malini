@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	captureFlow,
@@ -25,7 +27,7 @@ async function expectPanels(page: Page, tabs: readonly string[]): Promise<void> 
 			...tabs.map((tab) => `  - ${tab}`),
 		].join('\n'),
 	);
-	await expect(page.getByRole('button', { name: 'Open inspector panel' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'New browser tab' })).toBeVisible();
 }
 
 async function expectControlsItsPanel(page: Page, tab: Locator, name: string): Promise<Locator> {
@@ -47,8 +49,7 @@ test('the inspector strip is a tab list of tabs only, walked with the arrow keys
 		await expect(page.getByRole('treeitem', { name: 'Open seed.txt' })).toBeVisible({
 			timeout: 20_000,
 		});
-		await page.getByRole('button', { name: 'Open inspector panel' }).click();
-		await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+		await page.getByRole('button', { name: 'New browser tab' }).click();
 		const files = inspectorTab(page, 'Files');
 		const newTab = inspectorTab(page, 'New tab');
 		await expect(newTab).toHaveAttribute('aria-selected', 'true');
@@ -171,5 +172,77 @@ test('the X closes Files in its workstream, and the right-click menu hides or sh
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
+	}
+});
+
+test('a click on the + opens a new browser tab, and its right-click menu offers only what is closed', async () => {
+	test.setTimeout(120_000);
+	const server = createServer((_request, response) => {
+		response.writeHead(200, { 'content-type': 'text/html' });
+		response.end('<!doctype html><title>Lobby</title><h1>Lobby</h1>');
+	});
+	await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
+	const origin = `http://localhost:${(server.address() as AddressInfo).port}`;
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const seeded = await seedWorkstream(page, source, 'e2e-inspector-add-ws', 'Inspector add');
+		await openWorkstream(page, seeded.workstreamId);
+		await showInspector(page);
+		const add = page.getByRole('button', { name: 'New browser tab' });
+		const menu = page.getByTestId('extension-inspector-panel-picker');
+		const address = page.getByRole('textbox', { name: 'Page address' });
+		await expect(add).toHaveAttribute('aria-haspopup', 'menu');
+		await expect(add).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
+
+		await add.click();
+		await expect(address).toBeFocused();
+		await expect(inspectorTab(page, 'New tab')).toHaveAttribute('aria-selected', 'true');
+		await expect(add).toHaveAttribute('aria-expanded', 'false');
+		await expect(menu).toHaveCount(0);
+		await address.fill(`${origin}/`);
+		await address.press('Enter');
+		await expect(inspectorTab(page, 'Lobby')).toHaveAttribute('aria-selected', 'true', {
+			timeout: 20_000,
+		});
+
+		await inspectorTab(page, 'Files').hover();
+		await page.getByRole('button', { name: 'Close Files', exact: true }).click();
+		await expectPanels(page, ['tab "Lobby" [selected]']);
+
+		await add.click({ button: 'right' });
+		await expect(add).toHaveAttribute('aria-expanded', 'true');
+		await expect(menu).toMatchAriaSnapshot(`
+			- menu:
+			  - /children: equal
+			  - text: Open panel
+			  - menuitem "Open Files"
+			  - menuitem "Media"
+			  - menuitem "Browser"
+		`);
+		await page.mouse.move(0, 0);
+		await captureFlow(app, 'inspector-add-menu');
+		await page.keyboard.press('Escape');
+		await expect(menu).toBeHidden();
+
+		await add.focus();
+		await page.keyboard.press('Shift+F10');
+		await expect(menu.getByRole('menuitem', { name: 'Open Files' })).toBeVisible();
+		await page.keyboard.press('ArrowDown');
+		await expect(menu.getByRole('menuitem', { name: 'Open Files' })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expectPanels(page, ['tab "Files" [selected]', 'tab "Lobby"']);
+
+		await add.click({ button: 'right' });
+		await expect(menu.getByRole('menuitem', { name: 'Browser', exact: true })).toBeVisible();
+		await expect(menu.getByRole('menuitem', { name: 'Open Files' })).toHaveCount(0);
+		await menu.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+		await expect(address.last()).toBeFocused();
+		await expectPanels(page, ['tab "Files"', 'tab "Lobby"', 'tab "New tab" [selected]']);
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+		server.close();
 	}
 });

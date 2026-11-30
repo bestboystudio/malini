@@ -40,7 +40,7 @@ import type {
 import type { WorkstreamReport } from './deliveries';
 import type {
 	BrowserNavigateArgs,
-	BrowserPickArgs,
+	BrowserPick,
 	BrowserResizedArgs,
 	BrowserPageColorsArgs,
 	BrowserDarkPageArgs,
@@ -50,7 +50,6 @@ import type {
 	BrowserShowArgs,
 	BrowserState,
 	BrowserTabArgs,
-	BrowserThreadStarted,
 } from './browser';
 import type { DiagnosticEntry, RecentDiagnosticsArgs, ReportToastArgs } from './diagnostics';
 import type { GithubReach } from './github-failure';
@@ -525,9 +524,10 @@ export interface ContractCommands {
 	'browser.go-back': { args: BrowserTabArgs; result: void };
 	'browser.go-forward': { args: BrowserTabArgs; result: void };
 	'browser.reload': { args: BrowserTabArgs; result: void };
+	'browser.open-externally': { args: BrowserTabArgs; result: void };
 	'browser.state': { args: BrowserTabArgs; result: BrowserState };
 	'browser.snapshot': { args: BrowserTabArgs; result: string | null };
-	'browser.pick-element': { args: BrowserPickArgs; result: BrowserThreadStarted | null };
+	'browser.pick-element': { args: BrowserTabArgs; result: BrowserPick | null };
 	'browser.cancel-pick': { args: BrowserTabArgs; result: void };
 	'browser.close': { args: BrowserTabArgs; result: void };
 	'browser.resized': { args: BrowserResizedArgs; result: void };
@@ -965,6 +965,7 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'browser.go-back',
 	'browser.go-forward',
 	'browser.reload',
+	'browser.open-externally',
 	'browser.state',
 	'browser.snapshot',
 	'browser.pick-element',

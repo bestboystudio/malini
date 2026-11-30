@@ -1,16 +1,21 @@
-import { externalUrlService } from '$shared/system/external-url.service';
+import type { BrowserTabArgs } from '$contract/browser';
+import { toast } from '$hyper-ui/components/toast';
+import { aboutWorkstream } from '$shared/errors/toast-subject';
+
+import { browserFailure } from '../../domain/browser-failure';
+import { browserService } from '../../infrastructure/services/browser.service';
 
 export { openBrowserPageExternallyCommand };
 
-const WEB_PAGE = /^https?:\/\//i;
-
-function openBrowserPageExternallyCommand(url: string): void {
-	if (!WEB_PAGE.test(url)) return;
+function openBrowserPageExternallyCommand(tab: BrowserTabArgs): void {
 	void (async () => {
 		try {
-			await externalUrlService.open(url);
-		} catch {
-			return;
+			await browserService.openExternally(tab);
+		} catch (error) {
+			toast.error(
+				browserFailure('Could not open the page in your browser', error),
+				aboutWorkstream(tab.workstreamId),
+			);
 		}
 	})();
 }

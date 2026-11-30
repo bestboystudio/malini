@@ -1,5 +1,4 @@
 export { DEFAULT_AGENT_MODEL, claudeModelFor, isValidAgentModel } from './domain/model-id';
-export { isValidAgentRunProfile } from './domain/run-profile';
 export {
 	CLAUDE_PROVIDER_ID,
 	DEFAULT_PROVIDER_ID,

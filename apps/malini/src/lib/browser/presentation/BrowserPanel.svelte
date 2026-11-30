@@ -23,7 +23,7 @@
 	import { placeBrowserViewCommand } from '../application/commands/place-browser-view.command';
 	import { reloadBrowserCommand } from '../application/commands/reload-browser.command';
 	import { settleBrowserAddressFocusCommand } from '../application/commands/settle-browser-address-focus.command';
-	import { pickElementHook } from '../application/hooks/pick-element.hook';
+	import { pickElementHook, type AddPagePick } from '../application/hooks/pick-element.hook';
 	import { watchBrowserResizesHook } from '../application/hooks/watch-browser-resizes.hook';
 	import { browserAddressFocusQuery } from '../application/queries/browser-address-focus.query.svelte';
 	import { browserDragQuery } from '../application/queries/browser-drag.query.svelte';
@@ -54,11 +54,12 @@
 		workstreamId: string;
 		tabId: string;
 		offered: OfferedVariants;
+		onpick: AddPagePick;
 		column?: boolean;
 		onclose?: (() => void) | undefined;
 	}
 
-	let { workstreamId, tabId, offered, column = false, onclose }: Props = $props();
+	let { workstreamId, tabId, offered, onpick, column = false, onclose }: Props = $props();
 
 	const NO_VARIANTS: readonly (readonly OfferedVariant[])[] = [];
 
@@ -72,6 +73,7 @@
 	const label = $derived(browserTabLabel(browser));
 	const url = $derived(browser?.url ?? '');
 	const shownUrl = $derived(browserAddressLabel(url));
+	const editableUrl = $derived(isWorktreePage(url) ? shownUrl : url);
 	const hasPage = $derived(url !== '');
 	const failure = $derived(browser?.failure ?? null);
 	const site = $derived(pageSite(url));
@@ -89,7 +91,7 @@
 	let draft: string | null = $state(null);
 	let viewport: HTMLElement | null = null;
 
-	const pickElement = pickElementHook();
+	const pickElement = pickElementHook((id, pick) => onpick(id, pick));
 
 	$effect(() => watchBrowserResizesHook(tab, shownWidth, placeShown));
 
@@ -165,8 +167,19 @@
 	function onAddressFocus(event: FocusEvent): void {
 		const field = event.currentTarget;
 		if (!(field instanceof HTMLInputElement)) return;
-		draft ??= url;
+		const hidden = editableUrl.slice(0, Math.max(0, editableUrl.indexOf(field.value)));
+		const keptScroll = field.scrollLeft + textWidth(field, hidden);
+		draft ??= editableUrl;
+		field.value = draft;
 		field.select();
+		field.scrollLeft = keptScroll;
+	}
+
+	function textWidth(field: HTMLInputElement, text: string): number {
+		const context = text && document.createElement('canvas').getContext('2d');
+		if (!context) return 0;
+		context.font = getComputedStyle(field).font;
+		return context.measureText(text).width;
 	}
 
 	function onAddressMousedown(event: MouseEvent): void {
@@ -263,7 +276,7 @@
 		<TextInput
 			type="url"
 			size="xs"
-			value={draft ?? url}
+			value={draft ?? shownUrl}
 			ariaLabel="Page address"
 			placeholder="Type a URL"
 			autocomplete="off"
@@ -330,13 +343,13 @@
 				</IconButton>
 			</Tooltip>
 		{/if}
-		<Tooltip content="Open in your browser" placement="top" class="shrink-0 @max-sm/toolbar:hidden">
+		<Tooltip content="Open in your browser" placement="top" class="shrink-0">
 			<IconButton
 				ariaLabel="Open in your browser"
 				variant="ghost"
 				size="md"
 				disabled={!hasPage}
-				onclick={() => openBrowserPageExternallyCommand(url)}
+				onclick={() => openBrowserPageExternallyCommand(tab)}
 			>
 				<Icon name="external-link" size={14} />
 			</IconButton>

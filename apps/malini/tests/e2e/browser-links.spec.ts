@@ -73,8 +73,7 @@ function frontPage(electronApp: ElectronApplication, url: string) {
 }
 
 async function openFrontPage(page: Page, origin: string): Promise<void> {
-	await page.getByRole('button', { name: 'Open inspector panel' }).click();
-	await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+	await page.getByRole('button', { name: 'New browser tab' }).click();
 	const address = page.getByRole('textbox', { name: 'Page address' }).last();
 	await address.fill(`${origin}/`);
 	await address.press('Enter');

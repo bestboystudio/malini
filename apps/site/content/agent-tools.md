@@ -20,6 +20,7 @@ A Cmd-click or a middle-click opens it behind the page, as in Chrome, and the ot
 A sign-in window, such as the one **Continue with Google** opens, becomes a tab too, still talks to the page that opened it, and closes its tab once it is done.
 While the agent acts on a page, a link it clicks opens in the same tab, so the agent sees where it went.
 A right-click on a page shows the menu Chrome shows there: Back, Forward and Reload, the link and image items, Cut, Copy and Paste, spelling suggestions, **Search Google** for the selection, and **Inspect Element**, which opens DevTools in a window of its own.
+**Open in your browser** in the toolbar opens the page in your default browser, and a file from the worktree opens as the file itself, never one outside the worktree.
 
 | Tool                 | What it does                                                                                   |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
@@ -74,11 +75,14 @@ Once a page has served its purpose, such as after the agent checked or captured 
 It closes only the tab it opened, never one of yours, and the tab stays closed after Malini restarts.
 A page you should look at or use, such as a prototype or the variants the agent asks you to pick from, stays open.
 
-You can also pick an element on a page and ask for a change right there.
-Malini starts a thread of its own for it, on the model you pick in that box, and remembers that model for the next one; your chat stays as it was.
-A pin on the element spins while the thread works, turns amber when it needs you, green when it is done and red when it fails.
-Click the pin for your prompt and the thread's outcome.
-**Open chat** shows the thread in a tab of its own until you switch away, and **Dismiss** removes the pin and stops the thread.
+You can also pick a part of a page for the chat.
+**Pick an element** in the toolbar starts pick mode: click an element, or drag an area where the page has no elements to click, such as a game's canvas or a video.
+Escape leaves pick mode.
+A small box at the pick takes your comment, and **Add to chat**, or Cmd+Return, puts the pick in the composer of the chat you have open, without sending it.
+Escape or a click outside the box goes back to picking.
+Each pick is one chip in the composer, and its × removes it before you send.
+The agent gets a screenshot of the pick, the page address and your comment, and for an element also its selector, its tag, its text and the start of its markup.
+On a web site, gray boxes cover the personal data in that screenshot, as in the agent's own screenshots.
 A page that asks for your microphone or camera asks you first, and Malini remembers your answer until it quits.
 A page can lock your cursor when you click it, as games do, and Escape unlocks it.
 The agent's screenshots work while Malini is hidden, minimized, or behind other windows, so you can keep working elsewhere.

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { StagedAgentAttachment } from '$lib/chat/domain/composer-actions';
-import type { AgentElementReference } from '$lib/chat/domain/element-reference';
-import { elementChipId } from '$lib/chat/domain/prompt-chip';
+import {
+	elementReferenceKey,
+	type AgentElementReference,
+} from '$lib/chat/domain/element-reference';
 import type { AgentTranscriptReference } from '$lib/chat/domain/transcript-reference';
 import { imagePreviewQuery } from '$lib/chat/application/queries/image-preview.query.svelte';
 import {
@@ -147,26 +149,61 @@ describe('promptChipPreview', () => {
 		});
 	});
 
-	it('previews a picked element as its markup over its path and position', () => {
+	it('previews a picked element as its markup over its path and box', () => {
 		const preview = promptChipPreview(
-			{ kind: 'element', id: elementChipId(ELEMENT.url, ELEMENT.domPath) },
+			{ kind: 'element', id: elementReferenceKey(ELEMENT) },
 			sources(),
 		);
 
 		expect(preview).toEqual({
 			kind: 'code',
 			title: 'button.cta',
-			code: 'HTML Element: <button class="cta">Start free</button>',
-			meta: 'DOM Path: main > section.plans > button.cta · Position: top=128px, left=64px, width=221px, height=40px',
+			code: '<button class="cta">Start free</button>',
+			meta: 'main > section.plans > button.cta · Box: top=128px, left=64px, width=221px, height=40px',
 		});
 	});
 
-	it('reads an element chip id as url plus dom path, not either alone', () => {
+	it('previews a pick by its screenshot, with its comment', () => {
+		const pick = { ...ELEMENT, screenshot: IMAGE.id, comment: 'Too loud' };
+		const preview = promptChipPreview(
+			{ kind: 'element', id: elementReferenceKey(pick) },
+			sources({ elementReferences: [pick], assetUrl: (path) => `asset://localhost/${path}` }),
+		);
+
+		expect(preview).toEqual({
+			kind: 'image',
+			title: 'button.cta',
+			src: `asset://localhost/${IMAGE.relativePath}`,
+			meta: 'main > section.plans > button.cta · Box: top=128px, left=64px, width=221px, height=40px · Comment: Too loud',
+		});
+	});
+
+	it('previews an area as its size and box', () => {
+		const area: AgentElementReference = { url: ELEMENT.url, rect: ELEMENT.rect };
+		const preview = promptChipPreview(
+			{ kind: 'element', id: elementReferenceKey(area) },
+			sources({ elementReferences: [area] }),
+		);
+
+		expect(preview).toEqual({
+			kind: 'lines',
+			title: 'Area 221 × 40',
+			lines: ['Box: top=128px, left=64px, width=221px, height=40px'],
+		});
+	});
+
+	it('reads an element chip id as url plus locator, not either alone', () => {
 		const sameSelectorElsewhere = promptChipPreview(
-			{ kind: 'element', id: elementChipId('https://example.com/other', ELEMENT.domPath) },
+			{
+				kind: 'element',
+				id: elementReferenceKey({ ...ELEMENT, url: 'https://example.com/other' }),
+			},
 			sources(),
 		);
-		const unparseable = promptChipPreview({ kind: 'element', id: ELEMENT.domPath }, sources());
+		const unparseable = promptChipPreview(
+			{ kind: 'element', id: 'main > section.plans > button.cta' },
+			sources(),
+		);
 
 		expect(sameSelectorElsewhere).toBeNull();
 		expect(unparseable).toBeNull();
@@ -184,10 +221,7 @@ describe('promptChipPreview', () => {
 		expect(promptChipPreview({ kind: 'context', id: 'README.md' }, empty)).toBeNull();
 		expect(promptChipPreview({ kind: 'transcript', id: TRANSCRIPT.sessionId }, empty)).toBeNull();
 		expect(
-			promptChipPreview(
-				{ kind: 'element', id: elementChipId(ELEMENT.url, ELEMENT.domPath) },
-				empty,
-			),
+			promptChipPreview({ kind: 'element', id: elementReferenceKey(ELEMENT) }, empty),
 		).toBeNull();
 	});
 

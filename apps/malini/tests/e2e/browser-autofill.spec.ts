@@ -255,8 +255,7 @@ test('the browser fills your saved details into forms you pick it for, asks befo
 		await expect(settings.getByRole('button', { name: 'Save details' })).toBeDisabled();
 		await closeSettings(page);
 
-		await page.getByRole('button', { name: 'Open inspector panel' }).click();
-		await page.getByRole('menuitem', { name: 'Browser', exact: true }).click();
+		await page.getByRole('button', { name: 'New browser tab' }).click();
 		const tokens = `${origin}/tokens`;
 		await go(page, tokens, 'Token form');
 		await userInput(electronApp, tokens, '#given');

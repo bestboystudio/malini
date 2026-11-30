@@ -491,7 +491,7 @@
 						<span class="flex size-7 items-center justify-center">
 							<IconButton
 								bare
-								ariaLabel="Open inspector panel"
+								ariaLabel="New browser tab"
 								ariaHasPopup="menu"
 								ariaExpanded={false}
 								tabindex={-1}

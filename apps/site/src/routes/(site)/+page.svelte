@@ -346,7 +346,7 @@
 	body="Browser tabs sit next to your files. The agent opens pages, clicks, types, and takes screenshots. The tabs it opens appear beside yours."
 	href={doc('agent-tools')}
 	linkLabel="What the agent can do"
-	checks={['Pick an element and start a thread on it', 'The same tabs for you and the agent']}
+	checks={['Pick an element or an area for the chat', 'The same tabs for you and the agent']}
 	panel={browserPanel}
 />
 

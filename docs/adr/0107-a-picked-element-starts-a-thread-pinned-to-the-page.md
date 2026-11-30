@@ -1,6 +1,6 @@
 # 0107 - A picked element starts a thread pinned to the page
 
-Status: accepted
+Status: superseded by 0331
 
 ## Context
 
