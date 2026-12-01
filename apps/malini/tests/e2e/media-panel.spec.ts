@@ -53,13 +53,13 @@ function gutter(page: Page): Locator {
 	return page.getByTestId('extension-inspector-gutter');
 }
 
-test('the gutter counts the media in .context, and its gallery sorts, filters, plays and opens each kind', async () => {
+test('the gutter counts the media in .context, and its inspector panel lists, filters, plays and opens each kind', async () => {
 	test.setTimeout(180_000);
 	const app = await launchMalini();
 	try {
 		const { page } = app;
-		const source = await createSourceRepo(app.root, 'media-gallery');
-		const seeded = await seedWorkstream(page, source, 'e2e-media-gallery', 'Media gallery');
+		const source = await createSourceRepo(app.root, 'media-panel');
+		const seeded = await seedWorkstream(page, source, 'e2e-media-panel', 'Media panel');
 		const { worktree } = seeded;
 		mkdirSync(join(worktree, '.context/review'), { recursive: true });
 		placeInContext(worktree, 'after.png', readFixture('after.png'), MINUTE);
@@ -86,9 +86,11 @@ test('the gutter counts the media in .context, and its gallery sorts, filters, p
 		await expect(media).toHaveAccessibleName('Media 6 files', { timeout: 20_000 });
 		await media.click();
 
-		const gallery = page.getByRole('dialog', { name: 'Media', exact: true });
-		await expect(gallery).toBeVisible();
-		const tabs = gallery.getByRole('tablist', { name: 'Media types' }).getByRole('tab');
+		const inspector = page.getByRole('region', { name: 'Inspector' });
+		const mediaTab = inspector.getByRole('tab', { name: 'Media', exact: true });
+		await expect(mediaTab).toHaveAttribute('aria-selected', 'true');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		const tabs = inspector.getByRole('tablist', { name: 'Media types' }).getByRole('tab');
 		await expect(tabs).toHaveText([
 			'All 6',
 			'Images 2',
@@ -98,76 +100,100 @@ test('the gutter counts the media in .context, and its gallery sorts, filters, p
 			'Documents 1',
 		]);
 		await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
-		const grid = gallery.getByRole('tabpanel');
-		await expect(grid.getByRole('button')).toHaveText([
-			/after\.png/u,
-			/logo\.svg\s*review/u,
-			/clip\.mp4/u,
-			/proto\.html/u,
-			/notes\.md/u,
+		const list = inspector.getByTestId('media-panel-list');
+		const rows = list.getByRole('button');
+		await expect(rows).toHaveText([
+			/after\.png\s*Image · 1 minute ago/u,
+			/review\/\s*logo\.svg\s*Image · 2 minutes ago/u,
+			/clip\.mp4\s*Video · 0:01 · 1 hour ago/u,
+			/voice\.wav\s*Audio · 0:01 · 2 hours ago/u,
+			/proto\.html\s*Page · yesterday/u,
+			/notes\.md\s*Document · 2 days ago/u,
 		]);
-		const voice = grid.locator('audio');
-		await expect(voice).toHaveAccessibleName('voice.wav');
+		const still = rows.filter({ hasText: 'proto.html' }).locator('img');
 		await expect
-			.poll(() => voice.evaluate((audio) => ('duration' in audio ? Number(audio.duration) : 0)))
-			.toBe(1);
-		await captureFlow(app, 'media-gallery');
+			.poll(
+				() => still.evaluate((image) => ('naturalWidth' in image ? Number(image.naturalWidth) : 0)),
+				{ timeout: 20_000 },
+			)
+			.toBeGreaterThan(0);
+		await captureFlow(app, 'media-panel');
 
-		await grid.getByRole('button', { name: /^clip\.mp4/u }).click({ button: 'right' });
+		const clip = rows.filter({ hasText: 'clip.mp4' });
+		const clipVideo = clip.locator('video');
+		const playing = (video: Locator) =>
+			video.evaluate((element) => 'paused' in element && element.paused === false);
+		await clip.hover();
+		await expect.poll(() => playing(clipVideo)).toBe(true);
+		await page.mouse.move(0, 0);
+		await expect.poll(() => playing(clipVideo)).toBe(false);
+
+		const voice = rows.filter({ hasText: 'voice.wav' });
+		await expect(voice).toHaveAttribute('aria-pressed', 'false');
+		await voice.click();
+		await expect(voice).toHaveAttribute('aria-pressed', 'true');
+		await expect.poll(() => playing(voice.locator('audio'))).toBe(true);
+		await voice.click();
+		await expect(voice).toHaveAttribute('aria-pressed', 'false');
+
+		await clip.click({ button: 'right' });
 		await expect(page.getByRole('menuitem')).toHaveText(['Copy path']);
 		await page.getByRole('menuitem', { name: 'Copy path' }).click();
 		await expect
 			.poll(() => app.electronApp.evaluate(({ clipboard }) => clipboard.readText()))
 			.toBe(join(worktree, '.context', 'clip.mp4'));
-		await expect(gallery).toBeVisible();
+		await expect(mediaTab).toHaveAttribute('aria-selected', 'true');
 
 		await tabs.filter({ hasText: 'Images' }).click();
 		await expect(tabs.filter({ hasText: 'Images' })).toHaveAttribute('aria-selected', 'true');
-		await expect(grid.getByRole('button')).toHaveText([/after\.png/u, /logo\.svg/u]);
-		await expect(grid.locator('audio')).toHaveCount(0);
-		const logo = grid.getByRole('button', { name: /^logo\.svg/u }).locator('img');
+		await expect(rows).toHaveText([/after\.png/u, /review\/\s*logo\.svg/u]);
+		const logo = rows.filter({ hasText: 'logo.svg' }).locator('img');
 		await expect
 			.poll(() =>
 				logo.evaluate((image) => ('naturalWidth' in image ? Number(image.naturalWidth) : 0)),
 			)
 			.toBe(40);
 
-		await grid.getByRole('button', { name: /^after\.png/u }).click();
+		await rows.filter({ hasText: 'after.png' }).click();
 		const viewer = page.getByRole('dialog', { name: 'Image gallery' });
 		await expect(viewer).toBeVisible();
 		await expect(viewer.getByRole('status')).toHaveText('1 of 2');
 		await expect(viewer.getByRole('img', { name: 'after.png' })).toBeVisible();
-		await captureFlow(app, 'media-gallery-viewer');
+		await captureFlow(app, 'media-panel-viewer');
 		await page.keyboard.press('Escape');
 		await expect(viewer).toHaveCount(0);
-		await expect(gallery).toBeVisible();
+		await expect(mediaTab).toHaveAttribute('aria-selected', 'true');
 
 		await tabs.first().click();
-		await grid.getByRole('button', { name: /^clip\.mp4/u }).click();
+		await clip.click();
 		await expect(viewer.getByRole('status')).toHaveText('3 of 3');
 		await expect(viewer.getByLabel('clip.mp4', { exact: true })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(viewer).toHaveCount(0);
 
-		await grid.getByRole('button', { name: /^proto\.html/u }).click();
-		await expect(gallery).toHaveCount(0);
+		await rows.filter({ hasText: 'proto.html' }).click();
 		const address = page.getByRole('textbox', { name: 'Page address' });
 		await expect(address).toHaveValue('./.context/proto.html');
+		await expect(mediaTab).toHaveAttribute('aria-selected', 'false');
 
-		await page.getByRole('button', { name: 'Hide inspector' }).click();
-		await media.click();
+		await mediaTab.click();
 		await tabs.filter({ hasText: 'Documents' }).click();
-		await grid.getByRole('button', { name: /^notes\.md/u }).click();
-		await expect(gallery).toHaveCount(0);
+		await rows.filter({ hasText: 'notes.md' }).click();
 		await expect(address).toHaveValue('./.context/notes.md');
 
 		placeInContext(worktree, 'review/later.png', readFixture('before.png'), 0);
 		await page.getByRole('button', { name: 'Hide inspector' }).click();
 		await expect(media).toHaveAccessibleName('Media 7 files', { timeout: 20_000 });
 		await media.click();
-		await expect(gallery).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(gallery).toHaveCount(0);
+		await expect(mediaTab).toHaveAttribute('aria-selected', 'true');
+		await tabs.first().click();
+		await expect(rows.first()).toHaveText(/review\/\s*later\.png\s*Image · just now/u);
+
+		await mediaTab.hover();
+		await page.getByRole('button', { name: 'Close Media', exact: true }).click();
+		await expect(mediaTab).toHaveCount(0);
+		await page.getByRole('button', { name: 'Hide inspector' }).click();
+		await expect(media).toHaveAccessibleName('Media 7 files');
 
 		expectCleanConsole(app);
 	} finally {
@@ -194,7 +220,7 @@ test('a workstream with nothing in .context shows no Media row until an agent sa
 
 		placeInContext(seeded.worktree, 'shot.png', readFixture('after.png'), 0);
 		await expect(media).toHaveAccessibleName('Media 1 file', { timeout: 20_000 });
-		await captureFlow(app, 'media-gallery-gutter');
+		await captureFlow(app, 'media-panel-gutter');
 
 		expectCleanConsole(app);
 	} finally {

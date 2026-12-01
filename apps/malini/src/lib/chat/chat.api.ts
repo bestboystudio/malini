@@ -4,6 +4,6 @@ export { default as PermissionGrants } from './presentation/PermissionGrants.sve
 export { default as WorkstreamChatBridge } from './presentation/WorkstreamChatBridge.svelte';
 export { default as WorkstreamChatsPreloader } from './presentation/WorkstreamChatsPreloader.svelte';
 export { default as MediaContextMenu } from './presentation/MediaContextMenu.svelte';
-export { default as MediaGallery } from './presentation/MediaGallery.svelte';
+export { mediaInspectorPanel } from './presentation/media-inspector-panel';
 export { default as McpFixDialog } from './presentation/McpFixDialog.svelte';
 export { default as McpServersSettings } from './presentation/McpServersSettings.svelte';

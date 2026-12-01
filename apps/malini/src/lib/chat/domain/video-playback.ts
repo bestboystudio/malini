@@ -46,3 +46,11 @@ export function parseVideoPositions(raw: string | null): VideoPositions {
 		),
 	);
 }
+
+export function clock(seconds: number): string {
+	const whole = Math.max(0, Math.floor(seconds));
+	const minutes = Math.floor(whole / 60);
+	const rest = String(whole % 60).padStart(2, '0');
+	if (minutes < 60) return `${minutes}:${rest}`;
+	return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${rest}`;
+}

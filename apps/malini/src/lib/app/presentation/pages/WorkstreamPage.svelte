@@ -20,8 +20,7 @@
 	import { offeredVariantsQuery } from '$lib/chat/application/queries/offered-variants.query.svelte';
 	import { activeSessionQuery } from '$lib/chat/application/queries/active-session.query.svelte';
 	import { keepContextMediaFreshHook } from '$lib/chat/application/hooks/keep-context-media-fresh.hook';
-	import { contextMediaCountQuery } from '$lib/chat/application/queries/context-media-count.query.svelte';
-	import { MediaContextMenu, MediaGallery, WorkstreamChatBridge } from '$lib/chat/chat.api';
+	import { MediaContextMenu, mediaInspectorPanel, WorkstreamChatBridge } from '$lib/chat/chat.api';
 	import { announceWorkstreamLifecycleCommand } from '$lib/extensions/application/commands/announce-workstream-lifecycle.command';
 	import { extensionActivationGenerationQuery } from '$lib/extensions/application/queries/extension-activation-generation.query.svelte';
 	import { extensionRuntimeReadyQuery } from '$lib/extensions/application/queries/extension-runtime-ready.query.svelte';
@@ -64,28 +63,21 @@
 
 	const workstreamId = $derived(page.params.workstreamId ?? '');
 	const browserTabs = $derived(browserTabsQuery.data(workstreamId));
-	const builtInPanels = $derived(
-		browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery, addPagePickCommand),
-	);
-	let mediaOpen = $state(false);
+	const openWorktreeFile = (id: string, path: string): void =>
+		openBrowserUrlCommand(id, worktreePageUrl(id, path));
+	const builtInPanels = $derived([
+		mediaInspectorPanel(workstreamId, openWorktreeFile),
+		...browserTabPanels(workstreamId, browserTabs, offeredVariantsQuery, addPagePickCommand),
+	]);
 	const newBrowserTab = (): void => openBrowserTabCommand(workstreamId);
-	const panelActions = $derived([
-		{
-			id: 'media',
-			label: 'Media',
-			icon: 'media',
-			count: contextMediaCountQuery.data(workstreamId),
-			run: (): void => {
-				mediaOpen = true;
-			},
-		},
+	const panelActions = [
 		{
 			id: 'new-browser-tab',
 			label: 'Browser',
 			icon: 'browser',
 			run: newBrowserTab,
 		},
-	]);
+	];
 
 	const automations = $derived(
 		workstreamLiveAutomationsQuery.data(workstreamId, activeSessionQuery.data),
@@ -245,11 +237,3 @@
 
 <WorkstreamPathContextMenu {workstreamId} />
 <MediaContextMenu {workstreamId} />
-
-{#if mediaOpen}
-	<MediaGallery
-		{workstreamId}
-		onclose={() => (mediaOpen = false)}
-		onopenfile={(path) => openBrowserUrlCommand(workstreamId, worktreePageUrl(workstreamId, path))}
-	/>
-{/if}

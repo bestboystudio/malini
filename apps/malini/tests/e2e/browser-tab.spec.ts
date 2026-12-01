@@ -187,7 +187,7 @@ test('a new browser tab scrolls the inspector tabs until all of it shows, also o
 	}
 });
 
-test('the page address selects under the mouse, never drags its text away, copies the whole address, and reloads from its globe', async () => {
+test('the page address selects under the mouse, never drags its text away, copies the whole address, and reloads from the toolbar', async () => {
 	test.setTimeout(120_000);
 	let served = 0;
 	const server = createServer((request, response) => {
@@ -213,8 +213,7 @@ test('the page address selects under the mouse, never drags its text away, copie
 		await expect(address).not.toBeFocused();
 		await expect(address).toHaveValue(shown);
 
-		await address.hover();
-		await captureFlow(app, 'browser-address-hover');
+		await captureFlow(app, 'browser-toolbar');
 		await page.getByRole('button', { name: 'Reload' }).click();
 		await expect.poll(() => served).toBe(2);
 		await expect(address).not.toBeFocused();

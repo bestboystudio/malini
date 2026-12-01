@@ -22,7 +22,6 @@ While the agent acts on a page, a link it clicks opens in the same tab, so the a
 A right-click on a page shows the menu Chrome shows there: Back, Forward and Reload, the link and image items, Cut, Copy and Paste, spelling suggestions, **Search Google** for the selection, and **Inspect Element**, which opens DevTools in a window of its own.
 **Open in your browser** in the toolbar opens the page in your default browser, and a file from the worktree opens as the file itself, never one outside the worktree.
 The address field shows the page's host and path, and a click in it brings back the whole address, with the caret where you clicked, so a drag selects text and never drags the address out.
-Hover on the address field and the globe becomes **Reload**.
 
 | Tool                 | What it does                                                                                   |
 | -------------------- | ---------------------------------------------------------------------------------------------- |

@@ -55,18 +55,9 @@
 			>
 				{@render rowIcon(row.icon)}
 				<span class="min-w-0 flex-1 truncate">{row.label}</span>
-				{#if row.count === null}
-					<span class="text-fg-tertiary shrink-0" aria-hidden="true">
-						<Icon name="plus" size={11} />
-					</span>
-				{:else}
-					<span
-						class="text-2xs text-fg-tertiary shrink-0 font-mono tabular-nums"
-						aria-label={`${formatCount(row.count)} ${row.count === 1 ? 'file' : 'files'}`}
-					>
-						{formatCount(row.count)}
-					</span>
-				{/if}
+				<span class="text-fg-tertiary shrink-0" aria-hidden="true">
+					<Icon name="plus" size={11} />
+				</span>
 			</Button>
 		{:else}
 			<Button
@@ -110,7 +101,14 @@
 						</span>
 					{/if}
 				{/if}
-				{#if row.closed}
+				{#if row.count !== null}
+					<span
+						class="text-2xs text-fg-tertiary shrink-0 font-mono tabular-nums"
+						aria-label={`${formatCount(row.count)} ${row.count === 1 ? 'file' : 'files'}`}
+					>
+						{formatCount(row.count)}
+					</span>
+				{:else if row.closed}
 					<span
 						class="text-fg-tertiary shrink-0"
 						aria-label="Closed"

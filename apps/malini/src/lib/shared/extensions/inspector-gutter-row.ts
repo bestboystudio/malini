@@ -14,7 +14,6 @@ export type GutterAction = Readonly<{
 	id: string;
 	label: string;
 	icon: string;
-	count: number | null;
 }>;
 
 export type GutterRow =
@@ -24,6 +23,7 @@ export type GutterRow =
 			label: string;
 			icon: string;
 			changeTotals: GutterChangeTotals | null;
+			count: number | null;
 			closed: boolean;
 	  }>
 	| Readonly<{
@@ -31,7 +31,6 @@ export type GutterRow =
 			id: string;
 			label: string;
 			icon: string;
-			count: number | null;
 	  }>;
 
 export type GutterRowsInput = Readonly<{
@@ -53,20 +52,21 @@ export function gutterRows(input: GutterRowsInput): readonly GutterRow[] {
 			label: changes ? 'Changes' : panel.label,
 			icon: changes ? 'changes' : panel.icon,
 			changeTotals: changes ? input.changeTotals : null,
+			count: panel.count ?? null,
 			closed: hidden.has(panel.id),
 		};
 	};
-	const actionRows = (input.actions ?? []).map(({ id, label, icon, count }): GutterRow => ({
+	const actionRows = (input.actions ?? []).map(({ id, label, icon }): GutterRow => ({
 		kind: 'action',
 		id,
 		label,
 		icon,
-		count,
 	}));
+	const listed = input.panels.filter((panel) => panel.count !== 0 || !hidden.has(panel.id));
 
 	return [
-		...input.panels.filter((panel) => panel.id === changesPanelId).map(panelRow),
+		...listed.filter((panel) => panel.id === changesPanelId).map(panelRow),
 		...actionRows,
-		...input.panels.filter((panel) => panel.id !== changesPanelId).map(panelRow),
+		...listed.filter((panel) => panel.id !== changesPanelId).map(panelRow),
 	];
 }

@@ -13,7 +13,7 @@
 	import { rememberVideoPositionCommand } from '$lib/chat/application/commands/remember-video-position.command';
 	import { videoPositionsQuery } from '$lib/chat/application/queries/video-positions.query.svelte';
 	import { videoPreferencesQuery } from '$lib/chat/application/queries/video-preferences.query.svelte';
-	import { chapterAt, resumePoint } from '$lib/chat/domain/video-playback';
+	import { chapterAt, clock, resumePoint } from '$lib/chat/domain/video-playback';
 	import {
 		stepVideoSpeed,
 		VIDEO_SPEEDS,
@@ -547,14 +547,6 @@
 		if (previewShown.get(node) === previewAt) return;
 		previewShown.set(node, previewAt);
 		node.currentTime = previewAt;
-	}
-
-	function clock(seconds: number): string {
-		const whole = Math.max(0, Math.floor(seconds));
-		const minutes = Math.floor(whole / 60);
-		const rest = String(whole % 60).padStart(2, '0');
-		if (minutes < 60) return `${minutes}:${rest}`;
-		return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${rest}`;
 	}
 </script>
 
