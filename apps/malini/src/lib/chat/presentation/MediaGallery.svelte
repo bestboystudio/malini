@@ -109,7 +109,7 @@
 		'bg-surface-root outline-border-subtle relative block aspect-[4/3] w-full overflow-hidden rounded-lg outline-[0.5px] -outline-offset-[0.5px]'}
 	{@const picture = 'size-full object-cover object-top-left'}
 	{#if item.category === 'audio'}
-		<div class="flex min-w-0 flex-col gap-1.5">
+		<div class="flex min-w-0 flex-col gap-1.5" data-workstream-image={item.path}>
 			<span class={[thumb, 'grid place-items-center pb-9']}>
 				<Icon name="volume" size={22} class="text-fg-tertiary" />
 				<audio
@@ -126,6 +126,7 @@
 		<Button
 			bare
 			class="group/tile flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg outline-none"
+			data-workstream-image={item.path}
 			onclick={() => {
 				if (IN_GALLERY.has(item.category)) {
 					view(item);

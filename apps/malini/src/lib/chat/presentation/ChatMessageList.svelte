@@ -55,7 +55,6 @@
 	import { runProjectionVersion } from './render-projector';
 	import type { RunPick } from './turn-result';
 	import { subagentItem, thoughtRowKey, type RunTimelineItem } from './run-timeline';
-	import ImageContextMenu from './ImageContextMenu.svelte';
 	import ImageGallery from './ImageGallery.svelte';
 	import {
 		isGalleryAttachment,
@@ -978,7 +977,6 @@
 			onclose={() => (gallery = null)}
 		/>
 	{/if}
-	<ImageContextMenu {workstreamId} />
 	<FileMentionChooser
 		open={fileMentionChooserOpen}
 		choice={fileMentionChoice}

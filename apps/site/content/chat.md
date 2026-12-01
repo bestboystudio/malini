@@ -308,7 +308,8 @@ When the agent changes something you can see, it captures it before and after, a
 **Wipe** drags a divider across it, **Flip** switches between the two with a click, and **Diff** paints every changed pixel pink.
 Each changed area gets a number, including the ones the agent did not mean to change; click a number to zoom into it, or pinch or Ctrl-scroll to zoom anywhere and scroll to pan, and press Escape to zoom back out.
 The expand button opens the picture you see in the gallery.
-Recordings play side by side on one timeline: click either one to play or pause both, step a frame at a time, slow them to 0.5× or 0.25×, and jump to the moment the agent marked.
+Recordings play side by side in the same player as every other recording, paused at the moment the agent marked.
+Every control and key below moves both, and the maximize button opens the pair in the gallery.
 
 ### Variants
 
@@ -329,6 +330,7 @@ A variant's name rises above the controls while they show, so it never covers th
 While you hold the playhead, the recording stops on the frame under it, and it plays on when you let go.
 Hold the picture, or Space, to play at 2× until you let go; double-click it to maximize or minimize.
 Press `?` on a recording for its keys: Space or K plays, ← and → skip 5 seconds, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
+Right-click a picture, a recording, either half of a before and after, or a Media file to copy its path; a picture copies as an image too.
 A variant can be a picture, a recording that plays on a loop, or an HTML page that runs live, so you can judge motion before you pick.
 A page costs frames while it runs, so only the newest report runs its page; an older one waits as a picture behind a play button until you press it.
 When the browser shows one of the report's variants, Malini puts a **Variants** strip under the page: click a variant, or step with the arrows or the ← and → keys, to flip between them in one tab.

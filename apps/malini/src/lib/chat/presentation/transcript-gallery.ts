@@ -3,11 +3,13 @@ import {
 	isVideoAttachment,
 	type StagedAgentAttachment,
 } from '$lib/chat/domain/composer-actions';
-import { mediaKind } from '$contract/workstream-images';
+import { isVideoPath, mediaKind } from '$contract/workstream-images';
+import { parseTurnReport } from '$lib/chat/domain/turn-report';
 import { renderSanitizedHtml } from '$shared/markdown/MarkdownText.svelte';
 import type { RenderItem, RunGroup } from './render-state';
 import { toolImageRead } from './tool-image-read';
 import {
+	galleryImageId,
 	type GalleryMedia,
 	holdWorkstreamImages,
 	linklessImages,
@@ -21,6 +23,7 @@ export type GalleryImage = Readonly<{
 	name: string;
 	kind: 'workstream' | 'url';
 	media: GalleryMedia;
+	before?: string;
 }>;
 
 export type Playback = Readonly<{ at: number; playing: boolean }>;
@@ -72,11 +75,16 @@ function markdownImages(text: string): GalleryImage[] {
 	if (!text.includes('![') && !text.includes('<img')) return [];
 	const template = document.createElement('template');
 	template.innerHTML = holdWorkstreamImages(renderSanitizedHtml(text, 'prose'));
+	const comparison = parseTurnReport(text).comparison;
+	const recordings = comparison && isVideoPath(comparison.after.src) ? comparison : null;
 	return linklessImages(template.content).flatMap((image) => {
 		const id = markdownImageId(image);
 		const media = id === null ? 'page' : mediaKind(id);
 		if (id === null || media === 'page') return [];
 		const kind = image.hasAttribute(WORKSTREAM_IMAGE_ATTRIBUTE) ? 'workstream' : 'url';
-		return [{ id, name: markdownImageName(image, id), kind, media }];
+		const shown: GalleryImage = { id, name: markdownImageName(image, id), kind, media };
+		return recordings && id === galleryImageId(recordings.after.src)
+			? [{ ...shown, before: galleryImageId(recordings.before.src) }]
+			: [shown];
 	});
 }

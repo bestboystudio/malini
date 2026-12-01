@@ -161,6 +161,18 @@
 		explainUnavailableImageCommand({ owner, workstreamId, path: target.id });
 	}
 
+	function beforeOf(
+		target: GalleryImage,
+	): Readonly<{ src: string | null; path: string | null }> | undefined {
+		const before = images.find(({ id }) => id === target.before);
+		if (!before) return undefined;
+		const shown = previewOf(before);
+		return {
+			src: shown?.status === 'ready' ? shown.src : null,
+			path: before.kind === 'workstream' ? before.id : null,
+		};
+	}
+
 	function previewOf(target: GalleryImage): ImagePreview | null {
 		return target.kind === 'url'
 			? { status: 'ready', src: target.id }
@@ -298,7 +310,11 @@
 					<div class="absolute inset-0" in:slideIn={{ x: direction * slideDistance }}>
 						{#if image?.media === 'video' && preview?.status === 'ready'}
 							{@const start = image.id === startId ? handoff?.playback : undefined}
-							<div class="absolute inset-0" in:fade={{ duration: motionMs(150) }}>
+							<div
+								class="absolute inset-0"
+								data-workstream-image={image.kind === 'workstream' ? image.id : undefined}
+								in:fade={{ duration: motionMs(150) }}
+							>
 								<VideoPlayer
 									bind:this={player}
 									src={preview.src}
@@ -306,6 +322,7 @@
 									autoplay={start?.playing ?? !prefersReducedMotion.current}
 									{start}
 									{chapters}
+									before={beforeOf(image)}
 									audible
 									autohide
 									onclose={() => modal?.close()}
@@ -432,6 +449,7 @@
 							bare
 							ariaLabel={`Show ${thumbnail.media} ${thumbnail.name}`}
 							ariaCurrent={at === index ? 'true' : 'false'}
+							data-workstream-image={thumbnail.kind === 'workstream' ? thumbnail.id : undefined}
 							class="border-surface-elevated-border bg-surface-elevated fcc relative size-14 overflow-hidden rounded-md border-[0.5px] opacity-50 ring-white hover:opacity-100 focus-visible:ring-2 aria-[current=true]:opacity-100 aria-[current=true]:ring-2"
 							onclick={() => show(at, Math.sign(at - index))}
 						>
@@ -459,7 +477,6 @@
 									decoding="async"
 									fetchpriority="low"
 									onerror={() => explainUnavailable(thumbnail)}
-									data-workstream-image={thumbnail.kind === 'workstream' ? thumbnail.id : undefined}
 								/>
 							{:else if thumbnailPreview?.status === 'unavailable'}
 								<Icon name="alert" size={16} class="text-fg-tertiary" />

@@ -34,6 +34,7 @@
 		autohide?: boolean;
 		chapters?: readonly VideoChapter[];
 		marker?: number | null;
+		before?: Readonly<{ src: string | null; path: string | null }> | undefined;
 		caption?: Snippet | undefined;
 		onopen?: ((handoff: VideoHandoff) => void) | undefined;
 		onclose?: (() => void) | undefined;
@@ -54,6 +55,7 @@
 		autohide = false,
 		chapters = [],
 		marker = null,
+		before,
 		caption,
 		onopen,
 		onclose,
@@ -85,6 +87,7 @@
 	const pictureInPicture = document.pictureInPictureEnabled;
 
 	let video = $state<HTMLVideoElement>();
+	let companion = $state<HTMLVideoElement>();
 	let surface = $state<HTMLButtonElement | null>(null);
 	let scrubber = $state<HTMLInputElement>();
 	let paused = $state(true);
@@ -110,7 +113,8 @@
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	let streakTimer: ReturnType<typeof setTimeout> | undefined;
 	let pendingSeek: number | null = null;
-	let previewSeek: number | null = null;
+	let previewAt = 0;
+	const previewShown = new WeakMap<HTMLVideoElement, number>();
 	let loadedSrc: string | undefined;
 	let lastSaved = 0;
 	let spaceDown = false;
@@ -121,7 +125,11 @@
 	const muted = $derived(preferences.muted || !heard);
 	const stopped = $derived(pending ? !pending.playing : paused);
 	const length = $derived(Number.isFinite(duration) ? duration : 0);
-	const ratio = $derived(videoWidth > 0 && videoHeight > 0 ? videoWidth / videoHeight : 16 / 10);
+	const frameRatio = $derived(
+		videoWidth > 0 && videoHeight > 0 ? videoWidth / videoHeight : 16 / 10,
+	);
+	const ratio = $derived(before ? frameRatio * 2 : frameRatio);
+	const previewSources = $derived(before ? [before.src, src] : [src]);
 	const chapter = $derived(chapterAt(chapters, time));
 	const starts = $derived(chapters.map((each) => each.start));
 	const bufferedTo = $derived(
@@ -131,12 +139,23 @@
 	const menuOpen = $derived(speedOpen || chaptersOpen);
 
 	$effect(() => {
+		for (const node of [video, companion]) {
+			if (!node) continue;
+			node.defaultPlaybackRate = preferences.speed;
+			node.playbackRate = boost ? Math.max(BOOST_SPEED, preferences.speed) : preferences.speed;
+		}
 		if (!video) return;
 		video.muted = muted;
 		video.volume = preferences.volume;
-		video.defaultPlaybackRate = preferences.speed;
-		video.playbackRate = boost ? Math.max(BOOST_SPEED, preferences.speed) : preferences.speed;
 	});
+
+	$effect(() => {
+		if (!companion) return;
+		if (paused) companion.pause();
+		else void companion.play().catch(() => {});
+	});
+
+	$effect(follow);
 
 	$effect(() => {
 		if (!video) return;
@@ -179,7 +198,9 @@
 	function resume(): void {
 		if (!video) return;
 		if (!pending) {
-			const saved = resumePoint(videoPositionsQuery.data[resumeKey], video.duration);
+			const saved =
+				resumePoint(videoPositionsQuery.data[resumeKey], video.duration) ??
+				(marker === null ? null : Math.min(marker, video.duration));
 			if (saved !== null) time = saved;
 			return;
 		}
@@ -508,17 +529,24 @@
 		}
 	}
 
+	function follow(): void {
+		const target = time;
+		const tolerance = paused ? 1e-3 : 2 / FPS;
+		if (!companion || companion.seeking) return;
+		if (Math.abs(companion.currentTime - target) > tolerance) companion.currentTime = target;
+	}
+
 	function frameAt(at: number): Attachment<HTMLVideoElement> {
 		return (node) => {
-			previewSeek = at;
+			previewAt = at;
 			if (!node.seeking && node.readyState >= HTMLMediaElement.HAVE_METADATA) showFrame(node);
 		};
 	}
 
 	function showFrame(node: HTMLVideoElement): void {
-		if (previewSeek === null) return;
-		node.currentTime = previewSeek;
-		previewSeek = null;
+		if (previewShown.get(node) === previewAt) return;
+		previewShown.set(node, previewAt);
+		node.currentTime = previewAt;
 	}
 
 	function clock(seconds: number): string {
@@ -536,21 +564,26 @@
 	{@const title = chapterAt(chapters, at)?.title}
 	<div class="flex flex-col items-center gap-1.5">
 		<div
-			class="overflow-hidden rounded-md bg-black shadow-lg ring-1 ring-white/25"
-			style:width="clamp(96px, 26cqw, 200px)"
+			class={[
+				'grid overflow-hidden rounded-md bg-black shadow-lg ring-1 ring-white/25',
+				before && 'grid-cols-2 gap-0.5',
+			]}
+			style:width={before ? 'clamp(176px, 40cqw, 400px)' : 'clamp(96px, 26cqw, 200px)'}
 			style:aspect-ratio={ratio}
 		>
-			<video
-				{src}
-				muted
-				playsinline
-				preload="auto"
-				aria-hidden="true"
-				class="block size-full object-contain"
-				{@attach frameAt(at)}
-				onloadedmetadata={(event) => showFrame(event.currentTarget)}
-				onseeked={(event) => showFrame(event.currentTarget)}
-			></video>
+			{#each previewSources as source, index (index)}
+				<video
+					src={source ?? undefined}
+					muted
+					playsinline
+					preload="auto"
+					aria-hidden="true"
+					class="block size-full min-w-0 object-contain"
+					{@attach frameAt(at)}
+					onloadedmetadata={(event) => showFrame(event.currentTarget)}
+					onseeked={(event) => showFrame(event.currentTarget)}
+				></video>
+			{/each}
 		</div>
 		<span
 			class="flex max-w-60 items-center gap-2 rounded-md bg-black/75 px-2 py-0.5 text-xs whitespace-nowrap text-white"
@@ -575,35 +608,75 @@
 		onkeydown={keydown}
 		onkeyup={keyup}
 	>
-		<!-- svelte-ignore a11y_media_has_caption -->
-		<video
-			bind:this={video}
-			bind:paused
-			bind:currentTime={time}
-			bind:duration
-			bind:buffered={ranges}
-			bind:videoWidth
-			bind:videoHeight
-			{src}
-			aria-label={label}
-			loop
-			playsinline
-			preload="metadata"
-			class="block size-full rounded-[inherit] object-contain"
-			onplay={wake}
-			onpause={() => {
-				wake();
-				save();
-			}}
-			onseeking={stall}
-			onseeked={seeked}
-			onwaiting={stall}
-			onplaying={flow}
-			oncanplay={flow}
-			ontimeupdate={track}
-			onloadedmetadata={resume}
-			{onerror}
-		></video>
+		<div
+			class={['size-full rounded-[inherit]', before && 'grid grid-cols-2 gap-0.5']}
+			data-testid={before ? 'video-compare' : undefined}
+		>
+			{#if before}
+				<video
+					bind:this={companion}
+					src={before.src ?? undefined}
+					muted
+					loop
+					playsinline
+					preload="auto"
+					aria-label={`Before: ${label}`}
+					class="block size-full min-w-0 rounded-l-[inherit] object-contain"
+					onloadedmetadata={follow}
+					onseeked={follow}
+				></video>
+			{/if}
+			<!-- svelte-ignore a11y_media_has_caption -->
+			<video
+				bind:this={video}
+				bind:paused
+				bind:currentTime={time}
+				bind:duration
+				bind:buffered={ranges}
+				bind:videoWidth
+				bind:videoHeight
+				{src}
+				aria-label={before ? `After: ${label}` : label}
+				loop
+				playsinline
+				preload="metadata"
+				class={[
+					'block size-full min-w-0 object-contain',
+					before ? 'rounded-r-[inherit]' : 'rounded-[inherit]',
+				]}
+				onplay={wake}
+				onpause={() => {
+					wake();
+					save();
+				}}
+				onseeking={stall}
+				onseeked={seeked}
+				onwaiting={stall}
+				onplaying={flow}
+				oncanplay={flow}
+				ontimeupdate={track}
+				onloadedmetadata={resume}
+				{onerror}
+			></video>
+		</div>
+		{#if before}
+			<div class="pointer-events-none absolute inset-0 grid grid-cols-2 gap-0.5">
+				<span class="flex items-start p-2">
+					<span
+						class="bg-surface-invert text-fg-invert rounded-full px-1.5 text-[11px] leading-[18px] font-medium shadow-sm"
+					>
+						Before
+					</span>
+				</span>
+				<span class="flex items-start p-2">
+					<span
+						class="bg-brand text-brand-content rounded-full px-1.5 text-[11px] leading-[18px] font-medium shadow-sm"
+					>
+						After
+					</span>
+				</span>
+			</div>
+		{/if}
 		<Button
 			bare
 			bind:element={surface}
@@ -616,7 +689,13 @@
 			onclick={clickPicture}
 			ondblclick={() => toggleSize()}
 			onpointerdown={pressPicture}
-		/>
+		>
+			{#if before?.path}
+				<span class="grid size-full grid-cols-2">
+					<span data-workstream-image={before.path}></span>
+				</span>
+			{/if}
+		</Button>
 		{#if caption}
 			<div
 				class={[
@@ -681,7 +760,7 @@
 					<span class="truncate">{notice.text}</span>
 					{#if notice.level !== null}
 						<span class="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-white/25">
-							<span class="block h-full bg-white" style:width="{notice.level * 100}%"></span>
+							<span class="bg-brand block h-full" style:width="{notice.level * 100}%"></span>
 						</span>
 					{/if}
 				</span>

@@ -143,21 +143,21 @@
 				></span>
 			{/if}
 			<span
-				class="absolute inset-y-0 left-0 bg-white"
+				class="bg-brand absolute inset-y-0 left-0"
 				style:width="{segmentFill(segment, value) * 100}%"
 			></span>
 		</span>
 	{/each}
 	{#if marker !== null}
 		<span
-			class="bg-brand-foreground pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+			class="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
 			style:left={timelineOffset(segments, marker, max)}
 			data-testid="media-marker"
 		></span>
 	{/if}
 	<span
 		class={[
-			'pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-sm transition-[scale] duration-100 ease-out group-has-[:focus-visible]/timeline:ring-2 group-has-[:focus-visible]/timeline:ring-white/50 motion-reduce:transition-none',
+			'bg-brand pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-sm transition-[scale] duration-100 ease-out group-has-[:focus-visible]/timeline:ring-2 group-has-[:focus-visible]/timeline:ring-white/50 motion-reduce:transition-none',
 			thumb === 'hover' &&
 				'scale-0 group-hover/timeline:scale-100 group-has-[:focus-visible]/timeline:scale-100 group-data-dragging/timeline:scale-100',
 		]}

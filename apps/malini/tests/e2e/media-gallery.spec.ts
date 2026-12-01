@@ -113,6 +113,14 @@ test('the gutter counts the media in .context, and its gallery sorts, filters, p
 			.toBe(1);
 		await captureFlow(app, 'media-gallery');
 
+		await grid.getByRole('button', { name: /^clip\.mp4/u }).click({ button: 'right' });
+		await expect(page.getByRole('menuitem')).toHaveText(['Copy path']);
+		await page.getByRole('menuitem', { name: 'Copy path' }).click();
+		await expect
+			.poll(() => app.electronApp.evaluate(({ clipboard }) => clipboard.readText()))
+			.toBe(join(worktree, '.context', 'clip.mp4'));
+		await expect(gallery).toBeVisible();
+
 		await tabs.filter({ hasText: 'Images' }).click();
 		await expect(tabs.filter({ hasText: 'Images' })).toHaveAttribute('aria-selected', 'true');
 		await expect(grid.getByRole('button')).toHaveText([/after\.png/u, /logo\.svg/u]);

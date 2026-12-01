@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_VIDEO_PREFERENCES,
-	nextVideoSpeed,
 	parseVideoPreferences,
 	stepVideoSpeed,
-	type VideoSpeed,
 } from './video-preferences';
 
 describe('parseVideoPreferences', () => {
@@ -25,13 +23,6 @@ describe('parseVideoPreferences', () => {
 			...DEFAULT_VIDEO_PREFERENCES,
 			volume: 0,
 		});
-	});
-});
-
-describe('nextVideoSpeed', () => {
-	it('cycles full, half and quarter speed, and comes back to full from any other', () => {
-		const speeds: VideoSpeed[] = [1, 0.5, 0.25, 1.5];
-		expect(speeds.map(nextVideoSpeed)).toEqual([0.5, 0.25, 1, 1]);
 	});
 });
 

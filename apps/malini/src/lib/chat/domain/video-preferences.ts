@@ -1,7 +1,5 @@
 export const VIDEO_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
-const SLOW_SPEEDS: readonly VideoSpeed[] = [1, 0.5, 0.25];
-
 export type VideoSpeed = (typeof VIDEO_SPEEDS)[number];
 
 export type VideoPreferences = Readonly<{
@@ -39,11 +37,6 @@ export function parseVideoPreferences(raw: string | null): VideoPreferences {
 		speed: VIDEO_SPEEDS.find((each) => each === speed) ?? DEFAULT_VIDEO_PREFERENCES.speed,
 		remaining: typeof remaining === 'boolean' ? remaining : DEFAULT_VIDEO_PREFERENCES.remaining,
 	};
-}
-
-export function nextVideoSpeed(speed: VideoSpeed): VideoSpeed {
-	const at = SLOW_SPEEDS.indexOf(speed);
-	return at === -1 ? 1 : (SLOW_SPEEDS[(at + 1) % SLOW_SPEEDS.length] ?? 1);
 }
 
 export function stepVideoSpeed(speed: VideoSpeed, by: number): VideoSpeed {

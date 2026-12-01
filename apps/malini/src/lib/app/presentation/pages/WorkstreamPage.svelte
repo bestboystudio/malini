@@ -21,7 +21,7 @@
 	import { activeSessionQuery } from '$lib/chat/application/queries/active-session.query.svelte';
 	import { keepContextMediaFreshHook } from '$lib/chat/application/hooks/keep-context-media-fresh.hook';
 	import { contextMediaCountQuery } from '$lib/chat/application/queries/context-media-count.query.svelte';
-	import { MediaGallery, WorkstreamChatBridge } from '$lib/chat/chat.api';
+	import { MediaContextMenu, MediaGallery, WorkstreamChatBridge } from '$lib/chat/chat.api';
 	import { announceWorkstreamLifecycleCommand } from '$lib/extensions/application/commands/announce-workstream-lifecycle.command';
 	import { extensionActivationGenerationQuery } from '$lib/extensions/application/queries/extension-activation-generation.query.svelte';
 	import { extensionRuntimeReadyQuery } from '$lib/extensions/application/queries/extension-runtime-ready.query.svelte';
@@ -244,6 +244,7 @@
 {/snippet}
 
 <WorkstreamPathContextMenu {workstreamId} />
+<MediaContextMenu {workstreamId} />
 
 {#if mediaOpen}
 	<MediaGallery
