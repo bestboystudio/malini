@@ -4,6 +4,7 @@ import type {
 	ProviderCapability,
 } from '$contract/agent';
 import type { ExtensionListing, InstalledExtension } from '$contract/marketplace';
+import type { VideoChapter } from '$contract/workstream-images';
 import type {
 	CheckoutHealth,
 	ConnectedRepositoryDto,
@@ -42,6 +43,15 @@ import {
 } from './demo-live';
 
 const NOW = `${DEMO_DAY}T10:45:00.000Z`;
+const VIDEO_CHAPTERS: Readonly<Record<string, readonly VideoChapter[]>> = {
+	'grip-captions.mp4': [
+		{ start: 0, title: 'Launch day' },
+		{ start: 2, title: 'Changelog' },
+		{ start: 4, title: 'Demo video' },
+		{ start: 7, title: 'Pricing page' },
+		{ start: 9.5, title: 'Go live' },
+	],
+};
 const HEALTHY_CHECKOUT: CheckoutHealth = {
 	state: 'healthy',
 	finding: null,
@@ -394,6 +404,8 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 	'pull-requests.status': ({ workstreamId }) => pullRequestStatus(workstreamId ?? ''),
 	'repositories.list-own-pull-requests': () => [],
 	'repositories.read-workstream-image': ({ path }) => readImage(path),
+	'repositories.read-video-chapters': ({ path }) =>
+		VIDEO_CHAPTERS[path.split('/').pop() ?? ''] ?? [],
 	'repositories.workstream-diff': () => '',
 	'repositories.base-files': () => [],
 	'scratchpad.load': () => null,

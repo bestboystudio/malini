@@ -3,6 +3,7 @@ import {
 	type WorkstreamFilesChangedPayload,
 } from '$contract/events';
 import type { WorkstreamImageRead } from '$contract/repositories';
+import type { VideoChapter } from '$contract/workstream-images';
 import type { WorkstreamFile } from '$lib/chat/domain/workstream-file';
 import { onPlatformEvent } from '$shared/port/events';
 import { invoke } from '$shared/port/invoke';
@@ -14,6 +15,10 @@ class WorkstreamFilesService {
 
 	readImage(workstreamId: string, path: string): Promise<WorkstreamImageRead> {
 		return invoke('repositories.read-workstream-image', { workstreamId, path });
+	}
+
+	readVideoChapters(workstreamId: string, path: string): Promise<readonly VideoChapter[]> {
+		return invoke('repositories.read-video-chapters', { workstreamId, path });
 	}
 
 	onChanged(

@@ -9,9 +9,12 @@
 		previewWorkstreamImageCommand,
 	} from '$lib/chat/application/commands/preview-workstream-image.command';
 	import { releaseImagePreviewsCommand } from '$lib/chat/application/commands/release-image-previews.command';
+	import { videoChaptersHook } from '$lib/chat/application/hooks/video-chapters.hook.svelte';
+	import { videoChaptersQuery } from '$lib/chat/application/queries/video-chapters.query.svelte';
 	import { imagePreviewQuery } from '$lib/chat/application/queries/image-preview.query.svelte';
 	import { newChatRequestId } from '$lib/chat/domain/chat-request';
 	import type { ImagePreview } from '$lib/chat/domain/image-preview';
+	import { videoChaptersKey } from '$lib/chat/domain/video-playback';
 	import { Button } from '$hyper-ui/components/button';
 	import { FullPageModal } from '$hyper-ui/components/full-page-modal';
 	import { IconButton } from '$hyper-ui/components/icon-button';
@@ -76,6 +79,19 @@
 	const zoomable = $derived(preview?.status === 'ready' && image?.media === 'image');
 	const zoomed = $derived(zoom > 1);
 	const zoomLabel = $derived(zoomed ? `${Number(zoom.toFixed(1))}×` : 'Fit');
+	const videoPath = $derived(
+		image?.media === 'video' && image.kind === 'workstream' ? image.id : null,
+	);
+	const chapters = $derived(
+		videoPath === null
+			? []
+			: (videoChaptersQuery.data[videoChaptersKey(workstreamId, videoPath)] ?? []),
+	);
+
+	videoChaptersHook(
+		() => workstreamId,
+		() => videoPath,
+	);
 	const travel = $derived(prefersReducedMotion.current ? 0 : 1);
 	const slideDistance = $derived(40 * travel);
 	const opener =
@@ -236,12 +252,10 @@
 	}
 
 	function onKeydown(event: KeyboardEvent): void {
+		if (image?.media === 'video') player?.keydown(event);
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (event.target instanceof HTMLInputElement) return;
-		if (event.key === ' ' && image?.media === 'video') {
-			if (event.target instanceof HTMLButtonElement) return;
-			player?.toggle();
-		} else if (event.key === 'ArrowRight' && browsable) show(index + 1, 1);
+		if (event.key === 'ArrowRight' && browsable) show(index + 1, 1);
 		else if (event.key === 'ArrowLeft' && browsable) show(index - 1, -1);
 		else if ((event.key === '+' || event.key === '=') && zoomable) glideTo(zoom * ZOOM_STEP);
 		else if (event.key === '-' && zoomable) glideTo(zoom / ZOOM_STEP);
@@ -251,7 +265,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onkeyup={(event) => player?.keyup(event)} />
 
 {#snippet arrow(label: string, glyph: 'chevron-left' | 'chevron-right', towards: number)}
 	<Tooltip content={label} placement={towards < 0 ? 'right' : 'left'}>
@@ -291,6 +305,7 @@
 									label={image.name}
 									autoplay={start?.playing ?? !prefersReducedMotion.current}
 									{start}
+									{chapters}
 									audible
 									autohide
 									onclose={() => modal?.close()}

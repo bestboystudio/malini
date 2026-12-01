@@ -87,6 +87,11 @@ async function playbackOf(recording: Locator): Promise<Readonly<{ src: string; a
 	}));
 }
 
+async function pickSpeed(page: Page, controls: Locator, speed: string): Promise<void> {
+	await controls.getByRole('button', { name: /^Playback speed/u }).click();
+	await page.getByRole('menuitemradio', { name: speed, exact: true }).click();
+}
+
 async function frameHeight(frame: Locator): Promise<number> {
 	const box = await frame.boundingBox();
 	if (!box) throw new Error('the comparison frame is not on screen');
@@ -635,7 +640,7 @@ test('a recording keeps its place and keeps playing or paused when its file chan
 		await expect.poll(async () => (await playbackOf(recording)).at).toBeCloseTo(0.8, 2);
 		await expect(controls.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 
-		await controls.getByRole('button', { name: /^Playback speed/u }).click();
+		await pickSpeed(page, controls, '0.5×');
 		await controls.getByRole('button', { name: 'Play', exact: true }).click();
 		const playing = await playbackOf(recording);
 		rewrite();
@@ -687,7 +692,7 @@ test('a recording hands its moment, sound and speed to the gallery and takes the
 			.toBeGreaterThan(0);
 
 		await controls.getByRole('button', { name: 'Unmute' }).click();
-		await controls.getByRole('button', { name: /^Playback speed/u }).click();
+		await pickSpeed(page, controls, '0.5×');
 		await controls.getByRole('button', { name: 'Maximize' }).click();
 		await expect(enlarged).toBeVisible({ timeout: 20_000 });
 		await expect.poll(() => stateOf(enlarged)).toEqual({ paused: false, muted: false, speed: 0.5 });
@@ -748,7 +753,7 @@ test('sound and speed set on one recording carry to every recording, and stay af
 			.toBeGreaterThan(0);
 		await controls.getByRole('button', { name: 'Unmute' }).click();
 		await controls.getByRole('slider', { name: 'Volume' }).fill('0.4');
-		await controls.getByRole('button', { name: /^Playback speed/u }).click();
+		await pickSpeed(page, controls, '0.5×');
 		await expect.poll(() => soundOf(quick)).toEqual({ muted: false, volume: 0.4, speed: 0.5 });
 
 		await offer.getByRole('tab', { name: /^Variant B · Gentle/u }).click();
@@ -773,6 +778,147 @@ test('sound and speed set on one recording carry to every recording, and stay af
 			.poll(async () => (await playbackOf(again)).at, { timeout: 30_000 })
 			.toBeGreaterThan(0);
 		await expect.poll(() => soundOf(again)).toEqual({ muted: true, volume: 0.4, speed: 0.5 });
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+const WALKTHROUGH_REPORT = [
+	'![The settings walkthrough](.context/walkthrough.mp4)',
+	'',
+	'Outcome: The theme saves.',
+	'Needs: nothing',
+].join('\n');
+
+test('a recording with a chapters file splits its timeline, names the chapter under the pointer, and takes the player keys', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		await seedReport(page, app.root, 'report-recording-chapters', WALKTHROUGH_REPORT, [
+			'walkthrough.mp4',
+			'walkthrough.vtt',
+		]);
+		const offer = page.getByRole('article', { name: 'Turn result' }).first();
+		const recording = offer.getByLabel('The settings walkthrough', { exact: true });
+		const controls = offer.getByRole('group', { name: 'Video controls' });
+		const scrubber = controls.getByRole('slider', { name: 'Scrub the recording' });
+		const at = async () => (await playbackOf(recording)).at;
+		const property = (name: string) =>
+			recording.evaluate((video, key) => Reflect.get(video, key), name);
+		await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
+		await controls.getByRole('button', { name: 'Pause', exact: true }).click();
+		await scrubber.fill('0');
+		await expect(scrubber).toHaveAttribute('aria-valuetext', '0:00 of 0:40, Open the settings');
+
+		await controls.getByRole('button', { name: 'Chapters' }).click();
+		const chapters = page.getByRole('menuitemradio');
+		await expect(chapters).toHaveText([/Open the settings/u, /Pick a theme/u, /Save & reload/u]);
+		await chapters.filter({ hasText: 'Pick a theme' }).click();
+		await expect.poll(at).toBeCloseTo(12, 1);
+		await expect(scrubber).toHaveAttribute('aria-valuetext', '0:12 of 0:40, Pick a theme');
+
+		const rail = await scrubber.boundingBox();
+		if (!rail) throw new Error('the timeline is not on screen');
+		await page.mouse.move(rail.x + rail.width * 0.8, rail.y + rail.height / 2);
+		const preview = offer.getByTestId('media-timeline-preview');
+		await expect(preview).toHaveAttribute('data-shown', 'true');
+		await expect(preview).toContainText('Save & reload');
+
+		await scrubber.focus();
+		await page.keyboard.press('Alt+ArrowRight');
+		await expect.poll(at).toBeCloseTo(25, 1);
+		await expect(offer.getByTestId('video-notice')).toHaveText('Save & reload');
+		await page.keyboard.press('Alt+ArrowLeft');
+		await expect.poll(at).toBeCloseTo(12, 1);
+		await page.keyboard.press('l');
+		await page.keyboard.press('ArrowRight');
+		await expect(offer.getByTestId('video-skip')).toHaveText('15 seconds');
+		await expect.poll(at).toBeCloseTo(27, 1);
+		await page.keyboard.press('j');
+		await expect.poll(at).toBeCloseTo(17, 1);
+		await page.keyboard.press('5');
+		await expect.poll(at).toBeCloseTo(20, 1);
+		await page.keyboard.press('.');
+		await expect.poll(at).toBeCloseTo(20 + 1 / 60, 2);
+		await page.keyboard.press('Home');
+		await expect.poll(at).toBe(0);
+
+		await page.keyboard.press('ArrowUp');
+		await expect(offer.getByTestId('video-notice')).toHaveText('100%');
+		await expect.poll(() => property('muted')).toBe(false);
+		await page.keyboard.press('ArrowDown');
+		await expect.poll(() => property('volume')).toBe(0.95);
+		await page.keyboard.press('m');
+		await expect(offer.getByTestId('video-notice')).toHaveText('Muted');
+		await page.keyboard.press('>');
+		await expect(offer.getByTestId('video-notice')).toHaveText('1.25×');
+		await expect.poll(() => property('playbackRate')).toBe(1.25);
+		await page.keyboard.press('<');
+		await expect.poll(() => property('playbackRate')).toBe(1);
+
+		await page.keyboard.down('Space');
+		await expect(offer.getByTestId('video-boost')).toBeVisible();
+		await expect.poll(() => property('playbackRate')).toBe(2);
+		await expect.poll(() => property('paused')).toBe(false);
+		await page.keyboard.up('Space');
+		await expect.poll(() => property('playbackRate')).toBe(1);
+		await expect.poll(() => property('paused')).toBe(true);
+		await page.keyboard.press('k');
+		await expect.poll(() => property('paused')).toBe(false);
+		await page.keyboard.press('Space');
+		await expect.poll(() => property('paused')).toBe(true);
+
+		await page.keyboard.press('?');
+		const sheet = offer.getByRole('region', { name: 'Keyboard shortcuts' });
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByText('Skip a chapter')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		await expect(recording).toBeVisible();
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('a long recording starts where you left it after a reload, and a double-click maximizes and minimizes it', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		await seedReport(page, app.root, 'report-recording-resume', WALKTHROUGH_REPORT, [
+			'walkthrough.mp4',
+		]);
+		const offer = () => page.getByRole('article', { name: 'Turn result' }).first();
+		const recording = () => offer().getByLabel('The settings walkthrough', { exact: true });
+		const at = async () => (await playbackOf(recording())).at;
+		const controls = offer().getByRole('group', { name: 'Video controls' });
+		await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
+		await expect(controls.getByRole('button', { name: 'Chapters' })).toHaveCount(0);
+		await expect(offer().getByTestId('media-timeline-segment')).toHaveCount(2);
+		await controls.getByRole('button', { name: 'Pause', exact: true }).click();
+		await controls.getByRole('slider', { name: 'Scrub the recording' }).fill('20');
+		await expect.poll(at).toBeCloseTo(20, 1);
+
+		await page.reload();
+		await expect.poll(at, { timeout: 30_000 }).toBeGreaterThanOrEqual(20);
+		expect(await at()).toBeLessThan(30);
+
+		const gallery = page.getByRole('dialog', { name: 'Image gallery' });
+		await offer()
+			.getByRole('button', { name: /^(Play|Pause) The settings walkthrough$/u })
+			.dblclick();
+		await expect(gallery).toBeVisible({ timeout: 20_000 });
+		const enlarged = gallery.getByLabel('The settings walkthrough', { exact: true });
+		await expect
+			.poll(async () => (await playbackOf(enlarged)).at, { timeout: 20_000 })
+			.toBeGreaterThanOrEqual(20);
+		await gallery
+			.getByRole('button', { name: /^(Play|Pause) The settings walkthrough$/u })
+			.dblclick();
+		await expect(gallery).toBeHidden();
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

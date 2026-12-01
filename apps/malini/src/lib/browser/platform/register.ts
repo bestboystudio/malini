@@ -62,8 +62,8 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 	const changes = viewChanges();
 	const stills = pageStills(join(appDataRoot, 'page-stills'), changes.note);
 	const worktreeOfHost = (host: string): string | null => {
-		const workstream = listWorkstreams(db).find(({ id }) => id.toLowerCase() === host);
 		try {
+			const workstream = listWorkstreams(db).find(({ id }) => id.toLowerCase() === host);
 			return workstream ? worktree(workstream.id) : null;
 		} catch {
 			return null;

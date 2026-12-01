@@ -2,9 +2,13 @@
 	import type { Snippet } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { pageStillUrl, worktreePageUrl } from '$contract/browser';
-	import { mediaKind, mediaPath } from '$contract/workstream-images';
+	import { mediaKind, mediaPath, workstreamImagePath } from '$contract/workstream-images';
 	import { Button } from '$hyper-ui/components/button';
 	import { Icon } from '$hyper-ui/icons';
+	import { videoChaptersHook } from '$lib/chat/application/hooks/video-chapters.hook.svelte';
+	import { videoChaptersQuery } from '$lib/chat/application/queries/video-chapters.query.svelte';
+	import { mediaMarker } from '$lib/chat/domain/turn-report';
+	import { videoChaptersKey } from '$lib/chat/domain/video-playback';
 	import type { VideoHandoff } from './transcript-gallery';
 	import VideoPlayer from './VideoPlayer.svelte';
 	import { galleryImageLabel, reportMediaSource } from '$shared/markdown/workstream-images';
@@ -54,6 +58,17 @@
 	);
 	const pageShown = $derived(frame !== null && frame === loadedFrame);
 	const paused = $derived(kind === 'page' && hero && !playing && onplay !== undefined);
+	const videoPath = $derived(kind === 'video' && hero ? workstreamImagePath(src) : null);
+	const chapters = $derived(
+		videoPath === null
+			? []
+			: (videoChaptersQuery.data[videoChaptersKey(workstreamId, videoPath)] ?? []),
+	);
+
+	videoChaptersHook(
+		() => workstreamId,
+		() => videoPath,
+	);
 
 	$effect(() => {
 		if (!video) return;
@@ -65,7 +80,15 @@
 {#if !source}
 	<span class={hero ? 'absolute inset-0' : 'block size-full'}></span>
 {:else if kind === 'video' && hero}
-	<VideoPlayer src={source} {label} autoplay={moving} {caption} {onopen} />
+	<VideoPlayer
+		src={source}
+		{label}
+		autoplay={moving}
+		{chapters}
+		marker={mediaMarker(src)}
+		{caption}
+		{onopen}
+	/>
 {:else if kind === 'video'}
 	<video
 		bind:this={video}

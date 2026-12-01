@@ -315,6 +315,8 @@ test('a screen recording sent in a chat plays in the gallery beside its images',
 
 		await gallery.focus();
 		await page.keyboard.press('ArrowRight');
+		await expect(gallery.getByRole('status')).toHaveText('2 of 2');
+		await page.keyboard.press('Shift+ArrowRight');
 		await expect(gallery.getByRole('img', { name: 'mockup.png' })).toBeVisible();
 		expectCleanConsole(app);
 	} finally {
