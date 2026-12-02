@@ -116,7 +116,11 @@ export default defineConfig({
 		build: {
 			target: 'node24',
 			rollupOptions: {
-				input: { index: 'src/preload/index.ts', page: 'src/preload/page/index.ts' },
+				input: {
+					index: 'src/preload/index.ts',
+					page: 'src/preload/page/index.ts',
+					minimap: 'src/preload/minimap/index.ts',
+				},
 			},
 		},
 	},

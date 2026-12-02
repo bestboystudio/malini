@@ -33,6 +33,7 @@ import {
 	type AutofillSealer,
 } from './autofill';
 import { darkPages } from './dark-pages';
+import { prepareMinimap } from './minimap';
 import {
 	answerPermissionRequests,
 	browserSessions,
@@ -87,6 +88,7 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 		answerPermissions(partition);
 		presentAsElectron(partition);
 		dark.prepare(partition);
+		prepareMinimap(partition);
 	});
 	const inherit = browserProfileInheritance(db, (profile) =>
 		copyCookies(sessionFor(DEFAULT_BROWSER_PROFILE), sessionFor(profile)),

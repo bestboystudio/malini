@@ -89,6 +89,8 @@ On a web site, gray boxes cover the personal data in that screenshot, as in the 
 A page that asks for your microphone or camera asks you first, and Malini remembers your answer until it quits.
 A page can lock your cursor when you click it, as games do, and Escape unlocks it.
 Pinch the trackpad to zoom a page in, up to 3x, as in Safari or Chrome, and pinch out to go back.
+While a page is zoomed, a map in its top right corner shows the whole page at 100% with your view framed, and fades out when you stop.
+Drag in the map or scroll over it to move the view, and **Reset** or a double-click on it goes back to 100%.
 The agent's screenshots work while Malini is hidden, minimized, or behind other windows, so you can keep working elsewhere.
 The agent reads a copy at the page's own size in CSS pixels, at most 1,280 on its long edge, and the file it embeds in the chat keeps every pixel.
 

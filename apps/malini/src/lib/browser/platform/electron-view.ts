@@ -16,6 +16,7 @@ import { AUTOFILL_MENU_CHANNEL } from '$contract/autofill';
 import { DEFAULT_BROWSER_PROFILE } from '$contract/browser';
 import { BACKGROUND_WINDOW } from '$main/window';
 import { rememberMediaAnswers } from './media-permission';
+import { followMinimap } from './minimap';
 import { copiedCookie } from './profiles';
 import { MALINI_WORLD_ID, type PageContents, type PageEvents, type PageView } from './page';
 import { pageMenu, type PageMenuAction } from './page-menu';
@@ -80,6 +81,10 @@ export function createElectronView(
 	follow(view);
 	const contents = view.webContents;
 	void contents.setVisualZoomLevelLimits(1, PINCH_ZOOM_MAX).catch(() => undefined);
+	const minimap = followMinimap(contents, async () => {
+		await contents.setVisualZoomLevelLimits(1, 1);
+		await contents.setVisualZoomLevelLimits(1, PINCH_ZOOM_MAX);
+	});
 	contents.on('will-navigate', (event) => {
 		if (!isAllowedNavigation(contents.getURL(), event.url)) event.preventDefault();
 	});
@@ -168,16 +173,27 @@ export function createElectronView(
 	contents.on('destroyed', () => (closing ? events.closed() : events.gone()));
 	return {
 		contents,
-		setBounds: (bounds) => view.setBounds(bounds),
+		setBounds: (bounds) => {
+			view.setBounds(bounds);
+			minimap.moved(bounds);
+		},
 		setBorderRadius: (radius) => view.setBorderRadius(radius),
 		placeIn: (window, layer) => {
 			host = window;
 			window.contentView.addChildView(view, layer === 'front' ? undefined : 0);
 			view.setVisible(layer === 'front');
+			minimap.placed(window, layer === 'front');
 		},
-		setVisible: (visible) => view.setVisible(visible),
-		removeFrom: (window) => window.contentView.removeChildView(view),
+		setVisible: (visible) => {
+			view.setVisible(visible);
+			minimap.shown(visible);
+		},
+		removeFrom: (window) => {
+			window.contentView.removeChildView(view);
+			minimap.removed(window);
+		},
 		close: () => {
+			minimap.close();
 			if (!contents.isDestroyed()) contents.close();
 		},
 	};
