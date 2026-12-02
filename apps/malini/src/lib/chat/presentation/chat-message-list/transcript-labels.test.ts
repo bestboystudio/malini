@@ -68,6 +68,7 @@ describe('how long a thought took', () => {
 	it('names the duration once there is a whole second to name', () => {
 		expect(thoughtLabel(4)).toBe('Thought for 4s');
 		expect(thoughtLabel(4.6)).toBe('Thought for 5s');
+		expect(thoughtLabel(507)).toBe('Thought for 8m 27s');
 	});
 
 	it('says nothing precise about a sub-second thought', () => {
