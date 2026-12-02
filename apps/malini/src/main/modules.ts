@@ -134,7 +134,11 @@ export async function registerModules(
 
 	await resolveBootEnvironment(context);
 
-	const { platform: browser, focusLoss, stopServingFiles } = registerBrowser(context, {
+	const {
+		platform: browser,
+		focusLoss,
+		stopServingFiles,
+	} = registerBrowser(context, {
 		getMainWindow: options.getMainWindow,
 		sealer: shellHost,
 	});
