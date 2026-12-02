@@ -1,4 +1,4 @@
-import { formatToolDuration } from '../render-state';
+import { formatSeconds, formatToolDuration } from '../render-state';
 import type { SubagentStep, SubagentTimelineItem } from '../run-timeline';
 import {
 	toolActivityLabel,
@@ -48,7 +48,7 @@ export function subagentTicker(item: SubagentTimelineItem): string | null {
 
 export function elapsedSeconds(startedAt: number | null, nowMs: number): string | null {
 	if (startedAt === null) return null;
-	return `${Math.max(0, Math.floor((nowMs - startedAt) / 1_000))}s`;
+	return formatSeconds(Math.max(0, Math.floor((nowMs - startedAt) / 1_000)));
 }
 
 export function stepCount(count: number): string | null {

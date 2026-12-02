@@ -38,6 +38,7 @@ describe('subagent group line', () => {
 		expect(subagentGroupTicker(agents)).toBe('1 of 2 back');
 		expect(subagentGroupMeta(agents, 12_900, false)).toBe('11s');
 		expect(subagentGroupMeta(agents, 12_900, true)).toBe('waiting');
+		expect(subagentGroupMeta(agents, 508_500, false)).toBe('8m 27s');
 	});
 
 	it('sums the steps and spans the first start to the last end once all are back', () => {

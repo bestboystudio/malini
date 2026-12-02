@@ -159,4 +159,5 @@ export interface BrowserPlatform {
 export interface BrowserModule {
 	readonly platform: BrowserPlatform;
 	focusLoss(args: FocusLossArgs): FocusLeftWindow | null;
+	stopServingFiles(): void;
 }

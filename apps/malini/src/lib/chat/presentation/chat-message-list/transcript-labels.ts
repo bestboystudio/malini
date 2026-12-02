@@ -1,5 +1,5 @@
 import { PAUSED_FOR_EXIT_ERROR, isInterruptionError } from '$contract/agent-state-machine';
-import type { RunGroup } from '../render-state';
+import { formatSeconds, type RunGroup } from '../render-state';
 
 const STEP_BREAK = /\n\s*\n/u;
 const SENTENCE_BREAK = /(?<=[.!?…])\s+(?=\S)/u;
@@ -29,7 +29,9 @@ export function thinkingOutcome(text: string): string {
 
 export function thoughtLabel(durationSeconds: number | null): string {
 	if (durationSeconds === null) return 'Thought';
-	return durationSeconds >= 1 ? `Thought for ${Math.round(durationSeconds)}s` : 'Thought briefly';
+	return durationSeconds >= 1
+		? `Thought for ${formatSeconds(Math.round(durationSeconds))}`
+		: 'Thought briefly';
 }
 
 export function interruptedRun(run: RunGroup): boolean {
