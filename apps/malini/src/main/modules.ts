@@ -59,6 +59,7 @@ export interface Modules {
 	readonly extensions: ExtensionsPlatform;
 	readonly chat: ChatPlatform;
 	openUrl(url: string): void;
+	stopServingFiles(): void;
 	shutdown(): Promise<void>;
 }
 
@@ -133,7 +134,7 @@ export async function registerModules(
 
 	await resolveBootEnvironment(context);
 
-	const { platform: browser, focusLoss } = registerBrowser(context, {
+	const { platform: browser, focusLoss, stopServingFiles } = registerBrowser(context, {
 		getMainWindow: options.getMainWindow,
 		sealer: shellHost,
 	});
@@ -290,6 +291,7 @@ export async function registerModules(
 		extensions,
 		chat,
 		openUrl: (url) => stats.openUrl(url),
+		stopServingFiles,
 		shutdown,
 	};
 }

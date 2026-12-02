@@ -61,7 +61,9 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 		resolveWorkstreamCheckoutCanonical(checkoutsRoot, workstreamId);
 	const changes = viewChanges();
 	const stills = pageStills(join(appDataRoot, 'page-stills'), changes.note);
+	let servesFiles = true;
 	const worktreeOfHost = (host: string): string | null => {
+		if (!servesFiles) return null;
 		const workstream = listWorkstreams(db).find(({ id }) => id.toLowerCase() === host);
 		try {
 			return workstream ? worktree(workstream.id) : null;
@@ -195,7 +197,13 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 			: { cause: `window_to_${thief}`, after: changes.before(blurredAt) };
 	};
 
-	return { platform: views, focusLoss };
+	return {
+		platform: views,
+		focusLoss,
+		stopServingFiles: () => {
+			servesFiles = false;
+		},
+	};
 }
 
 function noted(
