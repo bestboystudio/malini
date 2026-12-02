@@ -307,3 +307,53 @@ test('a long Media list and its gallery mount only the rows in view, and a playi
 		await app.close();
 	}
 });
+
+test('the Media panel keeps its filter and scroll when you switch workstreams and come back', async () => {
+	test.setTimeout(180_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root, 'media-memory');
+		const kept = await seedWorkstream(page, source, 'e2e-media-memory', 'Media memory');
+		const other = await seedWorkstream(page, source, 'e2e-media-elsewhere', 'Elsewhere');
+		const shot = readFixture('variant-c.png');
+		for (let at = 1; at <= 120; at += 1) {
+			placeInContext(kept.worktree, `shot-${String(at).padStart(3, '0')}.png`, shot, at * MINUTE);
+		}
+		placeInContext(kept.worktree, 'voice.wav', silentWav(), 0);
+		await openWorkstream(page, kept.workstreamId);
+
+		const media = gutter(page).getByRole('button', { name: /^Media/u });
+		await expect(media).toHaveAccessibleName('Media 121 files', { timeout: 20_000 });
+		await media.click();
+		const inspector = page.getByRole('region', { name: 'Inspector' });
+		const images = inspector.getByRole('tab', { name: /^Images/u });
+		const list = inspector.getByTestId('media-panel-list');
+		const row = (name: string) => list.getByRole('button').filter({ hasText: name });
+		await images.click();
+		await expect(images).toHaveAttribute('aria-selected', 'true');
+		await expect(row('voice.wav')).toHaveCount(0);
+		await list.hover();
+		await page.mouse.wheel(0, 3_000);
+		await expect(row('shot-001.png')).not.toBeInViewport();
+		await expect(row('shot-050.png')).toBeInViewport();
+
+		const sidebar = page.getByRole('navigation', { name: 'Connected repositories' });
+		const switchTo = (workstreamId: string) =>
+			sidebar
+				.locator(`[data-testid="sidebar-workstream"][data-workstream-id="${workstreamId}"]`)
+				.click();
+		await switchTo(other.workstreamId);
+		await expect(list).toHaveCount(0);
+		await switchTo(kept.workstreamId);
+
+		await expect(images).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
+		await expect(row('voice.wav')).toHaveCount(0);
+		await expect(row('shot-050.png')).toBeInViewport();
+		await expect(row('shot-001.png')).not.toBeInViewport();
+		await captureFlow(app, 'media-panel-kept-place');
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});

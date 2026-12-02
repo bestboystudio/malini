@@ -11,7 +11,9 @@
 	import { ScrollableDiv } from '$hyper-ui/components/scrollable-div';
 	import { BusyIcon, Icon, type IconName } from '$hyper-ui/icons';
 	import { openWorkstreamFileCommand } from '$lib/chat/application/commands/open-workstream-file.command';
+	import { rememberMediaPanelPlaceCommand } from '$lib/chat/application/commands/remember-media-panel-place.command';
 	import { contextMediaListingQuery } from '$lib/chat/application/queries/context-media-listing.query.svelte';
+	import { mediaPanelPlaceQuery } from '$lib/chat/application/queries/media-panel-place.query.svelte';
 	import {
 		contextMediaAge,
 		contextMediaTabs,
@@ -19,6 +21,7 @@
 	} from '$lib/chat/domain/context-media';
 	import { clock } from '$lib/chat/domain/video-playback';
 	import { rowWindow } from '$shared/performance/row-window';
+	import { untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import ImageGallery from './ImageGallery.svelte';
@@ -51,9 +54,12 @@
 	const ROW_PX = 68;
 	const uid = $props.id();
 
-	let chosen = $state<ContextMediaTab['category']>('all');
+	const kept = untrack(() => mediaPanelPlaceQuery.data(workstreamId));
+	let chosen = $state<ContextMediaTab['category']>(kept?.category ?? 'all');
 	let now = $state(Date.now());
-	let listTop = $state(0);
+	let listTop = $state(kept?.scrollTop ?? 0);
+	let viewport: HTMLDivElement | null = $state(null);
+	let restored = false;
 	let innerHeight = $state(0);
 	const stillless = new SvelteSet<string>();
 	const playing = new SvelteSet<string>();
@@ -79,6 +85,16 @@
 	$effect(() => {
 		const tick = setInterval(() => (now = Date.now()), AGE_TICK_MS);
 		return () => clearInterval(tick);
+	});
+
+	$effect(() => {
+		if (restored || !viewport || shown.length === 0) return;
+		restored = true;
+		viewport.scrollTop = untrack(() => listTop);
+	});
+
+	$effect(() => {
+		rememberMediaPanelPlaceCommand(workstreamId, { category: chosen, scrollTop: listTop });
 	});
 
 	function inContext(path: string): string {
@@ -268,6 +284,7 @@
 			class="min-h-0 flex-1"
 			contentClass="px-2 pb-2.5"
 			fadeEdges
+			bind:viewportRef={viewport}
 			onscroll={(event) => (listTop = event.currentTarget.scrollTop)}
 		>
 			<div

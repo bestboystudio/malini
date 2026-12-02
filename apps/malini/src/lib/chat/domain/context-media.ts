@@ -12,6 +12,10 @@ export type ContextMediaListing =
 	| Readonly<{ workstreamId: string; status: 'failed'; error: string }>;
 
 export type ContextMediaTab = Readonly<{ category: ContextMediaCategory | 'all'; count: number }>;
+export type MediaPanelPlace = Readonly<{
+	category: ContextMediaTab['category'];
+	scrollTop: number;
+}>;
 
 export function touchesContextMedia(changedPaths: readonly string[] | null): boolean {
 	return (
