@@ -267,6 +267,9 @@ test('a long Media list and its gallery mount only the rows in view, and a playi
 		await voice.click();
 		await expect(voice).toHaveAttribute('aria-pressed', 'true');
 		await list.hover();
+		await page.mouse.wheel(0, 3_000);
+		await expect(voice).not.toBeInViewport();
+		await captureFlow(app, 'media-panel-long-list');
 		await page.mouse.wheel(0, 100_000);
 		const last = rows.filter({ hasText: 'shot-300.png' });
 		await expect(last).toBeInViewport();

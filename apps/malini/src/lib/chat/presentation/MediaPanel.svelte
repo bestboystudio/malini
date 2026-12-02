@@ -267,6 +267,7 @@
 		<ScrollableDiv
 			class="min-h-0 flex-1"
 			contentClass="px-2 pb-2.5"
+			fadeEdges
 			onscroll={(event) => (listTop = event.currentTarget.scrollTop)}
 		>
 			<div
