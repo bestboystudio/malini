@@ -18,6 +18,7 @@
 		type ContextMediaTab,
 	} from '$lib/chat/domain/context-media';
 	import { clock } from '$lib/chat/domain/video-playback';
+	import { rowWindow } from '$shared/performance/row-window';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import ImageGallery from './ImageGallery.svelte';
@@ -47,10 +48,13 @@
 	};
 	const IN_GALLERY: ReadonlySet<ContextMediaCategory> = new Set(['images', 'videos']);
 	const AGE_TICK_MS = 60_000;
+	const ROW_PX = 68;
 	const uid = $props.id();
 
 	let chosen = $state<ContextMediaTab['category']>('all');
 	let now = $state(Date.now());
+	let listTop = $state(0);
+	let innerHeight = $state(0);
 	const stillless = new SvelteSet<string>();
 	const playing = new SvelteSet<string>();
 	const lengths = new SvelteMap<string, number>();
@@ -64,6 +68,12 @@
 	const category = $derived(tabs.some((tab) => tab.category === chosen) ? chosen : 'all');
 	const shown = $derived(
 		category === 'all' ? media : media.filter((item) => item.category === category),
+	);
+	const inView = $derived(rowWindow(shown.length, listTop, innerHeight, ROW_PX));
+	const rows = $derived(
+		shown.flatMap((item, at) =>
+			(at >= inView.start && at < inView.end) || playing.has(item.path) ? [{ item, at }] : [],
+		),
 	);
 
 	$effect(() => {
@@ -220,6 +230,8 @@
 	</span>
 {/snippet}
 
+<svelte:window bind:innerHeight />
+
 <div class="flex h-full min-h-0 flex-col">
 	{#if listing?.status === 'ready' && media.length > 0}
 		<div
@@ -252,33 +264,40 @@
 			{/each}
 			<span class="text-fg-tertiary text-2xs ml-auto truncate pr-1 font-mono">.context</span>
 		</div>
-		<ScrollableDiv class="min-h-0 flex-1" contentClass="px-2 pb-3">
+		<ScrollableDiv
+			class="min-h-0 flex-1"
+			contentClass="px-2 pb-2.5"
+			onscroll={(event) => (listTop = event.currentTarget.scrollTop)}
+		>
 			<div
 				id={`${uid}-list`}
 				role="tabpanel"
 				aria-labelledby={`${uid}-${category}`}
-				class="flex flex-col gap-0.5"
+				class="relative"
+				style:height="{shown.length * ROW_PX}px"
 				data-testid="media-panel-list"
 			>
-				{#each shown as item (item.path)}
-					<Button
-						bare
-						class="group/tile hover:bg-surface-50-hover focus-visible:ring-button-primary/40 flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg p-1.5 text-left outline-none focus-visible:ring-2"
-						data-workstream-image={item.path}
-						{...item.category === 'audio' ? { ariaPressed: playing.has(item.path) } : {}}
-						onclick={(event) => open(item, event.currentTarget)}
-					>
-						{@render thumb(item)}
-						<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-							<span class="flex min-w-0 text-xs">
-								<span class="text-fg-tertiary min-w-0 truncate">{folderOf(item.path)}</span>
-								<span class="text-fg-default max-w-full shrink-0 truncate">
-									{fileName(item.path)}
+				{#each rows as { item, at } (item.path)}
+					<div class="absolute inset-x-0 pb-0.5" style:top="{at * ROW_PX}px">
+						<Button
+							bare
+							class="group/tile hover:bg-surface-50-hover focus-visible:ring-button-primary/40 flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg p-1.5 text-left outline-none focus-visible:ring-2"
+							data-workstream-image={item.path}
+							{...item.category === 'audio' ? { ariaPressed: playing.has(item.path) } : {}}
+							onclick={(event) => open(item, event.currentTarget)}
+						>
+							{@render thumb(item)}
+							<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span class="flex min-w-0 text-xs">
+									<span class="text-fg-tertiary min-w-0 truncate">{folderOf(item.path)}</span>
+									<span class="text-fg-default max-w-full shrink-0 truncate">
+										{fileName(item.path)}
+									</span>
 								</span>
+								<span class="text-fg-tertiary text-2xs truncate">{details(item)}</span>
 							</span>
-							<span class="text-fg-tertiary text-2xs truncate">{details(item)}</span>
-						</span>
-					</Button>
+						</Button>
+					</div>
 				{/each}
 			</div>
 		</ScrollableDiv>

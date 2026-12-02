@@ -23,6 +23,7 @@
 	import { announceExclusiveOverlayOpen } from '$hyper-ui/overlay';
 	import type { GalleryImage, VideoHandoff } from './transcript-gallery';
 	import { motionMs } from '$shared/motion/arrival-motion';
+	import { rowWindow } from '$shared/performance/row-window';
 	import VideoPlayer from './VideoPlayer.svelte';
 
 	interface Props {
@@ -47,6 +48,7 @@
 	const MAX_ZOOM = 8;
 	const ZOOM_STEP = 1.5;
 	const DRAG_SLOP_PX = 3;
+	const THUMB_ROW_PX = 64;
 	const CENTER: Point = { x: 0, y: 0 };
 
 	let { workstreamId, images, startId, handoff, onclose }: Props = $props();
@@ -72,10 +74,14 @@
 	let player: VideoPlayer | undefined = $state();
 	let stripPlaced = false;
 	let stripShown = $state(false);
+	let stripTop = $state(0);
+	let innerHeight = $state(0);
 	const previews = $derived(imagePreviewQuery.owned(owner));
 	const image = $derived(images[index] ?? null);
 	const preview = $derived(image === null ? null : previewOf(image));
 	const browsable = $derived(images.length > 1);
+	const thumbRows = $derived(rowWindow(images.length, stripTop, innerHeight, THUMB_ROW_PX));
+	const thumbnails = $derived(images.slice(thumbRows.start, thumbRows.end));
 	const zoomable = $derived(preview?.status === 'ready' && image?.media === 'image');
 	const zoomed = $derived(zoom > 1);
 	const zoomLabel = $derived(zoomed ? `${Number(zoom.toFixed(1))}×` : 'Fit');
@@ -101,12 +107,6 @@
 
 	onMount(() => {
 		announceExclusiveOverlayOpen();
-		// ponytail: reads every image of the chat at open for the thumbnail strip; load on scroll if chats grow to hundreds of images
-		for (let step = 0; step < images.length; step++) {
-			const target = images[(index + step) % images.length];
-			if (target?.kind !== 'workstream') continue;
-			previewWorkstreamImageCommand({ owner, workstreamId, path: target.id });
-		}
 		const stopWheel = on(window, 'wheel', onWheel, { passive: false });
 		let frame = requestAnimationFrame(() => {
 			frame = requestAnimationFrame(() => (stripShown = true));
@@ -119,10 +119,19 @@
 	});
 
 	$effect(() => {
-		const thumbnail = strip?.children[index];
-		if (!strip || !(thumbnail instanceof HTMLElement)) return;
+		const before = images.find(({ id }) => id === image?.before);
+		const paths = [image, before, ...thumbnails].flatMap((target) =>
+			target?.kind === 'workstream' ? [target.id] : [],
+		);
+		untrack(() => {
+			for (const path of paths) previewWorkstreamImageCommand({ owner, workstreamId, path });
+		});
+	});
+
+	$effect(() => {
+		if (!strip) return;
 		strip.scrollTo({
-			top: thumbnail.offsetTop - (strip.clientHeight - thumbnail.offsetHeight) / 2,
+			top: (index + 0.5) * THUMB_ROW_PX - strip.clientHeight / 2,
 			behavior: stripPlaced && !prefersReducedMotion.current ? 'smooth' : 'instant',
 		});
 		stripPlaced = true;
@@ -277,7 +286,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={onKeydown} onkeyup={(event) => player?.keyup(event)} />
+<svelte:window bind:innerHeight onkeydown={onKeydown} onkeyup={(event) => player?.keyup(event)} />
 
 {#snippet arrow(label: string, shortcut: '↑' | '↓', towards: 1 | -1)}
 	<Tooltip content={`${label} (${shortcut})`} placement="left">
@@ -294,7 +303,7 @@
 
 {#snippet thumb(thumbnail: GalleryImage, at: number)}
 	{@const thumbnailPreview = previewOf(thumbnail)}
-	<div class="shrink-0 p-0.5 [contain-intrinsic-size:auto_3.75rem] [content-visibility:auto]">
+	<div class="flex h-16 items-center px-0.5">
 		<Button
 			bare
 			ariaLabel={`Show ${thumbnail.media} ${thumbnail.name}`}
@@ -424,13 +433,19 @@
 							{@render arrow('Previous image', '↑', -1)}
 							<div
 								bind:this={strip}
-								class="pointer-events-auto relative flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-0.5"
+								class="pointer-events-auto min-h-0 overflow-x-hidden overflow-y-auto px-0.5"
 								aria-label="All images"
 								role="group"
+								onscroll={(event) => (stripTop = event.currentTarget.scrollTop)}
 							>
-								{#each images as thumbnail, at (thumbnail.id)}
-									{@render thumb(thumbnail, at)}
-								{/each}
+								<div
+									style:height="{images.length * THUMB_ROW_PX}px"
+									style:padding-top="{thumbRows.start * THUMB_ROW_PX}px"
+								>
+									{#each thumbnails as thumbnail, offset (thumbnail.id)}
+										{@render thumb(thumbnail, thumbRows.start + offset)}
+									{/each}
+								</div>
 							</div>
 							{@render arrow('Next image', '↓', 1)}
 						</div>

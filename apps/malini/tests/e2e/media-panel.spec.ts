@@ -14,8 +14,9 @@ import {
 const MEDIA = join(APP_ROOT, 'tests/e2e/fixtures/report-media');
 const MINUTE = 60;
 
-function silentWav(): Buffer {
-	const samples = 8000;
+function silentWav(seconds = 1): Buffer {
+	const rate = 8000;
+	const samples = rate * seconds;
 	const header = Buffer.alloc(44);
 	header.write('RIFF', 0);
 	header.writeUInt32LE(36 + samples, 4);
@@ -23,8 +24,8 @@ function silentWav(): Buffer {
 	header.writeUInt32LE(16, 16);
 	header.writeUInt16LE(1, 20);
 	header.writeUInt16LE(1, 22);
-	header.writeUInt32LE(samples, 24);
-	header.writeUInt32LE(samples, 28);
+	header.writeUInt32LE(rate, 24);
+	header.writeUInt32LE(rate, 28);
 	header.writeUInt16LE(1, 32);
 	header.writeUInt16LE(8, 34);
 	header.write('data', 36);
@@ -231,6 +232,73 @@ test('a workstream with nothing in .context shows no Media row until an agent sa
 		await expect(gutter(page).getByRole('button')).toHaveText([/Changes/u, /Media/u, /Browser/u]);
 		await captureFlow(app, 'media-panel-gutter');
 
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('a long Media list and its gallery mount only the rows in view, and a playing sound keeps its row', async () => {
+	test.setTimeout(180_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root, 'media-long');
+		const seeded = await seedWorkstream(page, source, 'e2e-media-long', 'Media long');
+		const shot = readFixture('variant-c.png');
+		const names = Array.from(
+			{ length: 300 },
+			(_, at) => `shot-${String(at + 1).padStart(3, '0')}.png`,
+		);
+		names.forEach((name, at) => placeInContext(seeded.worktree, name, shot, (at + 1) * MINUTE));
+		placeInContext(seeded.worktree, 'voice.wav', silentWav(60), 0);
+		await openWorkstream(page, seeded.workstreamId);
+
+		const media = gutter(page).getByRole('button', { name: /^Media/u });
+		await expect(media).toHaveAccessibleName('Media 301 files', { timeout: 20_000 });
+		await media.click();
+		const inspector = page.getByRole('region', { name: 'Inspector' });
+		const list = inspector.getByTestId('media-panel-list');
+		const rows = list.getByRole('button');
+		await expect(rows.first()).toHaveText(/voice\.wav/u);
+		expect(await rows.count()).toBeLessThan(40);
+
+		const voice = rows.filter({ hasText: 'voice.wav' });
+		await voice.click();
+		await expect(voice).toHaveAttribute('aria-pressed', 'true');
+		await list.hover();
+		await page.mouse.wheel(0, 100_000);
+		const last = rows.filter({ hasText: 'shot-300.png' });
+		await expect(last).toBeInViewport();
+		await expect(voice).not.toBeInViewport();
+		await expect(voice).toHaveAttribute('aria-pressed', 'true');
+		expect(await rows.count()).toBeLessThan(40);
+
+		await last.click();
+		const viewer = page.getByRole('dialog', { name: 'Image gallery' });
+		await expect(viewer.getByRole('status')).toHaveText('300 of 300');
+		const thumbnails = viewer.getByRole('group', { name: 'All images' });
+		const current = thumbnails.getByRole('button', { name: 'Show image shot-300.png' });
+		await expect(current).toHaveAttribute('aria-current', 'true');
+		await expect(current).toBeInViewport();
+		expect(await thumbnails.getByRole('button').count()).toBeLessThan(40);
+
+		await page.keyboard.press('ArrowDown');
+		await expect(viewer.getByRole('status')).toHaveText('1 of 300');
+		await expect(viewer.getByRole('img', { name: 'shot-001.png' })).toBeVisible();
+		const first = thumbnails.getByRole('button', { name: 'Show image shot-001.png' });
+		await expect(first).toHaveAttribute('aria-current', 'true');
+		await expect(first).toBeInViewport();
+		await expect(first.locator('img')).toBeVisible();
+		await expect(thumbnails.getByRole('button', { name: 'Show image shot-300.png' })).toHaveCount(
+			0,
+		);
+		expect(await thumbnails.getByRole('button').count()).toBeLessThan(40);
+		await captureFlow(app, 'media-panel-long-gallery');
+
+		await page.keyboard.press('Escape');
+		await expect(viewer).toHaveCount(0);
+		await expect(voice).toHaveAttribute('aria-pressed', 'true');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
