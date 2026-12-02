@@ -308,14 +308,26 @@ test('a long Media list and its gallery mount only the rows in view, and a playi
 	}
 });
 
-test('the Media panel keeps its filter and scroll when you switch workstreams and come back', async () => {
-	test.setTimeout(180_000);
-	const app = await launchMalini();
+test('the Media panel keeps its filter and scroll per workstream, across a switch and a restart', async () => {
+	test.setTimeout(240_000);
+	const first = await launchMalini();
+	const profile = first.root;
+	let keptId = '';
+	const placeOf = (page: Page) => {
+		const inspector = page.getByRole('region', { name: 'Inspector' });
+		const list = inspector.getByTestId('media-panel-list');
+		return {
+			images: inspector.getByRole('tab', { name: /^Images/u }),
+			list,
+			row: (name: string) => list.getByRole('button').filter({ hasText: name }),
+		};
+	};
 	try {
-		const { page } = app;
-		const source = await createSourceRepo(app.root, 'media-memory');
+		const { page } = first;
+		const source = await createSourceRepo(first.root, 'media-memory');
 		const kept = await seedWorkstream(page, source, 'e2e-media-memory', 'Media memory');
 		const other = await seedWorkstream(page, source, 'e2e-media-elsewhere', 'Elsewhere');
+		keptId = kept.workstreamId;
 		const shot = readFixture('variant-c.png');
 		for (let at = 1; at <= 120; at += 1) {
 			placeInContext(kept.worktree, `shot-${String(at).padStart(3, '0')}.png`, shot, at * MINUTE);
@@ -326,10 +338,7 @@ test('the Media panel keeps its filter and scroll when you switch workstreams an
 		const media = gutter(page).getByRole('button', { name: /^Media/u });
 		await expect(media).toHaveAccessibleName('Media 121 files', { timeout: 20_000 });
 		await media.click();
-		const inspector = page.getByRole('region', { name: 'Inspector' });
-		const images = inspector.getByRole('tab', { name: /^Images/u });
-		const list = inspector.getByTestId('media-panel-list');
-		const row = (name: string) => list.getByRole('button').filter({ hasText: name });
+		const { images, list, row } = placeOf(page);
 		await images.click();
 		await expect(images).toHaveAttribute('aria-selected', 'true');
 		await expect(row('voice.wav')).toHaveCount(0);
@@ -351,7 +360,20 @@ test('the Media panel keeps its filter and scroll when you switch workstreams an
 		await expect(row('voice.wav')).toHaveCount(0);
 		await expect(row('shot-050.png')).toBeInViewport();
 		await expect(row('shot-001.png')).not.toBeInViewport();
-		await captureFlow(app, 'media-panel-kept-place');
+		expectCleanConsole(first);
+	} finally {
+		await first.quit();
+	}
+
+	const app = await launchMalini({ profile });
+	try {
+		await openWorkstream(app.page, keptId);
+		const { images, row } = placeOf(app.page);
+		await expect(images).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
+		await expect(row('voice.wav')).toHaveCount(0);
+		await expect(row('shot-050.png')).toBeInViewport();
+		await expect(row('shot-001.png')).not.toBeInViewport();
+		await captureFlow(app, 'media-panel-restart-after');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

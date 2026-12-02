@@ -11,6 +11,7 @@
 	import { ScrollableDiv } from '$hyper-ui/components/scrollable-div';
 	import { BusyIcon, Icon, type IconName } from '$hyper-ui/icons';
 	import { openWorkstreamFileCommand } from '$lib/chat/application/commands/open-workstream-file.command';
+	import { loadMediaPanelPlacesCommand } from '$lib/chat/application/commands/load-media-panel-places.command';
 	import { rememberMediaPanelPlaceCommand } from '$lib/chat/application/commands/remember-media-panel-place.command';
 	import { contextMediaListingQuery } from '$lib/chat/application/queries/context-media-listing.query.svelte';
 	import { mediaPanelPlaceQuery } from '$lib/chat/application/queries/media-panel-place.query.svelte';
@@ -21,7 +22,7 @@
 	} from '$lib/chat/domain/context-media';
 	import { clock } from '$lib/chat/domain/video-playback';
 	import { rowWindow } from '$shared/performance/row-window';
-	import { untrack } from 'svelte';
+	import { tick } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import ImageGallery from './ImageGallery.svelte';
@@ -54,12 +55,12 @@
 	const ROW_PX = 68;
 	const uid = $props.id();
 
-	const kept = untrack(() => mediaPanelPlaceQuery.data(workstreamId));
-	let chosen = $state<ContextMediaTab['category']>(kept?.category ?? 'all');
+	let chosen = $state<ContextMediaTab['category']>('all');
 	let now = $state(Date.now());
-	let listTop = $state(kept?.scrollTop ?? 0);
+	let listTop = $state(0);
+	let settledTop = $state(0);
 	let viewport: HTMLDivElement | null = $state(null);
-	let restored = false;
+	let restored = $state(false);
 	let innerHeight = $state(0);
 	const stillless = new SvelteSet<string>();
 	const playing = new SvelteSet<string>();
@@ -87,15 +88,27 @@
 		return () => clearInterval(tick);
 	});
 
+	loadMediaPanelPlacesCommand();
+
 	$effect(() => {
-		if (restored || !viewport || shown.length === 0) return;
+		if (restored || !mediaPanelPlaceQuery.loaded || !viewport || listing?.status !== 'ready')
+			return;
+		const kept = mediaPanelPlaceQuery.data(workstreamId);
 		restored = true;
-		viewport.scrollTop = untrack(() => listTop);
+		chosen = kept?.category ?? 'all';
+		settledTop = kept?.scrollTop ?? 0;
+		void scrollListTo(viewport, settledTop);
 	});
 
 	$effect(() => {
-		rememberMediaPanelPlaceCommand(workstreamId, { category: chosen, scrollTop: listTop });
+		if (!restored) return;
+		rememberMediaPanelPlaceCommand(workstreamId, { category: chosen, scrollTop: settledTop });
 	});
+
+	async function scrollListTo(list: HTMLDivElement, top: number): Promise<void> {
+		await tick();
+		list.scrollTop = top;
+	}
 
 	function inContext(path: string): string {
 		return path.slice(`${BRIDGE_AGENT_CONTEXT_PATH}/`.length);
@@ -286,6 +299,7 @@
 			fadeEdges
 			bind:viewportRef={viewport}
 			onscroll={(event) => (listTop = event.currentTarget.scrollTop)}
+			onscrollend={(event) => (settledTop = event.currentTarget.scrollTop)}
 		>
 			<div
 				id={`${uid}-list`}

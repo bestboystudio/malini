@@ -72,7 +72,7 @@ Closed, it is a short list: **Changes** with the lines the workstream added and 
 Under the inspector, closed or open, each automation that runs, waits or asks you in the workstream gets a line that opens it, and your [widgets](/malini/docs/widgets.md) sit below.
 **Media** shows once an agent saves a screenshot, recording or prototype, and opens as a tab next to **Files**.
 It lists them newest first, with a filter for images, videos, audio, pages and documents.
-Each workstream keeps its own filter and scroll, so it is where you left it when you come back.
+Each workstream keeps its own filter and scroll, so it is where you left it when you come back, after a restart too.
 Each row shows the file's kind, the length of a recording or a sound, and its age.
 Point at a recording to play it there.
 Pictures and recordings open in the same gallery as a chat's images, a sound plays in its row, pages and PDFs open in a browser tab, and other documents open in a file tab.
