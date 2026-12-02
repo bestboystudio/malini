@@ -142,6 +142,22 @@ describe('gutterRows', () => {
 		]);
 	});
 
+	it('lists a panel with a count under the changes row, above the actions', () => {
+		const rows = gutterRows({
+			panels: [linear, files, { ...panel('media', 'Media'), count: 3 }],
+			hiddenPanelIds: [],
+			changeTotals: null,
+			actions: [{ id: 'browser', label: 'Browser', icon: 'browser' }],
+		});
+
+		expect(rows.map(({ kind, id }) => `${kind}:${id}`)).toEqual([
+			`panel:${REPOSITORY_FILES_PANEL_ID}`,
+			'panel:media',
+			'action:browser',
+			'panel:example.linear.panel',
+		]);
+	});
+
 	it('carries a panel count, and leaves out a closed panel with nothing to count', () => {
 		const media = (count: number) => ({ ...panel('media', 'Media'), count });
 		const listed = (count: number, hiddenPanelIds: readonly string[]) =>

@@ -63,10 +63,10 @@ export function gutterRows(input: GutterRowsInput): readonly GutterRow[] {
 		icon,
 	}));
 	const listed = input.panels.filter((panel) => panel.count !== 0 || !hidden.has(panel.id));
+	const tier = (panel: InspectorPanel): number =>
+		panel.id === changesPanelId ? 0 : panel.count === undefined ? 2 : 1;
+	const rowsIn = (wanted: number): GutterRow[] =>
+		listed.filter((panel) => tier(panel) === wanted).map(panelRow);
 
-	return [
-		...listed.filter((panel) => panel.id === changesPanelId).map(panelRow),
-		...actionRows,
-		...listed.filter((panel) => panel.id !== changesPanelId).map(panelRow),
-	];
+	return [...rowsIn(0), ...rowsIn(1), ...actionRows, ...rowsIn(2)];
 }

@@ -220,6 +220,7 @@ test('a workstream with nothing in .context shows no Media row until an agent sa
 
 		placeInContext(seeded.worktree, 'shot.png', readFixture('after.png'), 0);
 		await expect(media).toHaveAccessibleName('Media 1 file', { timeout: 20_000 });
+		await expect(gutter(page).getByRole('button')).toHaveText([/Changes/u, /Media/u, /Browser/u]);
 		await captureFlow(app, 'media-panel-gutter');
 
 		expectCleanConsole(app);

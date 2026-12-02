@@ -23,6 +23,7 @@ The gutter's file count lived on `InspectorPanelAction`, and Media was the only 
   `WorkstreamPage.svelte` puts it first in `builtInPanels`, and drops the `media` action and the modal.
 - `InspectorPanel` takes an optional `count`, which the Media registration reads from `contextMediaCountQuery`.
   `gutterRows` carries it on a panel row, and `ExtensionGutter.svelte` shows it in place of the closed **+**, named as files.
+  A panel with a count is listed right under **Changes**, above the actions, so the Media row keeps its place above **Browser**.
   A closed panel with a count of zero has no gutter row, so Media still shows only once `.context` holds media.
   `count` is removed from `InspectorPanelAction` and `GutterAction`.
 - The inspector's **+** menu lists a closed Media panel as **Open Media**, with the other closed panels.
@@ -30,8 +31,7 @@ The gutter's file count lived on `InspectorPanelAction`, and Media was the only 
 ## Consequences
 
 Media opens, closes, keeps its place and remembers being open per workstream like every other inspector panel, and it sits beside the chat instead of over it.
-The gutter row moves below **Browser**, since panel rows follow the actions.
 An extension panel cannot set `count`: it is not in `ExtensionPanelManifest`, so only built-in panels show one.
-`apps/malini/src/lib/shared/extensions/inspector-gutter-row.test.ts` covers the count on a panel row and the closed panel with nothing to count.
-`apps/malini/tests/e2e/media-panel.spec.ts` covers the flow in the app: the count, the panel tab, the rows with their kind, length and age, hover play, a sound that plays and pauses, **Copy path**, the filters, the viewer, a page and a document in a browser tab, a new file, closing the tab, and no row for a `.context` with no media.
+`apps/malini/src/lib/shared/extensions/inspector-gutter-row.test.ts` covers the count on a panel row, its place above the actions, and the closed panel with nothing to count.
+`apps/malini/tests/e2e/media-panel.spec.ts` covers the flow in the app: the count, the panel tab, the rows with their kind, length and age, hover play, a sound that plays and pauses, **Copy path**, the filters, the viewer, a page and a document in a browser tab, a new file, closing the tab, and no row for a `.context` with no media, then the row between **Changes** and **Browser**.
 `apps/malini/tests/e2e/inspector-tab-strip.spec.ts` covers **Open Media** in the **+** menu.

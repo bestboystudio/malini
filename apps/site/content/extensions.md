@@ -67,7 +67,7 @@ Nothing else about you, your repositories or your chats goes up.
 ## The inspector is built from extensions
 
 The inspector sits next to the chat, closed until you ask for it.
-Closed, it is a short list: **Changes** with the lines the workstream added and removed, **Browser**, **Media** with the number of files agents saved in `.context`, then the workstream's tabs.
+Closed, it is a short list: **Changes** with the lines the workstream added and removed, **Media** with the number of files agents saved in `.context`, **Browser**, then the workstream's tabs.
 **Changes** opens **Files** on the changed files only, and **Browser** opens a new tab with the address field waiting for a URL.
 Under the inspector, closed or open, each automation that runs, waits or asks you in the workstream gets a line that opens it, and your [widgets](/malini/docs/widgets.md) sit below.
 **Media** shows once an agent saves a screenshot, recording or prototype, and opens as a tab next to **Files**.
