@@ -181,6 +181,7 @@
 			data-overlay-backdrop
 			data-popover-backdrop
 			data-testid={backdropTestId}
+			use:overlaySurface={{ anchored: true }}
 			onpointerdown={closeFromBackdrop}
 			oncontextmenu={(event) => {
 				event.preventDefault();

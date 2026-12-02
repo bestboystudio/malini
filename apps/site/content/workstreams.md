@@ -202,6 +202,7 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
 - **File → New Workstream** (**⌘N**) starts a workstream in the repository you're in, and **File → New Chat** (**⌘T**) opens a chat in the workstream you're in.
 - Open a workstream in your editor or reveal it in Finder.
 - Open a repository on GitHub from its right-click menu, the repository list, or its page.
+- A click outside an open menu closes it and does nothing else, so the next click is yours again.
 - Each workstream holds many chats, as tabs, named for you.
   A new workstream is **New workstream** until its first chat has a name, and that name names the workstream too.
   Double-click a workstream's name, or pick **Rename** in its right-click menu, to name it yourself.

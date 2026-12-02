@@ -20,6 +20,7 @@ A Cmd-click or a middle-click opens it behind the page, as in Chrome, and the ot
 A sign-in window, such as the one **Continue with Google** opens, becomes a tab too, still talks to the page that opened it, and closes its tab once it is done.
 While the agent acts on a page, a link it clicks opens in the same tab, so the agent sees where it went.
 A right-click on a page shows the menu Chrome shows there: Back, Forward and Reload, the link and image items, Cut, Copy and Paste, spelling suggestions, **Search Google** for the selection, and **Inspect Element**, which opens DevTools in a window of its own.
+While a Malini menu is open, the page shows as a still, and a click on it closes the menu.
 **Open in your browser** in the toolbar opens the page in your default browser, and a file from the worktree opens as the file itself, never one outside the worktree.
 The address field shows the page's host and path, and a click in it brings back the whole address, with the caret where you clicked, so a drag selects text and never drags the address out.
 

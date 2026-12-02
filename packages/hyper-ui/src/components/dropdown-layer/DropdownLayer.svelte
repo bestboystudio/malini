@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { AriaRole, ClassValue } from 'svelte/elements';
 	import {
 		anchorRect,
@@ -64,16 +64,19 @@
 		restoreFocusToAnchor = true,
 		keyboardNavigation = true,
 		closeOnEscape = true,
-		backdrop = false,
+		backdrop,
 		nested = false,
 	}: Props = $props();
 
 	let panelEl: HTMLDivElement | null = $state(null);
+	let backdropEl: HTMLDivElement | null = $state(null);
+	const shielded = $derived(backdrop ?? !nested);
 	// svelte-ignore state_referenced_locally
 	let actualSide: MenuSide = $state(side);
 	let wasOpen = false;
 	let closeRequested = false;
 	let dismissedFromOutside = false;
+	let closedFromBackdrop = false;
 	let triggerFollowRaf: number | null = null;
 	let lastAnchorRect: { x: number; y: number; width: number; height: number } | null = null;
 	const zIndex = $derived(resolveOverlayZIndex(anchor));
@@ -143,6 +146,13 @@
 	}
 
 	function onDocumentPointerDown(event: PointerEvent): void {
+		if (backdropEl !== null && event.target === backdropEl) {
+			event.preventDefault();
+			closedFromBackdrop = true;
+			requestClose();
+			return;
+		}
+		if (event.target instanceof Element && event.target.matches('[data-overlay-backdrop]')) return;
 		const targetNode = event.target instanceof Node ? event.target : null;
 		const targetElement =
 			event.target instanceof Element ? event.target : targetNode?.parentElement;
@@ -201,9 +211,11 @@
 	});
 
 	$effect(() => {
+		const backdropNode = untrack(() => backdropEl);
 		if (!open) {
 			if (wasOpen) {
 				wasOpen = false;
+				if (!closedFromBackdrop) backdropNode?.style.setProperty('pointer-events', 'none');
 				void roving.restoreAnchorFocus();
 			}
 			return;
@@ -211,6 +223,8 @@
 		wasOpen = true;
 		closeRequested = false;
 		dismissedFromOutside = false;
+		closedFromBackdrop = false;
+		backdropNode?.style.removeProperty('pointer-events');
 		announceExclusiveOverlayOpen();
 		actualSide = side;
 	});
@@ -250,8 +264,15 @@
 		data-overlay-owner={owner}
 		use:bodyPortal
 	>
-		{#if backdrop}
-			<div class="pointer-events-auto fixed inset-0 z-0" data-overlay-backdrop></div>
+		{#if shielded}
+			<div
+				bind:this={backdropEl}
+				class="pointer-events-auto fixed inset-0 z-0"
+				role="presentation"
+				data-overlay-backdrop
+				use:overlaySurface={{ anchored: true }}
+				oncontextmenu={(event) => event.preventDefault()}
+			></div>
 		{/if}
 		<div
 			use:mountPanel
