@@ -88,6 +88,7 @@ On a web site, the personal data in that text and markup is hidden from the agen
 On a web site, gray boxes cover the personal data in that screenshot, as in the agent's own screenshots.
 A page that asks for your microphone or camera asks you first, and Malini remembers your answer until it quits.
 A page can lock your cursor when you click it, as games do, and Escape unlocks it.
+Pinch the trackpad to zoom a page in, up to 3x, as in Safari or Chrome, and pinch out to go back.
 The agent's screenshots work while Malini is hidden, minimized, or behind other windows, so you can keep working elsewhere.
 The agent reads a copy at the page's own size in CSS pixels, at most 1,280 on its long edge, and the file it embeds in the chat keeps every pixel.
 

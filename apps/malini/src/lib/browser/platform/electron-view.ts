@@ -26,6 +26,7 @@ const DEFAULT_PARTITION = 'persist:malini-browser';
 const GOOGLE_SIGN_IN_PAGES = 'https://accounts.google.com/*';
 const MAX_FAVICON_BYTES = 64 * 1024;
 const ERR_ABORTED = -3;
+const PINCH_ZOOM_MAX = 3;
 const ERROR_PAGE_FOLLOWS_THEME =
 	"if (location.protocol === 'chrome-error:') document.documentElement.style.colorScheme = 'light dark';";
 
@@ -78,6 +79,7 @@ export function createElectronView(
 	});
 	follow(view);
 	const contents = view.webContents;
+	void contents.setVisualZoomLevelLimits(1, PINCH_ZOOM_MAX).catch(() => undefined);
 	contents.on('will-navigate', (event) => {
 		if (!isAllowedNavigation(contents.getURL(), event.url)) event.preventDefault();
 	});
