@@ -179,6 +179,7 @@ async function quit(running: Modules): Promise<void> {
 	try {
 		await Promise.race([commands.close(), delay(COMMANDS_CLOSE_BUDGET_MS)]);
 	} finally {
+		running.stopServingFiles();
 		db?.close();
 		db = undefined;
 		running.app.exit();

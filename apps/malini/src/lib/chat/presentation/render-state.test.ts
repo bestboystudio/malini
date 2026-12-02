@@ -537,6 +537,8 @@ describe('foldEnvelopes', () => {
 		expect(item.tool.completedAt).toBe(40_000);
 		expect(toolDurationMs(item.tool)).toBe(30_000);
 		expect(formatToolDuration(30_000)).toBe('30.0s');
+		expect(formatToolDuration(507_400)).toBe('8m 27s');
+		expect(formatToolDuration(3_725_000)).toBe('1h 2m');
 	});
 
 	it('does not fabricate duration from sequence numbers for legacy events without timestamps', () => {

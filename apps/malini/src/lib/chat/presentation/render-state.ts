@@ -69,8 +69,16 @@ export function toolDurationMs(
 
 export function formatToolDuration(durationMs: number): string {
 	if (durationMs < 1_000) return `${durationMs}ms`;
+	if (durationMs >= 60_000) return formatSeconds(Math.floor(durationMs / 1_000));
 	const seconds = durationMs / 1_000;
 	return `${seconds.toFixed(seconds < 10 ? 2 : 1)}s`;
+}
+
+export function formatSeconds(seconds: number): string {
+	if (seconds < 60) return `${seconds}s`;
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
+	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 type OpenToolAggregate = ToolAggregate & { ownerRunId: string; runId: string; startedSeq: number };
