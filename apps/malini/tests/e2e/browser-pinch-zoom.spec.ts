@@ -314,7 +314,7 @@ test('a zoomed page shows a map of the page at 100% in its top right corner that
 			(await inPage(
 				electronApp,
 				origin,
-				'({ scale: visualViewport.scale, x: visualViewport.pageLeft, y: visualViewport.pageTop, width: visualViewport.width, height: visualViewport.height, layoutWidth: innerWidth, layoutHeight: innerHeight })',
+				'({ scale: visualViewport.scale, x: visualViewport.pageLeft, y: visualViewport.pageTop, width: visualViewport.width, height: visualViewport.height, layoutWidth: document.documentElement.clientWidth, layoutHeight: document.documentElement.clientHeight })',
 			)) as {
 				scale: number;
 				x: number;

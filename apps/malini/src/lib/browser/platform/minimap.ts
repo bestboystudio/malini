@@ -204,7 +204,15 @@ export function followMinimap(page: WebContents, resetZoom: () => Promise<void>)
 		const seen = viewport;
 		const at = version;
 		if (!seen || !onScreen()) return;
-		const image = await page.capturePage().catch(() => null);
+		const zoom = page.getZoomFactor();
+		const image = await page
+			.capturePage({
+				x: 0,
+				y: 0,
+				width: Math.round(seen.layoutWidth * zoom),
+				height: Math.round(seen.layoutHeight * zoom),
+			})
+			.catch(() => null);
 		if (!image || image.isEmpty() || at !== version || page.isDestroyed()) return;
 		const rect = { x: seen.x, y: seen.y, width: seen.width, height: seen.height };
 		const tile = {

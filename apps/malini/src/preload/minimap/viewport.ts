@@ -18,6 +18,7 @@ export function followViewport(viewport: VisualViewport): void {
 	const send = (): void => {
 		frame = 0;
 		sentZoomed = viewport.scale > 1;
+		const layout = document.scrollingElement ?? document.documentElement;
 		const metrics: PageViewport = {
 			scale: viewport.scale,
 			x: viewport.pageLeft,
@@ -26,8 +27,8 @@ export function followViewport(viewport: VisualViewport): void {
 			height: viewport.height,
 			layoutX: window.scrollX,
 			layoutY: window.scrollY,
-			layoutWidth: window.innerWidth,
-			layoutHeight: window.innerHeight,
+			layoutWidth: layout.clientWidth,
+			layoutHeight: layout.clientHeight,
 		};
 		ipcRenderer.send(PAGE_VIEWPORT_CHANNEL, metrics);
 	};
