@@ -108,6 +108,29 @@ function scrollTopOf(content: Locator): Promise<number> {
 	return content.evaluate((element) => element.parentElement?.scrollTop ?? 0);
 }
 
+function watchEmptyFrames(page: Page): Promise<void> {
+	return page.evaluate(`(() => {
+		const frames = [];
+		globalThis.emptyFileTabFrames = frames;
+		const shows = (element) =>
+			element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+		new MutationObserver(() => {
+			const shown = [...document.querySelectorAll('[role="tabpanel"][data-document-id]')].filter(shows);
+			const painted = shown.some((panel) =>
+				[...panel.querySelectorAll('[role="textbox"], article')].some(
+					(content) => shows(content) && (content.textContent ?? '').trim() !== '',
+				),
+			);
+			const name = shown[0]?.getAttribute('aria-label') ?? '';
+			if (shown.length > 0 && !painted && frames.at(-1) !== name) frames.push(name);
+		}).observe(document.body, { subtree: true, childList: true, attributes: true });
+	})()`);
+}
+
+function emptyFrames(page: Page): Promise<unknown> {
+	return page.evaluate('globalThis.emptyFileTabFrames');
+}
+
 async function openKept(page: Page, name: string): Promise<void> {
 	await page.getByRole('treeitem', { name: `Open ${name}` }).click();
 	await expect(fileTab(page, name)).toHaveAttribute('aria-selected', 'true');
@@ -264,6 +287,42 @@ test('Rich shows what the branch changed in a Markdown file, word by word', asyn
 		await expect(article.getByRole('code')).toContainText('Removed: pnpm dist');
 		await expect(article.getByRole('code')).toContainText('Added: pnpm dist --publish');
 		await expect(release.getByRole('scrollbar', { name: 'Changes in RELEASE.md' })).toBeVisible();
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('opening and switching file tabs never paints an empty tab', async () => {
+	test.setTimeout(180_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		await workstreamWithFiles(app, 'e2e-file-no-flash', {
+			'long.ts': `${CODE.join('\n')}\n`,
+			'GUIDE.md': `${GUIDE.join('\n')}\n`,
+			'short.ts': 'export const short = 1;\n',
+		});
+		await watchEmptyFrames(page);
+
+		await openKept(page, 'long.ts');
+		await expect(editor(page, 'long.ts')).toContainText('line1 = 1;', { timeout: 20_000 });
+		await openKept(page, 'GUIDE.md');
+		const guide = page.getByRole('tabpanel', { name: 'GUIDE.md' });
+		await guide.getByRole('button', { name: 'Rich' }).click({ timeout: 20_000 });
+		await expect(guide.getByRole('heading', { name: 'Section 1', exact: true })).toBeVisible();
+		for (const [name, shown] of [
+			['long.ts', editor(page, 'long.ts')],
+			['GUIDE.md', guide.getByRole('heading', { name: 'Section 1', exact: true })],
+			['long.ts', editor(page, 'long.ts')],
+		] as const) {
+			await fileTab(page, name).click();
+			await expect(shown).toBeVisible({ timeout: 20_000 });
+		}
+		await page.getByRole('treeitem', { name: 'Open short.ts' }).click();
+		await expect(editor(page, 'short.ts')).toContainText('short = 1;', { timeout: 20_000 });
+
+		expect(await emptyFrames(page)).toEqual([]);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
