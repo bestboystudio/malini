@@ -5,12 +5,13 @@
 	import PlayerButton from './PlayerButton.svelte';
 
 	interface Props {
+		browses: boolean;
 		onclose: () => void;
 	}
 
-	let { onclose }: Props = $props();
+	let { browses, onclose }: Props = $props();
 
-	const SHORTCUTS: readonly (readonly [keys: readonly string[], action: string])[] = [
+	const shortcuts: readonly (readonly [keys: readonly string[], action: string])[] = $derived([
 		[['Space', 'K'], 'Play or pause'],
 		[['Hold Space'], '2× while held'],
 		[['←', '→'], 'Skip 5 seconds'],
@@ -18,14 +19,14 @@
 		[['⌥←', '⌥→'], 'Skip a chapter'],
 		[[',', '.'], 'Step one frame'],
 		[['<', '>'], 'Slower or faster'],
-		[['↑', '↓'], 'Louder or quieter'],
+		[['↑', '↓'], browses ? 'Previous or next image' : 'Louder or quieter'],
 		[['M'], 'Mute'],
 		[['0', '9'], 'Jump to 0-90%'],
 		[['Home', 'End'], 'Start or end'],
 		[['F'], 'Maximize'],
 		[['I'], 'Picture in picture'],
 		[['?'], 'This list'],
-	];
+	]);
 </script>
 
 <div
@@ -45,7 +46,7 @@
 		<dl
 			class="grid min-h-0 grid-cols-[auto_1fr] gap-x-4 gap-y-2 overflow-y-auto px-4 pb-4 text-xs @xl/player:grid-cols-[auto_1fr_auto_1fr]"
 		>
-			{#each SHORTCUTS as [keys, action] (action)}
+			{#each shortcuts as [keys, action] (action)}
 				<dt class="flex items-center gap-1">
 					{#each keys as key (key)}
 						<kbd class="rounded bg-white/15 px-1.5 py-0.5 font-sans text-[11px] leading-4">

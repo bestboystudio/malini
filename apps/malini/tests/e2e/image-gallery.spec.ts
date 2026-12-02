@@ -59,9 +59,11 @@ test('clicking an image in a chat browses every image of the chat in one gallery
 		await expect(opener).toBeFocused();
 		await page.getByRole('button', { name: 'Open image before.png in gallery' }).click();
 		await expect(gallery.getByRole('status')).toHaveText('2 of 3');
-		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('ArrowUp');
 		await expect(gallery.getByRole('status')).toHaveText('1 of 3');
 
+		await page.keyboard.press('ArrowDown');
+		await expect(gallery.getByRole('status')).toHaveText('2 of 3');
 		await page.keyboard.press('ArrowRight');
 		await expect(gallery.getByRole('status')).toHaveText('2 of 3');
 		await expect(gallery.getByRole('img', { name: 'before.png' })).toBeVisible();
@@ -177,7 +179,7 @@ test('the gallery still opens what the agent showed after the agent deletes the 
 		await expect
 			.poll(loadedWidth(gallery.getByRole('img', { name: 'before.png' })))
 			.toBeGreaterThan(0);
-		await page.keyboard.press('ArrowRight');
+		await page.keyboard.press('ArrowDown');
 		await expect
 			.poll(loadedWidth(gallery.getByRole('img', { name: '.context/after.png' })))
 			.toBeGreaterThan(0);
@@ -316,8 +318,19 @@ test('a screen recording sent in a chat plays in the gallery beside its images',
 		await gallery.focus();
 		await page.keyboard.press('ArrowRight');
 		await expect(gallery.getByRole('status')).toHaveText('2 of 2');
-		await page.keyboard.press('Shift+ArrowRight');
+		await page.keyboard.press('?');
+		const sheet = gallery.getByRole('region', { name: 'Keyboard shortcuts' });
+		await expect(sheet.getByText('Previous or next image')).toBeVisible();
+		await expect(sheet.getByText('Louder or quieter')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		await page.keyboard.press('ArrowDown');
+		await expect(gallery.getByRole('status')).toHaveText('1 of 2');
 		await expect(gallery.getByRole('img', { name: 'mockup.png' })).toBeVisible();
+		await page.keyboard.press('ArrowRight');
+		await expect(gallery.getByRole('status')).toHaveText('1 of 2');
+		await page.keyboard.press('ArrowUp');
+		await expect(gallery.getByRole('status')).toHaveText('2 of 2');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

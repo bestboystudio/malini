@@ -179,7 +179,15 @@ test('the gutter counts the media in .context, and its inspector panel lists, fi
 		await mediaTab.click();
 		await tabs.filter({ hasText: 'Documents' }).click();
 		await rows.filter({ hasText: 'notes.md' }).click();
-		await expect(address).toHaveValue('./.context/notes.md');
+		const notes = page
+			.getByTestId('chat-agent-tabs')
+			.getByRole('tab', { name: 'notes.md', exact: true });
+		await expect(notes).toHaveAttribute('aria-selected', 'true');
+		await expect(page.getByRole('textbox', { name: 'Edit .context/notes.md' })).toContainText(
+			'Café — résumé',
+		);
+		await expect(mediaTab).toHaveAttribute('aria-selected', 'true');
+		await captureFlow(app, 'media-panel-document');
 
 		placeInContext(worktree, 'review/later.png', readFixture('before.png'), 0);
 		await page.getByRole('button', { name: 'Hide inspector' }).click();

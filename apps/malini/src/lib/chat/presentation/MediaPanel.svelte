@@ -10,6 +10,7 @@
 	import { FileTypeIcon } from '$hyper-ui/components/file-type-icon';
 	import { ScrollableDiv } from '$hyper-ui/components/scrollable-div';
 	import { BusyIcon, Icon, type IconName } from '$hyper-ui/icons';
+	import { openWorkstreamFileCommand } from '$lib/chat/application/commands/open-workstream-file.command';
 	import { contextMediaListingQuery } from '$lib/chat/application/queries/context-media-listing.query.svelte';
 	import {
 		contextMediaAge,
@@ -106,6 +107,8 @@
 		if (item.category === 'audio')
 			toggle(row instanceof Element ? row.querySelector('audio') : null);
 		else if (IN_GALLERY.has(item.category)) view(item);
+		else if (item.category === 'documents' && !/\.pdf$/iu.test(item.path))
+			openWorkstreamFileCommand(workstreamId, item.path, fileName(item.path));
 		else onopenfile(item.path);
 	}
 

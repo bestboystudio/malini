@@ -3,7 +3,7 @@
 	import { copyTextCommand } from '$lib/chat/application/commands/copy-text.command';
 	import { forkToNewChatCommand } from '$lib/chat/application/commands/fork-to-new-chat.command';
 	import { implementPlanCommand } from '$lib/chat/application/commands/implement-plan.command';
-	import { openAttachmentFileCommand } from '$lib/chat/application/commands/open-attachment-file.command';
+	import { openWorkstreamFileCommand } from '$lib/chat/application/commands/open-workstream-file.command';
 	import { redoCheckpointCommand } from '$lib/chat/application/commands/redo-checkpoint.command';
 	import { sendCommandPromptCommand } from '$lib/chat/application/commands/send-command-prompt.command';
 	import { shipInNewChatCommand } from '$lib/chat/application/commands/ship-in-new-chat.command';
@@ -280,7 +280,7 @@
 
 	function openAttachment(attachment: StagedAgentAttachment): void {
 		if (isGalleryAttachment(attachment)) openImageGallery(attachment.relativePath);
-		else openAttachmentFileCommand(workstreamId, attachment);
+		else openWorkstreamFileCommand(workstreamId, attachment.relativePath, attachment.displayName);
 	}
 
 	function openFileMention(target: FileMentionTarget, mention: HTMLElement): void {

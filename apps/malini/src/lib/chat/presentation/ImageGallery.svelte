@@ -122,7 +122,7 @@
 		const thumbnail = strip?.children[index];
 		if (!strip || !(thumbnail instanceof HTMLElement)) return;
 		strip.scrollTo({
-			left: thumbnail.offsetLeft - (strip.clientWidth - thumbnail.offsetWidth) / 2,
+			top: thumbnail.offsetTop - (strip.clientHeight - thumbnail.offsetHeight) / 2,
 			behavior: stripPlaced && !prefersReducedMotion.current ? 'smooth' : 'instant',
 		});
 		stripPlaced = true;
@@ -142,11 +142,11 @@
 		};
 	}
 
-	function slideIn(_node: Element, { x }: { x: number }): TransitionConfig {
+	function slideIn(_node: Element, { y }: { y: number }): TransitionConfig {
 		return {
 			duration: motionMs(200),
 			easing: quintOut,
-			css: (_t, u) => `transform: translateX(${x * u}px);`,
+			css: (_t, u) => `transform: translateY(${y * u}px);`,
 		};
 	}
 
@@ -267,8 +267,8 @@
 		if (image?.media === 'video') player?.keydown(event);
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (event.target instanceof HTMLInputElement) return;
-		if (event.key === 'ArrowRight' && browsable) show(index + 1, 1);
-		else if (event.key === 'ArrowLeft' && browsable) show(index - 1, -1);
+		if (event.key === 'ArrowDown' && browsable) show(index + 1, 1);
+		else if (event.key === 'ArrowUp' && browsable) show(index - 1, -1);
 		else if ((event.key === '+' || event.key === '=') && zoomable) glideTo(zoom * ZOOM_STEP);
 		else if (event.key === '-' && zoomable) glideTo(zoom / ZOOM_STEP);
 		else if (event.key === '0' && zoomable) glideTo(1);
@@ -279,26 +279,69 @@
 
 <svelte:window onkeydown={onKeydown} onkeyup={(event) => player?.keyup(event)} />
 
-{#snippet arrow(label: string, glyph: 'chevron-left' | 'chevron-right', towards: number)}
-	<Tooltip content={label} placement={towards < 0 ? 'right' : 'left'}>
+{#snippet arrow(label: string, shortcut: '↑' | '↓', towards: 1 | -1)}
+	<Tooltip content={`${label} (${shortcut})`} placement="left">
 		<Button
 			bare
 			ariaLabel={label}
-			class="fcc pointer-events-auto h-24 w-14 rounded-md text-white/60 ring-white transition-[color] hover:text-white focus-visible:text-white focus-visible:ring-2"
+			class="fcc pointer-events-auto h-8 w-14 shrink-0 rounded-md text-white/60 ring-white transition-[color] hover:text-white focus-visible:text-white focus-visible:ring-2"
 			onclick={() => show(index + towards, towards)}
 		>
-			<Icon name={glyph} size={40} />
+			<Icon name="chevron-down" size={24} class={towards < 0 ? 'rotate-180' : ''} />
 		</Button>
 	</Tooltip>
+{/snippet}
+
+{#snippet thumb(thumbnail: GalleryImage, at: number)}
+	{@const thumbnailPreview = previewOf(thumbnail)}
+	<div class="shrink-0 p-0.5 [contain-intrinsic-size:auto_3.75rem] [content-visibility:auto]">
+		<Button
+			bare
+			ariaLabel={`Show ${thumbnail.media} ${thumbnail.name}`}
+			ariaCurrent={at === index ? 'true' : 'false'}
+			data-workstream-image={thumbnail.kind === 'workstream' ? thumbnail.id : undefined}
+			class="border-surface-elevated-border bg-surface-elevated fcc relative size-14 overflow-hidden rounded-md border-[0.5px] opacity-50 ring-white hover:opacity-100 focus-visible:ring-2 aria-[current=true]:opacity-100 aria-[current=true]:ring-2"
+			onclick={() => show(at, Math.sign(at - index))}
+		>
+			{#if thumbnail.media === 'video' && thumbnailPreview?.status === 'ready'}
+				<video
+					src={thumbnailPreview.src}
+					class="size-full object-cover"
+					preload="metadata"
+					muted
+					playsinline
+					aria-hidden="true"
+					onerror={() => explainUnavailable(thumbnail)}
+				></video>
+				<span
+					class="border-surface-elevated-border bg-surface-elevated/80 text-fg-default fcc absolute size-6 rounded-full border-[0.5px]"
+				>
+					<Icon name="play" size={12} />
+				</span>
+			{:else if thumbnailPreview?.status === 'ready'}
+				<img
+					src={thumbnailPreview.src}
+					alt=""
+					class="size-full object-cover"
+					loading="lazy"
+					decoding="async"
+					fetchpriority="low"
+					onerror={() => explainUnavailable(thumbnail)}
+				/>
+			{:else if thumbnailPreview?.status === 'unavailable'}
+				<Icon name="alert" size={16} class="text-fg-tertiary" />
+			{:else}
+				<BusyIcon size={14} />
+			{/if}
+		</Button>
+	</div>
 {/snippet}
 
 <FullPageModal bind:this={modal} open onclose={close} ariaLabel="Image gallery">
 	<div class="flex h-full w-full flex-col items-center gap-3 pt-14" data-testid="image-gallery">
 		<div class="flex min-h-0 w-full flex-1 items-center gap-4">
 			{#if browsable}
-				<div in:fly|global={{ x: -8 * travel, duration: motionMs(200), easing: quintOut }}>
-					{@render arrow('Previous image', 'chevron-left', -1)}
-				</div>
+				<div class="w-16 shrink-0"></div>
 			{/if}
 
 			<div
@@ -307,7 +350,7 @@
 				in:grow|global
 			>
 				{#key image?.id}
-					<div class="absolute inset-0" in:slideIn={{ x: direction * slideDistance }}>
+					<div class="absolute inset-0" in:slideIn={{ y: direction * slideDistance }}>
 						{#if image?.media === 'video' && preview?.status === 'ready'}
 							{@const start = image.id === startId ? handoff?.playback : undefined}
 							<div
@@ -326,6 +369,7 @@
 									audible
 									autohide
 									onclose={() => modal?.close()}
+									onbrowse={browsable ? (by) => show(index + by, by) : undefined}
 									onerror={() => explainUnavailable(image)}
 								/>
 							</div>
@@ -371,8 +415,26 @@
 			</div>
 
 			{#if browsable}
-				<div in:fly|global={{ x: 8 * travel, duration: motionMs(200), easing: quintOut }}>
-					{@render arrow('Next image', 'chevron-right', 1)}
+				<div class="flex w-16 shrink-0 flex-col justify-center self-stretch">
+					{#if stripShown}
+						<div
+							class="flex min-h-0 flex-col items-center gap-1"
+							in:fly|global={{ x: 8 * travel, duration: motionMs(200), easing: quintOut }}
+						>
+							{@render arrow('Previous image', '↑', -1)}
+							<div
+								bind:this={strip}
+								class="pointer-events-auto relative flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-0.5"
+								aria-label="All images"
+								role="group"
+							>
+								{#each images as thumbnail, at (thumbnail.id)}
+									{@render thumb(thumbnail, at)}
+								{/each}
+							</div>
+							{@render arrow('Next image', '↓', 1)}
+						</div>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -429,63 +491,6 @@
 						</IconButton>
 					</Tooltip>
 				</div>
-			</div>
-		{/if}
-
-		{#if browsable && stripShown}
-			<div
-				bind:this={strip}
-				class="pointer-events-auto relative flex max-w-full shrink-0 gap-1 overflow-x-auto overflow-y-hidden p-0.5"
-				aria-label="All images"
-				role="group"
-				in:fly|global={{ y: 8 * travel, duration: motionMs(200), easing: quintOut }}
-			>
-				{#each images as thumbnail, at (thumbnail.id)}
-					{@const thumbnailPreview = previewOf(thumbnail)}
-					<div
-						class="shrink-0 p-0.5 [contain-intrinsic-size:auto_3.75rem] [content-visibility:auto]"
-					>
-						<Button
-							bare
-							ariaLabel={`Show ${thumbnail.media} ${thumbnail.name}`}
-							ariaCurrent={at === index ? 'true' : 'false'}
-							data-workstream-image={thumbnail.kind === 'workstream' ? thumbnail.id : undefined}
-							class="border-surface-elevated-border bg-surface-elevated fcc relative size-14 overflow-hidden rounded-md border-[0.5px] opacity-50 ring-white hover:opacity-100 focus-visible:ring-2 aria-[current=true]:opacity-100 aria-[current=true]:ring-2"
-							onclick={() => show(at, Math.sign(at - index))}
-						>
-							{#if thumbnail.media === 'video' && thumbnailPreview?.status === 'ready'}
-								<video
-									src={thumbnailPreview.src}
-									class="size-full object-cover"
-									preload="metadata"
-									muted
-									playsinline
-									aria-hidden="true"
-									onerror={() => explainUnavailable(thumbnail)}
-								></video>
-								<span
-									class="border-surface-elevated-border bg-surface-elevated/80 text-fg-default fcc absolute size-6 rounded-full border-[0.5px]"
-								>
-									<Icon name="play" size={12} />
-								</span>
-							{:else if thumbnailPreview?.status === 'ready'}
-								<img
-									src={thumbnailPreview.src}
-									alt=""
-									class="size-full object-cover"
-									loading="lazy"
-									decoding="async"
-									fetchpriority="low"
-									onerror={() => explainUnavailable(thumbnail)}
-								/>
-							{:else if thumbnailPreview?.status === 'unavailable'}
-								<Icon name="alert" size={16} class="text-fg-tertiary" />
-							{:else}
-								<BusyIcon size={14} />
-							{/if}
-						</Button>
-					</div>
-				{/each}
 			</div>
 		{/if}
 	</div>

@@ -329,7 +329,7 @@ A recording of 30 seconds or more starts where you left it, unless you stopped i
 A variant's name rises above the controls while they show, so it never covers them.
 While you hold the playhead, the recording stops on the frame under it, and it plays on when you let go.
 Hold the picture, or Space, to play at 2× until you let go; double-click it to maximize or minimize.
-Press `?` on a recording for its keys: Space or K plays, ← and → skip 5 seconds, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
+Press `?` on a recording for its keys: Space or K plays, ← and → skip 5 seconds, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, or the item in the gallery, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
 Right-click a picture, a recording, either half of a before and after, or a Media file to copy its path; a picture copies as an image too.
 A variant can be a picture, a recording that plays on a loop, or an HTML page that runs live, so you can judge motion before you pick.
 A page costs frames while it runs, so only the newest report runs its page; an older one waits as a picture behind a play button until you press it.
@@ -397,7 +397,7 @@ Old turns fold. Subagents get a line each. Files show their diff
   Claude uses it for the task, and copies none of it into your code, a commit, a pull request or another service unless you ask for exactly that.
   A token or a password you give as text is a secret to Claude: it asks you to save it on a card, then uses its name.
   On a web site, Claude does not see the [personal data](/malini/docs/agent-tools.md#personal-data-the-agent-does-not-see) on the page, such as emails, phone numbers and addresses, until you show it for that site.
-- Click an image, GIF, or video in a chat to open the gallery: videos play there with the same controls and keys, which fade once the pointer rests for 2 seconds; ← and → step through the strip of every image and video in the chat, with Shift held on a video.
+- Click an image, GIF, or video in a chat to open the gallery: videos play there with the same controls and keys, which fade once the pointer rests for 2 seconds; ↑ and ↓ step through the column of every image and video in the chat at its right, and ← and → stay inside a video.
   Pinch or Ctrl-scroll to zoom and drag to pan, and click the picture or press Escape to close it.
   Malini keeps a copy of every image and video a chat shows, so it still opens after the agent deletes or moves the file.
 - Thinking shows inline, step by step, with a diff for every file the chat changed.

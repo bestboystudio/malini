@@ -38,6 +38,7 @@
 		caption?: Snippet | undefined;
 		onopen?: ((handoff: VideoHandoff) => void) | undefined;
 		onclose?: (() => void) | undefined;
+		onbrowse?: ((by: 1 | -1) => void) | undefined;
 		onerror?: (() => void) | undefined;
 	}
 
@@ -59,6 +60,7 @@
 		caption,
 		onopen,
 		onclose,
+		onbrowse,
 		onerror,
 	}: Props = $props();
 
@@ -468,7 +470,6 @@
 		if (event.repeat && !REPEATING_KEYS.has(key)) return key === ' ';
 		if (key === 'ArrowLeft' || key === 'ArrowRight') {
 			const by = key === 'ArrowRight' ? 1 : -1;
-			if (event.shiftKey) return false;
 			if (event.altKey) return jumpChapter(by);
 			skip(by * SKIP_SECONDS);
 			return true;
@@ -488,10 +489,12 @@
 				skip(JUMP_SECONDS);
 				return true;
 			case 'ArrowUp':
-				nudgeVolume(VOLUME_STEP);
+				if (onbrowse) onbrowse(-1);
+				else nudgeVolume(VOLUME_STEP);
 				return true;
 			case 'ArrowDown':
-				nudgeVolume(-VOLUME_STEP);
+				if (onbrowse) onbrowse(1);
+				else nudgeVolume(-VOLUME_STEP);
 				return true;
 			case 'm':
 				toggleMute();
@@ -921,7 +924,7 @@
 			{/if}
 		</div>
 		{#if sheetOpen}
-			<VideoShortcuts onclose={() => (sheetOpen = false)} />
+			<VideoShortcuts browses={onbrowse !== undefined} onclose={() => (sheetOpen = false)} />
 		{/if}
 	</div>
 </div>

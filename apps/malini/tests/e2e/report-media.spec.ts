@@ -913,6 +913,7 @@ test('a recording with a chapters file splits its timeline, names the chapter un
 		const sheet = offer.getByRole('region', { name: 'Keyboard shortcuts' });
 		await expect(sheet).toBeVisible();
 		await expect(sheet.getByText('Skip a chapter')).toBeVisible();
+		await expect(sheet.getByText('Louder or quieter')).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
 		await expect(recording).toBeVisible();

@@ -74,7 +74,7 @@ Under the inspector, closed or open, each automation that runs, waits or asks yo
 It lists them newest first, with a filter for images, videos, audio, pages and documents.
 Each row shows the file's kind, the length of a recording or a sound, and its age.
 Point at a recording to play it there.
-Pictures and recordings open in the same gallery as a chat's images, a sound plays in its row, and pages and documents open in a browser tab.
+Pictures and recordings open in the same gallery as a chat's images, a sound plays in its row, pages and PDFs open in a browser tab, and other documents open in a file tab.
 Right-click a file to copy its path.
 An agent that opens a page opens the inspector for that page, and the inspector closes again when the agent closes the page, unless you opened it yourself.
 Malini keeps open or closed per workstream.
