@@ -21,15 +21,14 @@ function memoryStorage(seed: Record<string, string> = {}): Pick<Storage, 'getIte
 }
 
 describe('chat setup', () => {
-	it('starts a new chat in any workstream with the last pick, and keeps access per workstream', () => {
+	it('starts a new chat with the last pick and the default access', () => {
 		const storage = memoryStorage();
-		expect(readNewChatSetup('ws-new', storage)).toEqual({
+		expect(readNewChatSetup(storage)).toEqual({
 			selection: { provider: 'claude', model: 'opus' },
 			profile: { effort: 'medium', mode: 'agent', access: 'auto', report: 'medium' },
 		});
 
 		rememberChatPick(
-			'ws-a',
 			'session-a',
 			{
 				selection: { provider: 'claude', model: 'sonnet' },
@@ -38,11 +37,10 @@ describe('chat setup', () => {
 			storage,
 		);
 
-		expect(readNewChatSetup('ws-new', storage)).toEqual({
+		expect(readNewChatSetup(storage)).toEqual({
 			selection: { provider: 'claude', model: 'sonnet' },
 			profile: { effort: 'low', mode: 'plan', access: 'auto', report: 'high' },
 		});
-		expect(readNewChatSetup('ws-a', storage).profile.access).toBe('full');
 		expect(readChatSetup('session-a', storage)).toEqual({
 			selection: { provider: 'claude', model: 'sonnet' },
 			profile: { effort: 'low', mode: 'plan', access: 'full', report: 'high' },
@@ -60,7 +58,7 @@ describe('chat setup', () => {
 			}),
 		});
 
-		expect(readNewChatSetup('ws-old', storage)).toEqual({
+		expect(readNewChatSetup(storage)).toEqual({
 			selection: { provider: 'claude', model: 'haiku' },
 			profile: { effort: 'xhigh', mode: 'agent', access: 'auto', report: 'low' },
 		});
@@ -68,7 +66,7 @@ describe('chat setup', () => {
 
 	it('repairs a corrupt last pick from the defaults', () => {
 		const storage = memoryStorage({ [NEW_CHAT_SETUP_KEY]: '{"profile":{"effort":"huge"}}' });
-		expect(readNewChatSetup('ws-a', storage)).toEqual({
+		expect(readNewChatSetup(storage)).toEqual({
 			selection: { provider: 'claude', model: 'opus' },
 			profile: { effort: 'medium', mode: 'agent', access: 'auto', report: 'medium' },
 		});

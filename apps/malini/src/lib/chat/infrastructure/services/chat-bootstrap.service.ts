@@ -42,7 +42,7 @@ class ChatBootstrapService {
 			chatRoute.readSessionParam() ??
 			sessionsAggregate.cachedSessionFor(workstreamId, null);
 		const selection = chatSessionStore.beginSelection(workstreamId, requestedSessionId);
-		chatModelStore.show(readNewChatSetup(workstreamId));
+		chatModelStore.show(readNewChatSetup());
 		try {
 			const refreshed = await sessionActivation.awaitCurrentSelection(
 				selection,

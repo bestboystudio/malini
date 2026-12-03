@@ -14,14 +14,13 @@ export { selectModelCommand };
 
 function selectModelCommand(nextSelection: ModelSelection, effort?: AgentReasoningEffort): void {
 	if (!isValidModelSelection(nextSelection)) return;
-	const workstreamId = chatRoute.workstreamId;
-	if (!workstreamId) return;
+	if (!chatRoute.workstreamId) return;
 	const sessionId =
 		chatModelStore.adoptPreview(chatRoute.requestedSessionId) ?? chatSessionStore.sessionId;
 	chatModelStore.noteUserChoice();
 	chatModelStore.selection = nextSelection;
 	if (effort) chatModelStore.profile = { ...chatModelStore.profile, effort };
-	rememberChatPick(workstreamId, sessionId, chatModelStore.setup());
+	rememberChatPick(sessionId, chatModelStore.setup());
 	chatSessionStore.createFreshSessionOnNextPrompt = chatOccupancy.freshSessionRequired(
 		sessionId,
 		roleForAgentMode(chatModelStore.profile.mode),

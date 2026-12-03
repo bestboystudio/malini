@@ -162,7 +162,6 @@ class SessionActivationService {
 
 	#setupFor(
 		sessionId: SessionId,
-		workstreamId: string,
 		record: SessionRecord,
 	): Readonly<{ setup: ChatSetup; sessionRole: ModelRole; remembered: boolean }> {
 		const own = chatModelStore.selectionForSession(record);
@@ -170,7 +169,7 @@ class SessionActivationService {
 		const remembered = snapshot !== null && sameModelSelection(snapshot.selection, own);
 		const kept = readChatSetup(sessionId);
 		const ran = record.latestProfile;
-		const fresh = readNewChatSetup(workstreamId).profile;
+		const fresh = readNewChatSetup().profile;
 		const profile = kept?.profile ?? (ran ? { ...fresh, effort: ran.effort } : fresh);
 		const sessionRole =
 			snapshot && remembered ? snapshot.role : roleForAgentMode((ran ?? profile).mode);
@@ -185,20 +184,19 @@ class SessionActivationService {
 		};
 	}
 
-	#previewSelection(sessionId: SessionId, workstreamId: string, record: SessionRecord): void {
-		const { setup } = this.#setupFor(sessionId, workstreamId, record);
+	#previewSelection(sessionId: SessionId, record: SessionRecord): void {
+		const { setup } = this.#setupFor(sessionId, record);
 		chatModelStore.preview = { sessionId, selection: setup.selection, profile: setup.profile };
 	}
 
 	#commitSelection(
 		sessionId: SessionId,
-		workstreamId: string,
 		record: SessionRecord,
 		request: SessionSelectionRequest,
 	): void {
 		chatModelStore.preview = null;
 		if (chatModelStore.userChoices === request.userChoices) {
-			const { setup, sessionRole, remembered } = this.#setupFor(sessionId, workstreamId, record);
+			const { setup, sessionRole, remembered } = this.#setupFor(sessionId, record);
 			if (!remembered) {
 				writeChatModelSnapshot(sessionId, {
 					role: sessionRole,
@@ -266,9 +264,9 @@ class SessionActivationService {
 					);
 					if (routed === SESSION_SELECTION_SUPERSEDED) return false;
 				}
-				this.#commitSelection(sessionId, workstreamId, record, request);
+				this.#commitSelection(sessionId, record, request);
 			} else {
-				this.#previewSelection(sessionId, workstreamId, record);
+				this.#previewSelection(sessionId, record);
 			}
 			transcriptAggregate.deferReadiness(sessionId);
 			try {
@@ -314,7 +312,7 @@ class SessionActivationService {
 				transcriptAggregate.releaseReadiness(sessionId);
 			}
 
-			this.#commitSelection(sessionId, workstreamId, record, request);
+			this.#commitSelection(sessionId, record, request);
 			return true;
 		} finally {
 			if (chatModelStore.preview?.sessionId === sessionId) chatModelStore.preview = null;

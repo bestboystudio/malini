@@ -7,12 +7,12 @@
 		selectionModels,
 	} from '$shared/providers/domain/model-catalog';
 	import { providerGroupsQuery } from '$shared/providers/application/queries/provider-groups.query.svelte';
-	import { agentAccessDefaultQuery } from '$shared/providers/application/queries/agent-access-default.query.svelte';
 	import {
 		AGENT_ACCESS_DETAILS,
 		AGENT_ACCESS_LEVELS,
 		AGENT_REPORT_DETAILS,
 		AGENT_REPORTS,
+		DEFAULT_AGENT_ACCESS,
 		DEFAULT_AGENT_REPORT,
 		reasoningEffortLabel,
 		type AgentAccess,
@@ -46,7 +46,6 @@
 	let optionsAnchor: HTMLElement | null = $state(null);
 	let optionsOpen = $state(false);
 	const focusReturn = getOverlayFocusReturn();
-	const defaultAccess = $derived(agentAccessDefaultQuery.data);
 	const accessIcons: Record<AgentRunProfile['access'], IconName> = {
 		sandboxed: 'lock',
 		auto: 'unlock',
@@ -207,7 +206,7 @@
 			</Button>
 		</Tooltip>
 	{/if}
-	{#if profile.access !== defaultAccess}
+	{#if profile.access !== DEFAULT_AGENT_ACCESS}
 		<Tooltip
 			content={AGENT_ACCESS_DETAILS[profile.access].description}
 			placement="top"

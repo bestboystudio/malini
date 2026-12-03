@@ -24,7 +24,7 @@ function askAgentToFixCheckoutCommand(workstreamId: string): void {
 		branch: workstream.branch,
 		said: checkoutHealthQuery.data(workstreamId).said,
 	});
-	const { selection, profile } = readNewChatSetup(workstreamId);
+	const { selection, profile } = readNewChatSetup();
 	const setup: ChatSetup = { selection, profile: { ...profile, mode: 'agent' } };
 	checkoutFixTurnsStore.begin(workstreamId);
 	void (async () => {

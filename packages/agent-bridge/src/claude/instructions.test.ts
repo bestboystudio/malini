@@ -182,6 +182,18 @@ describe('systemPromptAppend', () => {
 		);
 		expect(systemPromptAppend('medium')).not.toContain('<malini_lineage>');
 	});
+
+	it('describes the sandbox only for a run that has one', () => {
+		const sandboxed = systemPromptAppend('medium');
+		const outside = systemPromptAppend('medium', undefined, undefined, false, false, false);
+
+		expect(sandboxed).toContain('Malini runs every command in its own sandbox');
+		expect(sandboxed).not.toContain('Sandbox: none');
+		expect(outside).toContain("Full access runs every command outside Malini's sandbox");
+		expect(outside).toContain('never pass `dangerouslyDisableSandbox`');
+		expect(outside).not.toContain('Malini runs every command in its own sandbox');
+		expect(outside).toContain('stops when that command ends');
+	});
 });
 
 describe('endsWithReport', () => {

@@ -883,9 +883,10 @@ export class ClaudeSession implements ProviderHandle {
 	): Options {
 		const directories = lineageDirectories(lineage);
 		const hidden = boundary ? hiddenPaths(boundary, claudeUserDirectory()) : [];
-		this.#places = this.#sandbox
-			? { checkout: this.#context.cwd, hidden, internet: boundary?.internet ?? true }
-			: null;
+		this.#places =
+			this.#sandbox && profile?.access !== 'full'
+				? { checkout: this.#context.cwd, hidden, internet: boundary?.internet ?? true }
+				: null;
 		this.#confine();
 		const permissionMode = permissionModeFor(profile);
 		this.#requestedMode = permissionMode;
@@ -908,7 +909,14 @@ export class ClaudeSession implements ProviderHandle {
 			systemPrompt: {
 				type: 'preset',
 				preset: 'claude_code',
-				append: systemPromptAppend(report, theme, lineage, steReplies, compactOutput),
+				append: systemPromptAppend(
+					report,
+					theme,
+					lineage,
+					steReplies,
+					compactOutput,
+					this.#places !== null,
+				),
 			},
 			includePartialMessages: true,
 			thinking: { type: 'adaptive', display: 'summarized' },
