@@ -20,7 +20,7 @@ This reverses 0152's per-workstream access; the rest of 0152 stands, and so do 0
 - `selectRunProfileCommand` saves every access pick as the default through `saveAgentAccessDefaultCommand`, and `readNewChatSetup` in `model-preferences.storage.ts` takes a new chat's access from `agentAccessDefaultQuery`.
   `malini.chat.profile:<workstreamId>` is no longer written or read, and `readNewChatSetup`, `rememberNewChatSetup` and `rememberChatPick` take no workstream.
 - The composer's access chip in `RunProfileControls.svelte` shows whenever the access is not Auto, since the default now follows the pick.
-- Full access describes itself as "Claude Code runs every command and edit without asking, outside Malini's sandbox.", and Settings says of the default "Every new chat starts with it, and a pick in the composer changes it.", both straight, as the brand voice asks of access copy.
+- Full access describes itself as "No sandbox, no questions. Claude Code reaches everything on this Mac.", and Settings says of the default "New chats start here. A pick in any composer moves it.", both blunt and straight, as the brand voice asks of access copy.
 
 ## Consequences
 

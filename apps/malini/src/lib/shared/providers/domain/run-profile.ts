@@ -29,8 +29,7 @@ export const AGENT_ACCESS_DETAILS: Record<AgentAccess, { label: string; descript
 	},
 	full: {
 		label: 'Full access',
-		description:
-			"Claude Code runs every command and edit without asking, outside Malini's sandbox.",
+		description: 'No sandbox, no questions. Claude Code reaches everything on this Mac.',
 	},
 };
 
