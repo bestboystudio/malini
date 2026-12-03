@@ -110,6 +110,14 @@ describe('the plan file', () => {
 		expect(mergePlan(null, remote, local).map(({ id }) => id)).toEqual(['a', 'c', 'e', 'b', 'd']);
 	});
 
+	it('keeps our order while theirs stands still, and takes theirs once they reorder', () => {
+		const base: SharedPlan = [outcome('a'), outcome('b'), outcome('c')];
+		const ours: SharedPlan = [outcome('c'), outcome('d'), outcome('a'), outcome('b')];
+		expect(mergePlan(base, base, ours).map(({ id }) => id)).toEqual(['c', 'd', 'a', 'b']);
+		const theirs: SharedPlan = [outcome('b'), outcome('a'), outcome('c'), outcome('e')];
+		expect(mergePlan(base, theirs, ours).map(({ id }) => id)).toEqual(['b', 'a', 'c', 'e', 'd']);
+	});
+
 	it('names each change in the commit message', () => {
 		const before: SharedPlan = [
 			outcome('a', { dependencies: [step('a1')] }),

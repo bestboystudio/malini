@@ -229,7 +229,13 @@ function mergeById<Item extends Readonly<{ id: string }>>(
 		return base.has(item.id) ? [] : [item];
 	});
 	const added = local.filter((item) => !theirs.has(item.id) && !base.has(item.id));
-	return [...kept, ...added];
+	const merged = [...kept, ...added];
+	if (remote.map(({ id }) => id).join('\n') !== [...base.keys()].join('\n')) return merged;
+	const rank = new Map(local.map(({ id }, index) => [id, index]));
+	return merged.sort(
+		(a, b) =>
+			(rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+	);
 }
 
 function changesById<Item extends Readonly<{ id: string; title: string }>>(

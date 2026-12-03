@@ -19,13 +19,6 @@ function minutesAgo(minutes: number): string {
 	return new Date(Date.now() - minutes * 60_000).toISOString();
 }
 
-function daysFromNow(days: number): string {
-	const day = new Date();
-	day.setDate(day.getDate() + days);
-	const month = String(day.getMonth() + 1).padStart(2, '0');
-	return `${day.getFullYear()}-${month}-${String(day.getDate()).padStart(2, '0')}`;
-}
-
 function lastDays(count: number): string[] {
 	return Array.from({ length: count }, (_, index) => {
 		const day = new Date();
@@ -238,7 +231,7 @@ const PLAN: readonly Initiative[] = [
 		id: 'demo-widgets',
 		repositoryFullName: `${OWNER}/malini`,
 		title: 'Widgets in the right panel',
-		dueOn: daysFromNow(3),
+		dueOn: null,
 		done: false,
 		note: null,
 		dependencies: [
@@ -251,7 +244,7 @@ const PLAN: readonly Initiative[] = [
 		id: 'demo-launch',
 		repositoryFullName: `${OWNER}/malini`,
 		title: 'Launch on the site',
-		dueOn: daysFromNow(11),
+		dueOn: null,
 		done: false,
 		note: null,
 		dependencies: [

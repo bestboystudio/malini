@@ -1,0 +1,15 @@
+import { toast } from '$hyper-ui/components/toast';
+import { initiativesAggregate } from '$lib/initiatives/infrastructure/aggregates/initiatives.aggregate.svelte';
+import { initiativesService } from '$lib/initiatives/infrastructure/services/initiatives.service';
+import { failureLine } from '$shared/errors/failure-copy';
+
+export { moveInitiativeCommand };
+
+async function moveInitiativeCommand(id: string, index: number): Promise<void> {
+	const title = initiativesAggregate.list.find((initiative) => initiative.id === id)?.title ?? '';
+	try {
+		initiativesAggregate.set(await initiativesService.move(id, index));
+	} catch (error) {
+		toast.error(failureLine(`"${title}" not moved`, error));
+	}
+}

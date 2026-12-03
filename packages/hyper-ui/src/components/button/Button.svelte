@@ -43,7 +43,7 @@
 		ariaExpanded?: boolean;
 		ariaHasPopup?: 'false' | 'true' | 'menu' | 'listbox' | 'tree' | 'grid' | 'dialog';
 		ariaPressed?: boolean;
-		ariaChecked?: boolean;
+		ariaChecked?: boolean | 'mixed';
 		ariaSelected?: boolean;
 		ariaKeyshortcuts?: string;
 		role?: AriaRole;

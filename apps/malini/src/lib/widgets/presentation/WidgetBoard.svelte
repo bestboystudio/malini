@@ -8,7 +8,6 @@
 		WidgetDefinition,
 		WidgetPlacement,
 		WidgetReading,
-		WidgetSize,
 		WidgetSpan,
 	} from '$contract/widgets';
 	import { Button } from '$hyper-ui/components/button';
@@ -47,7 +46,7 @@
 		onopen: (url: string) => void;
 		onnew?: ((prompt: string, inNewChat: boolean) => void) | undefined;
 		onshare?: ((widget: WidgetDefinition, inNewChat: boolean) => void) | undefined;
-		plan?: Snippet<[WidgetSize]> | undefined;
+		plan?: Snippet | undefined;
 		planHeader?: Snippet | undefined;
 		planHref?: string | undefined;
 	}

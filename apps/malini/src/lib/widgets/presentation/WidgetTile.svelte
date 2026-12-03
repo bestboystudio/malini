@@ -7,7 +7,6 @@
 		type WidgetReading,
 		type WidgetRow,
 		type WidgetScope,
-		type WidgetSize,
 		type WidgetSpan,
 		type WidgetState,
 	} from '$contract/widgets';
@@ -32,7 +31,7 @@
 		span: WidgetSpan;
 		columns: number;
 		sample?: WidgetData | null;
-		plan?: Snippet<[WidgetSize]> | undefined;
+		plan?: Snippet | undefined;
 		planHeader?: Snippet | undefined;
 		titleHref?: string | undefined;
 		author?: Snippet | undefined;
@@ -483,7 +482,7 @@
 		{#if widget.source.kind === 'plan'}
 			<div class="pointer-events-auto flex min-h-0 flex-1 flex-col">
 				{#if plan}
-					{@render plan(size)}
+					{@render plan()}
 				{:else}
 					{@render emptyState()}
 				{/if}

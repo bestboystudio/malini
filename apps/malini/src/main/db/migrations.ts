@@ -2168,6 +2168,17 @@ UPDATE agent_sessions
 	`
 ALTER TABLE agent_runs ADD COLUMN pre_send_ms INTEGER;
 `,
+	`
+ALTER TABLE initiatives ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+UPDATE initiatives SET position = (
+  SELECT rank FROM (
+    SELECT id, ROW_NUMBER() OVER (
+      PARTITION BY repository_full_name
+      ORDER BY done DESC, due_on IS NULL, due_on, created_at, rowid
+    ) - 1 AS rank FROM initiatives
+  ) AS ranked WHERE ranked.id = initiatives.id
+);
+`,
 ];
 
 export const TARGET_USER_VERSION = BASELINE_USER_VERSION + MIGRATIONS.length;

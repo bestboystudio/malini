@@ -1,6 +1,6 @@
 # 0268 - Initiatives date outcomes, and workstreams serve their dependencies
 
-Status: accepted
+Status: superseded by 0344
 
 ## Context
 

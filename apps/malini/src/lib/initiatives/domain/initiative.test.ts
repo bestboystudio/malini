@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-	addDays,
 	dependenciesFinished,
 	dependencyState,
 	initiativeFinished,
 	initiativeProgress,
 	isDay,
-	noteTarget,
-	rail,
 	type Initiative,
 	type InitiativeDependency,
 	type StandingOf,
@@ -104,45 +101,8 @@ describe('initiativeFinished', () => {
 	});
 });
 
-describe('rail', () => {
-	it('runs from today through two more weeks, and labels each Monday', () => {
-		const { earlier, weeks } = rail('2026-11-20', [], standingOf);
-		expect(earlier).toEqual([]);
-		expect(weeks.map((week) => week.label)).toEqual([null, 'Next week', 'Week of 30 Nov']);
-		expect(weeks[0]?.days).toEqual(['2026-11-20', '2026-11-21', '2026-11-22']);
-		expect(weeks.at(-1)?.days.at(-1)).toBe('2026-12-06');
-	});
-
-	it('reaches the latest outcome and keeps only unfinished past ones', () => {
-		const { earlier, weeks } = rail(
-			'2026-11-20',
-			[
-				initiative('2026-12-24', []),
-				initiative('2026-11-10', [dependency(['running'])]),
-				initiative('2026-11-12', [dependency(['merged'])]),
-				{ ...initiative('2026-11-14', []), done: true },
-			],
-			standingOf,
-		);
-		expect(earlier).toEqual(['2026-11-10']);
-		expect(weeks.at(-1)?.days.at(-1)).toBe('2026-12-27');
-	});
-});
-
-describe('noteTarget', () => {
-	it('finds an outcome or a dependency with its outcome, and nothing for an id that is gone', () => {
-		const step = dependency(['running']);
-		const outcome = initiative('2026-11-20', [step]);
-		expect(noteTarget([outcome], outcome.id)).toEqual({ initiative: outcome, dependency: null });
-		expect(noteTarget([outcome], step.id)).toEqual({ initiative: outcome, dependency: step });
-		expect(noteTarget([outcome], 'gone')).toBeNull();
-		expect(noteTarget([outcome], null)).toBeNull();
-	});
-});
-
 describe('days', () => {
-	it('crosses months and refuses dates that do not exist', () => {
-		expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+	it('refuses dates that do not exist', () => {
 		expect(isDay('2026-02-30')).toBe(false);
 		expect(isDay('2026-11-20')).toBe(true);
 	});

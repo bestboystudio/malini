@@ -196,16 +196,13 @@ The chat shows it as a card with the live tile, at the size it has on your board
 Every board of a GitHub repository starts with **Plan**: the repository's [initiatives](/malini/docs/initiatives.md), the same outcomes and dependencies as its page.
 An edit in either place shows in the other at once, and a click on the title **Plan** opens that page.
 
-- One column wide, it shows the next outcome and how much of it is done.
-- One cell tall, it lists the next three outcomes.
-- Any bigger, it lists every outcome under its day, with its dependencies under it, and the outcomes with no date last.
+- At every size it is the same nested checklist as the page, done rows above its top edge under a fade.
   It starts as wide as the panel and two cells tall.
-- Tick the circle of an outcome or a dependency to finish it, and tick it again to undo it.
-  Click a title to rename it, and **↑** and **↓** move between titles.
+- Tick the box of an outcome or a dependency to finish it, and tick it again to undo it.
+  Click a title to rename it, and **↑** and **↓** move between rows.
 - Return in **Name an outcome** adds it and keeps the field for the next one.
-  The **+** on an outcome adds dependencies to it until you press Escape.
+  Return on a row adds the next, Tab nests it, and Escape leaves.
 - **Start workstream** on a dependency starts one in this repository.
-- **This chat** marks the dependency the workstream you are in serves, and **Needs you** marks one waiting on you.
 
 Turn on **Share internally**, beside the widget's title, to share the plan with your team, as [one file in a private plan repository](/malini/docs/initiatives.md#share-internally).
 Its tooltip says who sees it.

@@ -1,20 +1,17 @@
 ---
 title: Initiatives
-description: An initiative is an outcome with the day you want it and the dependencies it needs, each served by workstreams, on its repository's page.
+description: An initiative is an outcome and the dependencies it needs, each served by workstreams, in one nested checklist on its repository's page.
 ---
 
 You start loads of workstreams a day.
 None of them says what it is for.
-An initiative does: one outcome, the day you want it, and what has to happen first.
+An initiative does: one outcome, and what has to happen first.
 
 ## What an initiative is
 
-An initiative is an outcome, such as "Launch the new pricing", with an optional due day.
-It has dependencies, in the order you add them: what has to happen for the outcome to happen.
+An initiative is an outcome, such as "Launch the new pricing".
+It has dependencies, in the order you put them: what has to happen for the outcome to happen.
 A dependency has zero or more workstreams linked to it.
-
-Only initiatives carry a date.
-Workstreams and dependencies never land on a day, so a day with dozens of workstreams still shows one or two lines.
 
 An initiative belongs to the repository whose page you name it on.
 A launch that needs work in `grip` and `platform` gets an initiative on each page.
@@ -22,21 +19,26 @@ A launch that needs work in `grip` and `platform` gets an initiative on each pag
 Raw ideas still go on a repository's [scratchpad](/malini/docs/workstreams.md#the-sidebar).
 An initiative is for an outcome you already know you want.
 
-## The day rail
+## The checklist
 
-A repository's page opens on its plan: the day rail, with only that repository's initiatives.
+A repository's page opens on its plan: one checklist, with only that repository's initiatives.
 Click the repository in the sidebar to get there.
 
-The rail is one row per day, from today through the end of the week after next.
-An initiative dated later stretches the rail to its week.
-The weeks after this one read **Next week**, then **Week of 30 Nov**.
-**Earlier** lists the initiatives whose day has passed and that are not finished.
-**No date** lists the ones without a day.
+Outcomes are the rows, their dependencies are nested under them, and the list is in the order you made.
+Type in **Name an outcome** at the bottom and press Return to add an outcome.
+The field stays, so you can type the next one right away.
 
-Name an outcome on a day and press Return to add an initiative there.
-The field stays, so you can type the next outcome right away.
-The **+** at the end of a row adds a dependency to it: Return adds each one, and Escape goes back to the outcome.
-Its dependencies show under it, and the arrow at the end of its row hides them.
+The list edits like text.
+
+- Return on a row adds a row after it, and Return on an outcome with dependencies adds one more dependency.
+- Tab nests the row you type under the outcome above it, and Shift+Tab lifts a dependency out as an outcome.
+- Backspace on an empty row deletes it.
+- ↑ and ↓ move between rows, ⌥↑ and ⌥↓ move a row among its siblings, and ⌘Return ticks it.
+- The grip at the left of a row drags it, and the other rows make way as in the sidebar: an outcome moves with its dependencies, and a dependency can move into another outcome.
+
+Done rows sit above the top edge, under a fade.
+Scroll up to read them.
+The list draws only the rows on screen, so a plan of thousands of rows stays quick.
 
 ## Dependencies and when they are done
 
@@ -52,10 +54,11 @@ A dependency is done by one rule:
 A linked workstream that waits on you shows its last `Needs:` line.
 Malini reads each workstream's state live, the way a chat's **Workstreams** card does, so a merge shows as soon as it lands.
 
-An initiative counts its finished dependencies, and it is finished once all of them are done.
-Tick the circle beside an initiative to finish it yourself, and tick it again to undo it.
-An initiative whose dependencies are all done shows a full circle that no tick undoes.
-A finished initiative is struck through, and it leaves the rail once its day has passed.
+An initiative is finished once all of its dependencies are done, and ticking it done ticks them all.
+Tick the box beside an initiative to finish it yourself, and tick it again to undo it.
+An initiative with some dependencies done shows a dash, and one finished by merges alone shows a box no tick undoes.
+A tick waits a moment, so a second click takes it back, and then the row glides up into the done rows above the top edge.
+A finished row dims, its box fills, and a thin line crosses its words.
 
 ## Share internally
 
@@ -106,26 +109,15 @@ It accepts no other invitation.
 Turning your switch off while you wait takes the ask back.
 The owner sees nothing until they run Malini.
 
-## Notes
-
-Click an initiative or a dependency to select it.
-The pane beside the plan then shows its note in place of the scratchpad, and what you write there stays with that row.
-A row with a note shows a small note mark.
-**Scratchpad** above the note goes back to the scratchpad, and from a dependency's note the initiative's name opens the initiative's note.
-Deleting a row deletes its note.
-
 ## Start workstream
 
 The send button on a dependency, **Start workstream**, starts a workstream for it in the background, in the initiative's repository, and links it.
-The first prompt is the dependency, with the initiative's name and date, so the agent knows what the work is for.
+The first prompt is the dependency, with the initiative's name, so the agent knows what the work is for.
 Nothing opens, so you can start the next one right away.
 
-## Move and edit
+## Edit
 
-Drag an initiative to another day, or press **⌥↑** and **⌥↓**.
-Click a title to edit it in place: Return saves, Escape drops the edit.
-**↑** and **↓** move between titles.
-A row's menu renames it, removes its date, or deletes it.
+Click a title to edit it in place: leaving the row saves, and Escape leaves it.
 Deleting an initiative deletes its dependencies and their links, and keeps the workstreams.
 
 ## Where it lives
