@@ -2165,6 +2165,9 @@ UPDATE agent_sessions
       archived_at = COALESCE(archived_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   WHERE origin = 'thread';
 `,
+	`
+ALTER TABLE agent_runs ADD COLUMN pre_send_ms INTEGER;
+`,
 ];
 
 export const TARGET_USER_VERSION = BASELINE_USER_VERSION + MIGRATIONS.length;

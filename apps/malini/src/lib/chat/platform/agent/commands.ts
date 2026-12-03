@@ -52,6 +52,7 @@ import {
 	continuableRun,
 	getRun,
 	listPausedRuns,
+	recordPreSendMs,
 	sessionHasOpenRun,
 	workstreamHasOpenRun,
 	type AgentRun,
@@ -724,6 +725,7 @@ export interface SendPromptInput {
 	readonly causeEventId?: number | null;
 	readonly reports?: readonly WorkstreamReport[];
 	readonly worktree: string;
+	readonly requestedAt?: number;
 }
 
 export async function sendAgentPrompt(
@@ -736,6 +738,7 @@ export async function sendAgentPrompt(
 	leases: AgentRunLeases,
 	log: (line: string) => void = defaultLog,
 ): Promise<string> {
+	const requestedAt = Date.now();
 	ensureBridgeReady(supervisor);
 	if (!queuedByTheRenderer(input)) await leases.runChangeCaptureSettled(input.workstreamId);
 	await leases.checkoutSettled(input.workstreamId);
@@ -743,7 +746,18 @@ export async function sendAgentPrompt(
 	if (accepted !== null && getRun(db, accepted)?.sessionId === input.sessionId) return accepted;
 	const lease = leases.acquireRun(db, input.workstreamId, input.sessionId, input.steer === true);
 	try {
-		return await sendAgentPromptLeased(db, supervisor, input, hooks, emit, ids, leases, lease, log);
+		return await sendAgentPromptLeased(
+			db,
+			supervisor,
+			input,
+			hooks,
+			emit,
+			ids,
+			leases,
+			lease,
+			log,
+			requestedAt,
+		);
 	} finally {
 		lease.release();
 	}
@@ -763,6 +777,7 @@ async function sendAgentPromptLeased(
 	leases: AgentRunLeases,
 	lease: RunLease,
 	log: (line: string) => void,
+	requestedAt: number,
 ): Promise<string> {
 	const { sessionId, workstreamId, prompt } = input;
 	const contextFiles = input.contextFiles ?? [];
@@ -921,6 +936,7 @@ async function sendAgentPromptLeased(
 		if (undelivered === PAUSED_FOR_EXIT_ERROR) return runId;
 		throw new LifecycleError('bridge_unavailable', undelivered);
 	}
+	recordPreSendMs(db, runId, Date.now() - (input.requestedAt ?? requestedAt));
 
 	const clientRequestId = input.clientRequestId?.trim() ?? '';
 	if (clientRequestId.length > 0) {
@@ -1862,6 +1878,7 @@ export function defineBridgeCommands(
 		sessionId: string,
 		workstreamId: string,
 	): Promise<string> {
+		const requestedAt = Date.now();
 		const prompt = requireString(args, 'prompt');
 		const supervisor = await runtime.ensureSessionReady(sessionId);
 		const requested = optionalStringArray(args, 'attachmentIds');
@@ -1908,6 +1925,7 @@ export function defineBridgeCommands(
 				from: promptSender(args),
 				chainId: optionalString(args, 'chainId'),
 				causeEventId: optionalCauseEventId(args),
+				requestedAt,
 				reports: optionalArray(args, 'reports').map(requireReport),
 				worktree,
 			},

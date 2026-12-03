@@ -169,6 +169,10 @@ export function getRunWorkstreamId(db: MaliniDatabase, runId: string): string | 
 	);
 }
 
+export function recordPreSendMs(db: MaliniDatabase, runId: string, preSendMs: number): void {
+	run(db, 'UPDATE agent_runs SET pre_send_ms = ? WHERE id = ?', preSendMs, runId);
+}
+
 export function recordOpenTurnReply(db: MaliniDatabase, runId: string, reply: string | null): void {
 	run(db, 'UPDATE agent_runs SET summary = ? WHERE id = ? AND completed_at IS NULL', reply, runId);
 }

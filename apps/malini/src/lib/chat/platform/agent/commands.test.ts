@@ -389,6 +389,13 @@ describe('prompt round trips', () => {
 			live.filter((envelope) => envelope.ephemeral).map((envelope) => envelope.event['type']),
 		).toEqual(['assistant.delta', 'usage.updated']);
 		expect(getSession(test.db, sessionId)?.status).toBe('completed');
+		expect(
+			get<{ pre_send_ms: number | null }>(
+				test.db,
+				'SELECT pre_send_ms FROM agent_runs WHERE id = ?',
+				runId,
+			)?.pre_send_ms,
+		).toBeGreaterThanOrEqual(0);
 	});
 
 	it('answers a prompt sent again with the same request id with its first run', async () => {
