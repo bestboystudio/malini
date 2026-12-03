@@ -29,8 +29,28 @@ class InitiativesService {
 		return invoke('initiatives.delete', { id });
 	}
 
-	addDependency(initiativeId: string, title: string): Promise<Initiative[]> {
-		return invoke('initiatives.add-dependency', { initiativeId, title });
+	addDependency(initiativeId: string, title: string, after?: string): Promise<Initiative[]> {
+		return invoke('initiatives.add-dependency', {
+			initiativeId,
+			title,
+			...(after === undefined ? {} : { after }),
+		});
+	}
+
+	move(id: string, index: number): Promise<Initiative[]> {
+		return invoke('initiatives.move', { id, index });
+	}
+
+	moveDependency(id: string, initiativeId: string, index: number): Promise<Initiative[]> {
+		return invoke('initiatives.move-dependency', { id, initiativeId, index });
+	}
+
+	indent(id: string): Promise<Initiative[]> {
+		return invoke('initiatives.indent', { id });
+	}
+
+	outdent(id: string): Promise<Initiative[]> {
+		return invoke('initiatives.outdent', { id });
 	}
 
 	updateDependency(args: UpdateInitiativeDependencyArgs): Promise<Initiative[]> {

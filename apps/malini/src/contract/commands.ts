@@ -117,6 +117,8 @@ import type {
 	Initiative,
 	InitiativeIdArgs,
 	LinkInitiativeWorkstreamArgs,
+	MoveInitiativeArgs,
+	MoveInitiativeDependencyArgs,
 	PlanSync,
 	PlanSyncArgs,
 	SetPlanSyncArgs,
@@ -739,6 +741,10 @@ export interface ContractCommands {
 	'initiatives.update-dependency': { args: UpdateInitiativeDependencyArgs; result: Initiative[] };
 	'initiatives.delete-dependency': { args: InitiativeIdArgs; result: Initiative[] };
 	'initiatives.link-workstream': { args: LinkInitiativeWorkstreamArgs; result: Initiative[] };
+	'initiatives.move': { args: MoveInitiativeArgs; result: Initiative[] };
+	'initiatives.move-dependency': { args: MoveInitiativeDependencyArgs; result: Initiative[] };
+	'initiatives.indent': { args: InitiativeIdArgs; result: Initiative[] };
+	'initiatives.outdent': { args: InitiativeIdArgs; result: Initiative[] };
 	'initiatives.sync-state': { args: PlanSyncArgs; result: PlanSync };
 	'initiatives.set-sync': { args: SetPlanSyncArgs; result: PlanSync };
 	'initiatives.sync': { args: PlanSyncArgs; result: Initiative[] };
@@ -1113,6 +1119,10 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'initiatives.update-dependency',
 	'initiatives.delete-dependency',
 	'initiatives.link-workstream',
+	'initiatives.move',
+	'initiatives.move-dependency',
+	'initiatives.indent',
+	'initiatives.outdent',
 	'initiatives.sync-state',
 	'initiatives.set-sync',
 	'initiatives.sync',

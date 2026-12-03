@@ -8,15 +8,17 @@ export { createInitiativeCommand };
 async function createInitiativeCommand(
 	repositoryFullName: string,
 	title: string,
-	dueOn: string | null,
+	after?: string,
 ): Promise<string | null> {
 	const known = new Set(initiativesAggregate.list.map(({ id }) => id));
 	try {
-		const list = await initiativesService.create({ repositoryFullName, title, dueOn });
+		const list = await initiativesService.create({
+			repositoryFullName,
+			title,
+			...(after === undefined ? {} : { after }),
+		});
 		initiativesAggregate.set(list);
-		return (
-			list.find((initiative) => !known.has(initiative.id) && initiative.dueOn === dueOn)?.id ?? null
-		);
+		return list.find((initiative) => !known.has(initiative.id))?.id ?? null;
 	} catch (error) {
 		const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
 		toast.error(`"${title}" not saved${detail ? ` · ${detail}` : ''}. It is still in the field.`);

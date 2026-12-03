@@ -9,12 +9,12 @@ export { updateInitiativeDependencyCommand };
 function updateInitiativeDependencyCommand(
 	id: string,
 	change: Omit<UpdateInitiativeDependencyArgs, 'id'>,
-): void {
+): Promise<void> {
 	const title =
 		initiativesAggregate.list
 			.flatMap(({ dependencies }) => dependencies)
 			.find((dependency) => dependency.id === id)?.title ?? '';
-	void (async () => {
+	return (async () => {
 		try {
 			initiativesAggregate.set(await initiativesService.updateDependency({ ...change, id }));
 		} catch (error) {

@@ -7,8 +7,8 @@
 	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
 	import { startWorkstreamFromNoteCommand } from '$lib/app/application/commands/start-workstream-from-note.command';
 	import { workstreamStandingQuery } from '$lib/app/application/queries/workstream-standing.query.svelte';
-	import { InitiativeNotes, Initiatives, PlanSyncSwitch } from '$lib/initiatives/initiatives.api';
-	import { Scratchpad, ScratchpadEditor } from '$lib/scratchpad/scratchpad.api';
+	import { Initiatives, PlanSyncSwitch } from '$lib/initiatives/initiatives.api';
+	import { Scratchpad } from '$lib/scratchpad/scratchpad.api';
 	import StateBlock from '$shared/errors/StateBlock.svelte';
 	import {
 		RepositoryAvatar,
@@ -28,14 +28,6 @@
 	const scopeLoaded = $derived(repositoriesScopeLoadedQuery.data);
 	const repository = $derived(repositories.find(({ id }) => id === repositoryId) ?? null);
 	const title = $derived(repository ? repositoryName(repository.fullName) : 'Repository');
-
-	let noted = $state<Readonly<{ repositoryId: string; id: string }> | null>(null);
-
-	const selected = $derived(noted?.repositoryId === repositoryId ? noted.id : null);
-
-	function select(id: string | null): void {
-		noted = id === null ? null : { repositoryId, id };
-	}
 </script>
 
 <svelte:head>
@@ -107,44 +99,27 @@
 			handleClass="z-10"
 		>
 			{#snippet a()}
-				<ScrollableDiv class="h-full" ariaLabel={`${title} plan`}>
-					<main class="mx-auto w-full max-w-[760px] px-10 pt-6">
-						<Initiatives
-							repository={repo}
-							standingOf={workstreamStandingQuery.of}
-							{selected}
-							onselect={select}
-							onstart={(initiative, dependency) =>
-								startDependencyWorkstreamCommand(initiative, dependency, repo)}
-						/>
-					</main>
-				</ScrollableDiv>
+				<main class="h-full min-h-0" aria-label={`${title} plan`}>
+					<Initiatives
+						repository={repo}
+						standingOf={workstreamStandingQuery.of}
+						onstart={(initiative, dependency) =>
+							startDependencyWorkstreamCommand(initiative, dependency, repo)}
+					/>
+				</main>
 			{/snippet}
 			{#snippet b()}
 				<ScrollableDiv
 					class="border-surface-50-border h-full border-l-[0.5px]"
 					ariaLabel={`${title} notes`}
 				>
-					<div class="px-8 pt-8 pb-8">
-						<InitiativeNotes repositoryFullName={repo.fullName} {selected} onselect={select}>
-							{#snippet scratchpad()}
-								{#key repo.fullName}
-									<Scratchpad
-										repositoryFullName={repo.fullName}
-										onstartworkstream={(start) => startWorkstreamFromNoteCommand(repo, start)}
-									/>
-								{/key}
-							{/snippet}
-							{#snippet editor(note)}
-								<ScratchpadEditor
-									content={note.content}
-									label={note.label}
-									placeholder={note.placeholder}
-									onchange={(content, blank) => note.onchange(blank ? null : content)}
-									onstart={null}
-								/>
-							{/snippet}
-						</InitiativeNotes>
+					<div class="px-8 pt-11 pb-8">
+						{#key repo.fullName}
+							<Scratchpad
+								repositoryFullName={repo.fullName}
+								onstartworkstream={(start) => startWorkstreamFromNoteCommand(repo, start)}
+							/>
+						{/key}
 					</div>
 				</ScrollableDiv>
 			{/snippet}

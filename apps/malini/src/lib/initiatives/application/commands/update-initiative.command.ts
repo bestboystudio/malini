@@ -6,9 +6,12 @@ import { sanitizeFailureDetail } from '$shared/errors/failure-copy';
 
 export { updateInitiativeCommand };
 
-function updateInitiativeCommand(id: string, change: Omit<UpdateInitiativeArgs, 'id'>): void {
+function updateInitiativeCommand(
+	id: string,
+	change: Omit<UpdateInitiativeArgs, 'id'>,
+): Promise<void> {
 	const title = initiativesAggregate.list.find((initiative) => initiative.id === id)?.title ?? '';
-	void (async () => {
+	return (async () => {
 		try {
 			initiativesAggregate.set(await initiativesService.update({ ...change, id }));
 		} catch (error) {

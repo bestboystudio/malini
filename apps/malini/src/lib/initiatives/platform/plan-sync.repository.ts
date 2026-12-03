@@ -1,6 +1,7 @@
 import type { PlanSync, ShareRequest } from '$contract/initiatives';
 import type { MaliniDatabase } from '$main/db/driver';
 import { all, column, get, intToBool, nowIso8601, parseJsonColumn, run } from '$main/db/rows';
+import { settleDependency } from './initiatives.repository';
 import { canonicalNote, type SharedDependency, type SharedPlan } from './plan-file';
 
 export type MergeLink = Readonly<{
@@ -26,6 +27,7 @@ type OutcomeRow = {
 	done: number;
 	note: string | null;
 	created_at: string;
+	position: number;
 };
 
 type DependencyRow = {
@@ -263,24 +265,25 @@ export function applyPlan(db: MaliniDatabase, repositoryFullName: string, plan: 
 		if (!wanted.has(id)) run(db, 'DELETE FROM initiatives WHERE id = ?', id);
 	}
 	const ours = new Set<string>();
-	for (const outcome of plan) {
+	plan.forEach((outcome, position) => {
 		const current = outcomes.get(outcome.id);
 		if (current === undefined) {
 			const inserted = run(
 				db,
 				`INSERT OR IGNORE INTO initiatives (id, repository_full_name, title, due_on, done, note,
-				 created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				 position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				outcome.id,
 				repositoryFullName,
 				outcome.title,
 				outcome.dueOn,
 				outcome.done,
 				outcome.note,
+				position,
 				outcome.createdAt,
 				now,
 			);
 			if (inserted.changes > 0) ours.add(outcome.id);
-			continue;
+			return;
 		}
 		ours.add(outcome.id);
 		if (
@@ -300,7 +303,10 @@ export function applyPlan(db: MaliniDatabase, repositoryFullName: string, plan: 
 				outcome.id,
 			);
 		}
-	}
+		if (current.position !== position) {
+			run(db, 'UPDATE initiatives SET position = ? WHERE id = ?', position, outcome.id);
+		}
+	});
 	applyDependencies(db, repositoryFullName, plan, ours);
 }
 
@@ -382,8 +388,8 @@ function sharedDependency(row: DependencyRow): SharedDependency {
 function outcomeRows(db: MaliniDatabase, repositoryFullName: string): OutcomeRow[] {
 	return all<OutcomeRow>(
 		db,
-		`SELECT id, title, due_on, done, note, created_at FROM initiatives
-		 WHERE repository_full_name = ? COLLATE NOCASE ORDER BY created_at, rowid`,
+		`SELECT id, title, due_on, done, note, created_at, position FROM initiatives
+		 WHERE repository_full_name = ? COLLATE NOCASE ORDER BY position, created_at, rowid`,
 		repositoryFullName,
 	);
 }
@@ -435,6 +441,7 @@ export function openMergeLinks(
 
 export function closeOnMerge(db: MaliniDatabase, link: MergeLink): void {
 	run(db, 'UPDATE initiative_dependencies SET done = 1 WHERE id = ?', link.dependency_id);
+	settleDependency(db, link.dependency_id);
 	run(
 		db,
 		`UPDATE initiative_dependency_workstreams SET merge_closed_at = ?

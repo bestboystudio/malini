@@ -1536,6 +1536,7 @@ describe('migrate', () => {
 				updated_at: at,
 				note: null,
 				done: 0,
+				position: 0,
 			},
 		]);
 		expect(all(db, 'SELECT id, done, assignee FROM initiative_dependencies')).toEqual([

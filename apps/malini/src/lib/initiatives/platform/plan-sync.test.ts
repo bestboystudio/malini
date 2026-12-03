@@ -360,8 +360,12 @@ const call = {
 		context.commands.call('initiatives.sync-state', { repositoryFullName }),
 	turn: (enabled: boolean, repositoryFullName = REPOSITORY) =>
 		context.commands.call('initiatives.set-sync', { repositoryFullName, enabled }),
-	create: (title: string, dueOn: string | null = null, repositoryFullName = REPOSITORY) =>
-		context.commands.call('initiatives.create', { repositoryFullName, title, dueOn }),
+	create: async (title: string, dueOn: string | null = null, repositoryFullName = REPOSITORY) => {
+		const plan = await context.commands.call('initiatives.create', { repositoryFullName, title });
+		if (dueOn === null) return plan;
+		const id = plan.find((initiative) => initiative.title === title)?.id ?? '';
+		return context.commands.call('initiatives.update', { id, dueOn });
+	},
 	rename: (id: string, title: string) => context.commands.call('initiatives.update', { id, title }),
 	addStep: async (initiativeId: string, title: string) => {
 		const plan = await context.commands.call('initiatives.add-dependency', { initiativeId, title });

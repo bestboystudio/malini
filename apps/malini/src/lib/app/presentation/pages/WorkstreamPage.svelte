@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { ExtensionWorkstream } from '@malini/extension-api';
-	import type { WidgetSize } from '$contract/widgets';
 	import { worktreePageUrl } from '$contract/browser';
 	import { workstreamLiveAutomationsQuery } from '$lib/automations/application/queries/workstream-live-automations.query.svelte';
 	import { AutomationGutterRows } from '$lib/automations/automations.api';
@@ -57,7 +56,6 @@
 		workstreamsLoadedQuery,
 		worktreePendingQuery,
 	} from '$shared/repositories/repositories.api';
-	import { goto } from '$shared/router/navigation';
 	import { repositoryHref } from '$shared/router/routes-hrefs';
 	import { page } from '$shared/router/state';
 
@@ -220,17 +218,14 @@
 	{/if}
 {/snippet}
 
-{#snippet planHere(size: WidgetSize)}
+{#snippet planHere()}
 	{#if repositoryContext}
 		{@const repository = repositoryContext.repo}
 		<PlanWidget
 			{repository}
 			standingOf={workstreamStandingQuery.of}
-			{size}
-			currentWorkstreamId={workstreamId}
 			onstart={(initiative, dependency) =>
 				startDependencyWorkstreamCommand(initiative, dependency, repository)}
-			onopen={() => goto(repositoryHref(repository.id))}
 		/>
 	{/if}
 {/snippet}

@@ -22,7 +22,7 @@ export type Initiative = Readonly<{
 export type CreateInitiativeArgs = Readonly<{
 	repositoryFullName: string;
 	title: string;
-	dueOn: string | null;
+	after?: string;
 }>;
 
 export type UpdateInitiativeArgs = Readonly<{
@@ -35,7 +35,19 @@ export type UpdateInitiativeArgs = Readonly<{
 
 export type InitiativeIdArgs = Readonly<{ id: string }>;
 
-export type AddInitiativeDependencyArgs = Readonly<{ initiativeId: string; title: string }>;
+export type AddInitiativeDependencyArgs = Readonly<{
+	initiativeId: string;
+	title: string;
+	after?: string;
+}>;
+
+export type MoveInitiativeArgs = Readonly<{ id: string; index: number }>;
+
+export type MoveInitiativeDependencyArgs = Readonly<{
+	id: string;
+	initiativeId: string;
+	index: number;
+}>;
 
 export type UpdateInitiativeDependencyArgs = Readonly<{
 	id: string;

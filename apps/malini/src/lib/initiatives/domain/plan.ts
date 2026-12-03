@@ -1,23 +1,11 @@
 import type {
-	Initiative,
-	InitiativeDependency,
 	PlanRemoteChange,
 	PlanRemoteChangeKind,
 	ShareAcceptedEvent,
 	ShareRequest,
 } from '$contract/initiatives';
-import type { WidgetSize } from '$contract/widgets';
-import { dateOf, initiativeFinished, initiativesOn, type StandingOf } from './initiative';
-
-export type DueLabel = Readonly<{ text: string; late: boolean }>;
-
-export type PlanDay = Readonly<{ day: string | null; outcomes: readonly Initiative[] }>;
-
-export const PLAN_MEDIUM_ROWS = 3;
 
 export const PLAN_PULL_EVERY_MS = 30_000;
-
-const DAY_MS = 86_400_000;
 
 const CHANGE_VERBS: Readonly<Record<PlanRemoteChangeKind, string>> = {
 	added: 'added',
@@ -27,77 +15,6 @@ const CHANGE_VERBS: Readonly<Record<PlanRemoteChangeKind, string>> = {
 	dated: 'moved',
 	removed: 'removed',
 };
-
-export function planOrder(initiatives: readonly Initiative[]): readonly Initiative[] {
-	return [...initiatives].sort((a, b) => {
-		if (a.dueOn === b.dueOn) return 0;
-		if (a.dueOn === null) return 1;
-		if (b.dueOn === null) return -1;
-		return a.dueOn < b.dueOn ? -1 : 1;
-	});
-}
-
-export function planDays(initiatives: readonly Initiative[]): readonly PlanDay[] {
-	const ordered = planOrder(initiatives);
-	return [...new Set(ordered.map(({ dueOn }) => dueOn))].map((day) => ({
-		day,
-		outcomes: initiativesOn(ordered, day),
-	}));
-}
-
-export function daysUntil(day: string, today: string): number {
-	return Math.round((dateOf(day).getTime() - dateOf(today).getTime()) / DAY_MS);
-}
-
-export function dueLabel(dueOn: string | null, today: string, finished: boolean): DueLabel {
-	if (dueOn === null) return { text: 'No date', late: false };
-	const days = daysUntil(dueOn, today);
-	if (days < 0 && !finished) return { text: `${-days} d late`, late: true };
-	const date = dateOf(dueOn);
-	return {
-		text: `${date.getDate()} ${date.toLocaleString('en-US', { month: 'short' })}`,
-		late: false,
-	};
-}
-
-export function nextOutcome(
-	ordered: readonly Initiative[],
-	today: string,
-	standingOf: StandingOf,
-): Initiative | null {
-	const open = ordered.filter((initiative) => !initiativeFinished(initiative, standingOf));
-	return (
-		open.find((initiative) => initiative.dueOn !== null && initiative.dueOn >= today) ??
-		open[0] ??
-		null
-	);
-}
-
-export function outcomesFor(
-	size: WidgetSize,
-	ordered: readonly Initiative[],
-	today: string,
-	standingOf: StandingOf,
-): readonly Initiative[] {
-	if (size === 'large') return ordered;
-	if (size === 'medium') {
-		return ordered
-			.filter((initiative) => !initiativeFinished(initiative, standingOf))
-			.slice(0, PLAN_MEDIUM_ROWS);
-	}
-	const next = nextOutcome(ordered, today, standingOf);
-	return next ? [next] : [];
-}
-
-export function servesWorkstream(
-	dependency: InitiativeDependency,
-	workstreamId: string | null,
-): boolean {
-	return (
-		workstreamId !== null &&
-		dependency.workstreams.some((workstream) => workstream.workstreamId === workstreamId)
-	);
-}
 
 export function syncedLabel(syncedAt: string | null, now: number): string {
 	const at = syncedAt === null ? Number.NaN : Date.parse(syncedAt);

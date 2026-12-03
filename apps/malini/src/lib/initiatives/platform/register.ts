@@ -14,10 +14,14 @@ import {
 	deleteDependency,
 	deleteInitiative,
 	dependencyRepository,
+	indentInitiative,
 	initiativeRepository,
 	InitiativeError,
 	linkWorkstream,
 	listInitiatives,
+	moveDependency,
+	moveInitiative,
+	outdentDependency,
 	updateDependency,
 	updateInitiative,
 	type DependencyChange,
@@ -46,7 +50,7 @@ export function registerInitiatives(context: MainContext, deps: PlanSyncDeps): I
 		const initiative = {
 			repositoryFullName: repositoryFullName(field(args, 'repositoryFullName')),
 			title: title(field(args, 'title')),
-			dueOn: dueOn(field(args, 'dueOn')),
+			...optionalId(args, 'after'),
 		};
 		return after(initiative.repositoryFullName, () => createInitiative(db, initiative));
 	});
@@ -64,11 +68,39 @@ export function registerInitiatives(context: MainContext, deps: PlanSyncDeps): I
 		return after(repository, () => deleteInitiative(db, initiativeId));
 	});
 
+	commands.define('initiatives.move', (args: unknown) => {
+		const initiativeId = id(args, 'id');
+		const to = index(args);
+		const repository = initiativeRepository(db, initiativeId);
+		return after(repository, () => moveInitiative(db, initiativeId, to));
+	});
+
+	commands.define('initiatives.indent', (args: unknown) => {
+		const initiativeId = id(args, 'id');
+		const repository = initiativeRepository(db, initiativeId);
+		return after(repository, () => indentInitiative(db, initiativeId));
+	});
+
 	commands.define('initiatives.add-dependency', (args: unknown) => {
 		const initiativeId = id(args, 'initiativeId');
 		const newTitle = title(field(args, 'title'));
+		const { after: sibling } = optionalId(args, 'after');
 		const repository = initiativeRepository(db, initiativeId);
-		return after(repository, () => addDependency(db, initiativeId, newTitle));
+		return after(repository, () => addDependency(db, initiativeId, newTitle, sibling));
+	});
+
+	commands.define('initiatives.move-dependency', (args: unknown) => {
+		const dependencyId = id(args, 'id');
+		const initiativeId = id(args, 'initiativeId');
+		const to = index(args);
+		const repository = dependencyRepository(db, dependencyId);
+		return after(repository, () => moveDependency(db, dependencyId, initiativeId, to));
+	});
+
+	commands.define('initiatives.outdent', (args: unknown) => {
+		const dependencyId = id(args, 'id');
+		const repository = dependencyRepository(db, dependencyId);
+		return after(repository, () => outdentDependency(db, dependencyId));
 	});
 
 	commands.define('initiatives.update-dependency', (args: unknown) => {
@@ -157,6 +189,21 @@ function id(args: unknown, key: string): string {
 	const value = field(args, key);
 	if (typeof value !== 'string' || value.trim().length === 0) {
 		throw new InitiativeError('invalid-argument', `invalid args: \`${key}\` must be an id`);
+	}
+	return value;
+}
+
+function optionalId(args: unknown, key: string): Readonly<{ after?: string }> {
+	return field(args, key) === undefined ? {} : { after: id(args, key) };
+}
+
+function index(args: unknown): number {
+	const value = field(args, 'index');
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+		throw new InitiativeError(
+			'invalid-argument',
+			'invalid args: `index` must be a whole number from 0',
+		);
 	}
 	return value;
 }
