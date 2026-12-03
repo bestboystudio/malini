@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { quartOut } from 'svelte/easing';
+	import type { TransitionConfig } from 'svelte/transition';
 	import { INITIATIVE_TITLE_MAX_LENGTH } from '$contract/initiatives';
 	import { Button } from '$hyper-ui/components/button';
 	import { IconButton } from '$hyper-ui/components/icon-button';
 	import { TextInput } from '$hyper-ui/components/text-input';
 	import { Icon } from '$hyper-ui/icons';
+	import { motionOff } from '$hyper-ui/motion/motion-off';
 	import { DRAFT_ID, type ChecklistRow } from '$lib/initiatives/domain/checklist';
 	import { focusFromUser } from '$shared/shell/unclaimed-focus';
 	import Check from './Check.svelte';
@@ -17,7 +20,6 @@
 		indent: number;
 		dense: boolean;
 		fresh: boolean;
-		moving: boolean;
 		lift: number | null;
 		shift: number | null;
 		settling: boolean;
@@ -40,7 +42,6 @@
 		indent,
 		dense,
 		fresh,
-		moving,
 		lift,
 		shift,
 		settling,
@@ -78,6 +79,18 @@
 		onfocused();
 	}
 
+	function draw(
+		_: Element,
+		{ delay = 0, duration }: { delay?: number; duration: number },
+	): TransitionConfig {
+		return {
+			delay,
+			duration: motionOff() ? 0 : duration,
+			easing: quartOut,
+			css: (t) => `clip-path: inset(0 ${(1 - t) * 100}% 0 0)`,
+		};
+	}
+
 	function leave(): void {
 		editing = false;
 		if (!draft && value.trim() === '') value = row.title;
@@ -88,13 +101,14 @@
 <div
 	class={[
 		'group absolute inset-x-0 top-0 flex items-center gap-2 rounded-md pr-1.5',
-		lift === null ? 'hover:bg-surface-root-hover' : 'bg-surface-root z-10 shadow-md',
-		moving && 'glide',
+		'bg-surface-root',
+		lift === null ? 'hover:bg-surface-root-hover' : 'z-10 shadow-md',
 		(shift !== null || (lift !== null && settling)) && 'shift',
 	]}
 	style:height={`${rowHeight}px`}
 	style:transform={`translateY(${index * rowHeight + (lift ?? shift ?? 0)}px)`}
 	style:padding-left={`${row.depth * indent}px`}
+	data-row={row.id}
 >
 	<div class="grid shrink-0 place-items-center" style:width={`${gutter}px`}>
 		{#if !draft && !row.done}
@@ -123,7 +137,7 @@
 		small={dense || row.depth === 1}
 		onchange={ontick}
 	/>
-	<div class="relative flex min-w-0 flex-1 items-center">
+	<div class="title relative flex min-w-0 flex-1 items-center">
 		<TextInput
 			bind:value
 			bare
@@ -145,7 +159,8 @@
 					'strike pointer-events-none absolute inset-y-0 left-0 flex max-w-full items-center select-none',
 					type,
 				]}
-				data-fresh={fresh ? 'true' : undefined}
+				in:draw={{ delay: 80, duration: 380 }}
+				out:draw={{ duration: 180 }}
 			>
 				<span class="truncate">
 					{value}
@@ -170,12 +185,12 @@
 </div>
 
 <style>
-	.glide {
-		transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
-	}
-
 	.shift {
 		transition: transform 150ms ease-out;
+	}
+
+	.title :global(input) {
+		transition: opacity 300ms ease-out;
 	}
 
 	.strike > span {
@@ -185,27 +200,9 @@
 		text-underline-offset: -0.5ex;
 	}
 
-	.strike[data-fresh] {
-		animation: draw 460ms cubic-bezier(0.32, 0.72, 0, 1) 80ms both;
-	}
-
-	@keyframes draw {
-		from {
-			clip-path: inset(0 100% 0 0);
-		}
-
-		to {
-			clip-path: inset(0);
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.shift {
 			transition: none;
-		}
-
-		.strike[data-fresh] {
-			animation: none;
 		}
 	}
 </style>

@@ -43,18 +43,41 @@
 	.box {
 		--box: 16px;
 		--radius: 5px;
-		--check-motion: 380ms cubic-bezier(0.32, 0.72, 0, 1);
+		--hover: 120ms ease;
+		--settle: 320ms ease;
+		position: relative;
 		display: grid;
 		place-items: center;
 		width: var(--box);
 		height: var(--box);
 		border-radius: var(--radius);
 		border: 1.5px solid var(--color-button-secondary-border);
+		box-shadow: inset 0 0 0 var(--box) transparent;
 		color: transparent;
 		transition:
-			border-color var(--check-motion),
-			color var(--check-motion),
-			transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+			border-color var(--hover),
+			box-shadow var(--hover),
+			color var(--hover),
+			transform 100ms ease-out;
+	}
+
+	.box::before {
+		content: '';
+		position: absolute;
+		inset: -1.5px;
+		border-radius: inherit;
+		background: linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--color-brand), var(--color-grey-50) 18%),
+			var(--color-brand)
+		);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity var(--hover);
+	}
+
+	.box > :global(svg) {
+		position: relative;
 	}
 
 	.box[data-small] {
@@ -72,7 +95,7 @@
 	}
 
 	:global([data-hyper-button]:not(:disabled):active) > .box {
-		transform: scale(0.92);
+		transform: scale(0.9);
 	}
 
 	.box[data-mixed] {
@@ -96,42 +119,74 @@
 		background: currentColor;
 	}
 
+	.box[data-done],
+	.box[data-fresh] {
+		box-shadow: inset 0 0 0 var(--box) var(--color-fg-quaternary);
+	}
+
 	.box[data-done] {
 		border-color: var(--color-fg-quaternary);
-		background: var(--color-fg-quaternary);
 		color: var(--color-surface-root);
+		transition:
+			border-color var(--settle),
+			box-shadow var(--settle),
+			color var(--settle),
+			transform 100ms ease-out;
+	}
+
+	.box[data-done]::before {
+		transition-duration: 320ms;
 	}
 
 	.box[data-fresh] {
 		border-color: var(--color-brand);
-		background: linear-gradient(
-			180deg,
-			color-mix(in oklab, var(--color-brand), var(--color-grey-50) 18%),
-			var(--color-brand)
-		);
-		box-shadow:
-			inset 0 1px 0 color-mix(in oklab, var(--color-grey-50) 18%, transparent),
-			0 0 0 0.5px color-mix(in oklab, var(--color-brand) 60%, transparent);
 		color: var(--color-grey-50);
-		animation: pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+		animation: pop 340ms cubic-bezier(0.2, 0, 0, 1);
+	}
+
+	.box[data-fresh]::before {
+		opacity: 1;
+		transition: none;
+	}
+
+	.box[data-fresh]::after {
+		content: '';
+		position: absolute;
+		inset: -1.5px;
+		border-radius: inherit;
+		pointer-events: none;
+		animation: ring 560ms cubic-bezier(0.2, 0, 0, 1) both;
 	}
 
 	@keyframes pop {
 		0% {
-			transform: scale(0.8);
+			transform: scale(0.9);
 		}
-		60% {
-			transform: scale(1.12);
+		40% {
+			transform: scale(1.14);
 		}
 		100% {
 			transform: scale(1);
 		}
 	}
 
+	@keyframes ring {
+		from {
+			box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-brand) 55%, transparent);
+		}
+		to {
+			box-shadow: 0 0 0 7px color-mix(in oklab, var(--color-brand) 0%, transparent);
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
-		.box {
-			transition: none;
+		.box,
+		.box::after {
 			animation: none;
+		}
+
+		:global([data-hyper-button]:not(:disabled):active) > .box {
+			transform: none;
 		}
 	}
 </style>

@@ -41,6 +41,7 @@
 		settledOffset,
 		type ReorderSlot,
 	} from '$shared/shell/reorder';
+	import { focusFromUser } from '$shared/shell/unclaimed-focus';
 	import ChecklistRow from './ChecklistRow.svelte';
 
 	interface Props {
@@ -72,8 +73,12 @@
 	}: Props = $props();
 
 	const OVERSCAN = 8;
-	const PATIENCE_MS = 700;
-	const GLIDE_MS = 340;
+	const PATIENCE_MS = 460;
+	const GLIDE = 'glide';
+	const ADDING = 'adding';
+	const GLIDE_MS = 420;
+	const GLIDE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+	const REORDER_MS = 600;
 	const SETTLE_MS = 150;
 	const DRAG_THRESHOLD_PX = 4;
 	const INDENT = 16;
@@ -83,6 +88,7 @@
 	const GUTTER = $derived(dense ? 24 : 32);
 
 	let viewport: HTMLDivElement | null = $state(null);
+	let content: HTMLDivElement | null = $state(null);
 	let scrollTop = $state(0);
 	let height = $state(0);
 	let draft: Draft | null = $state(null);
@@ -95,6 +101,9 @@
 	const moving = new SvelteSet<string>();
 	const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; row: Row }>();
 	let positions = new Map<string, number>();
+	let settled: ReadonlyMap<string, number> = $state.raw(new Map());
+	let tops = new Map<string, number>();
+	let focusBefore: Element | null = null;
 	let seenFold: number | null = null;
 	let committing = false;
 
@@ -114,7 +123,9 @@
 			const row = rows[index];
 			if (row && (index < first || index >= last)) list.push({ row, index });
 		}
-		return list;
+		const rank = ({ row, index }: { row: Row; index: number }): number =>
+			settled.get(row.id) ?? index;
+		return list.sort((a, b) => rank(a) - rank(b));
 	});
 
 	$effect(() => {
@@ -139,21 +150,49 @@
 		});
 	});
 
-	$effect(() => {
+	$effect.pre(() => {
 		const next = new Map(rows.map((row, index) => [row.id, index]));
 		untrack(() => {
-			if (drag?.phase === 'dropped') drag = null;
-			const lifted = drag?.id ?? null;
+			tops = rowTops();
+			if (next.size !== positions.size) tops.delete(ADDING);
 			if (!motionOff()) {
 				for (const [id, index] of next) {
 					const before = positions.get(id);
-					if (before === undefined || before === index || id === DRAFT_ID || id === lifted)
-						continue;
+					if (before === undefined || before === index || id === DRAFT_ID) continue;
 					moving.add(id);
 					setTimeout(() => moving.delete(id), GLIDE_MS);
 				}
 			}
 			positions = next;
+		});
+	});
+
+	$effect(() => {
+		void rows;
+		return untrack(() => {
+			if (drag?.phase === 'dropped') drag = null;
+			else glide(tops);
+			const order = positions;
+			if (motionOff()) {
+				settled = order;
+				return undefined;
+			}
+			const timer = setTimeout(() => (settled = order), REORDER_MS);
+			return () => clearTimeout(timer);
+		});
+	});
+
+	$effect.pre(() => {
+		void shown;
+		focusBefore = document.activeElement;
+	});
+
+	$effect(() => {
+		void shown;
+		untrack(() => {
+			const field = focusBefore;
+			if (document.activeElement !== document.body || !(field instanceof HTMLElement)) return;
+			if (field.isConnected && content?.contains(field)) focusFromUser(field);
 		});
 	});
 
@@ -188,6 +227,43 @@
 		const block = blockOf(index);
 		if (!drag || block === -1 || block === drag.from) return null;
 		return reorderShift(drag.slots, drag.from, drag.to, block);
+	}
+
+	function rowElements(): HTMLElement[] {
+		return content ? [...content.querySelectorAll<HTMLElement>('[data-row]')] : [];
+	}
+
+	function rowTops(): Map<string, number> {
+		return new Map(
+			rowElements().map((element) => [
+				element.dataset['row'] ?? '',
+				element.getBoundingClientRect().top,
+			]),
+		);
+	}
+
+	function glide(before: ReadonlyMap<string, number>): void {
+		if (before.size === 0 || motionOff()) return;
+		const elements = rowElements();
+		for (const element of elements) {
+			for (const animation of element.getAnimations())
+				if (animation.id === GLIDE) animation.cancel();
+		}
+		const moves = elements.flatMap((element) => {
+			const from = before.get(element.dataset['row'] ?? '');
+			const by = from === undefined ? 0 : from - element.getBoundingClientRect().top;
+			return Math.abs(by) < 0.5 ? [] : [{ element, by }];
+		});
+		for (const { element, by } of moves) {
+			const zIndex = by > 0 ? 1 : 0;
+			element.animate(
+				[
+					{ translate: `0 ${by}px`, zIndex },
+					{ translate: '0 0', zIndex },
+				],
+				{ id: GLIDE, duration: GLIDE_MS, easing: GLIDE_EASE },
+			);
+		}
 	}
 
 	function tick(row: Row): void {
@@ -462,6 +538,7 @@
 		onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
 	>
 		<div
+			bind:this={content}
 			class={dense ? 'pb-2' : 'pb-24'}
 			style:padding-top={`${FADE - 8}px`}
 			style:min-height={`${folded + height}px`}
@@ -479,7 +556,6 @@
 						indent={INDENT}
 						{dense}
 						fresh={fresh.has(row.id)}
-						moving={moving.has(row.id)}
 						lift={liftOf(index)}
 						shift={shiftOf(index)}
 						settling={drag !== null && drag.phase !== 'lifted'}
@@ -495,7 +571,7 @@
 					/>
 				{/each}
 			</div>
-			<div class="flex items-center gap-2" style:height={`${ROW}px`}>
+			<div class="flex items-center gap-2" style:height={`${ROW}px`} data-row={ADDING}>
 				<div class="shrink-0" style:width={`${GUTTER}px`}></div>
 				<span class="grid size-5 shrink-0 place-items-center" aria-hidden="true">
 					<span

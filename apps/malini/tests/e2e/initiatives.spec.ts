@@ -488,6 +488,20 @@ test('in the Plan widget, Return names the next outcome, the box ticks it, and T
 		await expect(checkoutTitle).toBeFocused();
 		await page.keyboard.press('ArrowUp');
 		await expect(plan.getByRole('textbox', { name: `Rename ${COPY}` })).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Alt+ArrowUp');
+		await expect.poll(() => listed(plan)).toEqual([OUTCOME, CHECKOUT, COPY, SECOND]);
+		await expect(checkoutTitle).toBeFocused();
+		await page.keyboard.press('Meta+ArrowRight');
+		await page.keyboard.press('Alt+ArrowLeft');
+		await expect
+			.poll(() =>
+				checkoutTitle.evaluate((field) => {
+					const view = field.ownerDocument.defaultView;
+					return view && field instanceof view.HTMLInputElement ? field.selectionStart : null;
+				}),
+			)
+			.toBe(CHECKOUT.lastIndexOf(' ') + 1);
 		await captureFlow(app, 'plan-widget-todo');
 		expectCleanConsole(app);
 	} finally {

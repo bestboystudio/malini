@@ -336,7 +336,9 @@
 				if ((event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) && button) {
 					event.preventDefault();
 					openMenu(tile, button, null);
-				} else void moveByKey(event, tile);
+				} else if (!(event.target instanceof Element && event.target.closest(FIELDS))) {
+					void moveByKey(event, tile);
+				}
 			};
 			node.addEventListener('pointerdown', down);
 			node.addEventListener('contextmenu', context);
