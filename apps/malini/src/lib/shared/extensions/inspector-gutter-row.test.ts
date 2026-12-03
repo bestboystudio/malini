@@ -127,24 +127,46 @@ describe('gutterRows', () => {
 		expect(rows[0]?.icon).toBe('changes');
 	});
 
-	it('lists the actions right under the changes row, with their counts', () => {
+	it('lists the actions right under the changes row', () => {
 		const rows = gutterRows({
 			panels: [linear, files],
 			hiddenPanelIds: [],
 			changeTotals: null,
-			actions: [
-				{ id: 'media', label: 'Media', icon: 'image', count: 4 },
-				{ id: 'browser', label: 'Browser', icon: 'browser', count: null },
-			],
+			actions: [{ id: 'browser', label: 'Browser', icon: 'browser' }],
 		});
 
 		expect(rows.map(({ kind, id }) => `${kind}:${id}`)).toEqual([
 			`panel:${REPOSITORY_FILES_PANEL_ID}`,
-			'action:media',
 			'action:browser',
 			'panel:example.linear.panel',
 		]);
-		expect(rows[1]).toMatchObject({ label: 'Media', count: 4 });
-		expect(rows[2]).toMatchObject({ label: 'Browser', count: null });
+	});
+
+	it('lists a panel with a count under the changes row, above the actions', () => {
+		const rows = gutterRows({
+			panels: [linear, files, { ...panel('media', 'Media'), count: 3 }],
+			hiddenPanelIds: [],
+			changeTotals: null,
+			actions: [{ id: 'browser', label: 'Browser', icon: 'browser' }],
+		});
+
+		expect(rows.map(({ kind, id }) => `${kind}:${id}`)).toEqual([
+			`panel:${REPOSITORY_FILES_PANEL_ID}`,
+			'panel:media',
+			'action:browser',
+			'panel:example.linear.panel',
+		]);
+	});
+
+	it('carries a panel count, and leaves out a closed panel with nothing to count', () => {
+		const media = (count: number) => ({ ...panel('media', 'Media'), count });
+		const listed = (count: number, hiddenPanelIds: readonly string[]) =>
+			gutterRows({ panels: [files, media(count)], hiddenPanelIds, changeTotals: null }).map(
+				(row) => row.kind === 'panel' && `${row.id}:${row.count}`,
+			);
+
+		expect(listed(4, ['media'])).toEqual([`${REPOSITORY_FILES_PANEL_ID}:null`, 'media:4']);
+		expect(listed(0, ['media'])).toEqual([`${REPOSITORY_FILES_PANEL_ID}:null`]);
+		expect(listed(0, [])).toEqual([`${REPOSITORY_FILES_PANEL_ID}:null`, 'media:0']);
 	});
 });

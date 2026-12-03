@@ -4,10 +4,13 @@ const DOM_GLOBALS = [
 	'window',
 	'Window',
 	'document',
+	'Element',
 	'HTMLElement',
 	'Node',
 	'Text',
+	'NodeFilter',
 	'MutationObserver',
+	'ResizeObserver',
 	'requestAnimationFrame',
 	'cancelAnimationFrame',
 	'getComputedStyle',
@@ -21,6 +24,7 @@ export async function withDom<T>(action: (window: DOMWindow) => Promise<T>): Pro
 		pretendToBeVisual: true,
 	});
 	dom.window.HTMLElement.prototype.scrollIntoView = () => undefined;
+	Object.assign(dom.window, { ResizeObserver: StillObserver });
 	dom.window.Range.prototype.getClientRects = () => noRects();
 	dom.window.Range.prototype.getBoundingClientRect = () => new dom.window.DOMRect();
 	const previous = new Map(
@@ -46,6 +50,12 @@ export async function withDom<T>(action: (window: DOMWindow) => Promise<T>): Pro
 		}
 		dom.window.close();
 	}
+}
+
+class StillObserver {
+	observe(): void {}
+	unobserve(): void {}
+	disconnect(): void {}
 }
 
 function noRects(): DOMRectList {

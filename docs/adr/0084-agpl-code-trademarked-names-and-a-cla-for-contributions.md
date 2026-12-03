@@ -1,6 +1,6 @@
 # 0084 - AGPL code, trademarked names, and a CLA for contributions
 
-Status: accepted
+Status: superseded by 0337
 
 ## Context
 

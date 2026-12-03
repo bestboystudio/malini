@@ -96,7 +96,7 @@ import type {
 } from './mcp-servers';
 import type { ListSkillsArgs, SkillRecord, SkillUsageReport, SwitchSkillArgs } from './skills';
 import type { RuntimeInfo } from './runtime';
-import type { ContextMedia } from './workstream-images';
+import type { ContextMedia, VideoChapter } from './workstream-images';
 import type {
 	ClaimHandleArgs,
 	ClaimHandleResult,
@@ -825,6 +825,10 @@ export interface ContractCommands {
 		args: ReadWorkstreamImageArgs;
 		result: WorkstreamImageRead;
 	};
+	'repositories.read-video-chapters': {
+		args: ReadWorkstreamImageArgs;
+		result: readonly VideoChapter[];
+	};
 	'repositories.record-owned-docker-containers': { args: RecordOwnedContainersArgs; result: void };
 	'chat.redo-checkpoint-restore': {
 		args: RedoCheckpointRestoreArgs;
@@ -1176,6 +1180,7 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'extensions.read-workstream-file',
 	'chat.read-staged-attachment',
 	'repositories.read-workstream-image',
+	'repositories.read-video-chapters',
 	'repositories.record-owned-docker-containers',
 	'chat.redo-checkpoint-restore',
 	'chat.refresh-session-status',

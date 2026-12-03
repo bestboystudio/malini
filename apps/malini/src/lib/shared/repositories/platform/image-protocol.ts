@@ -1,7 +1,12 @@
 import { access } from 'node:fs/promises';
 import { isAbsolute, relative } from 'node:path';
 import { protocol, type CustomScheme } from 'electron';
-import { parseWorkstreamImageUrl, WORKSTREAM_IMAGE_SCHEME } from '$contract/workstream-images';
+import {
+	isVideoPath,
+	parseWorkstreamImageUrl,
+	videoChaptersPath,
+	WORKSTREAM_IMAGE_SCHEME,
+} from '$contract/workstream-images';
 import { agentHasReadFile, getRunWorkstreamId, shownMediaPaths } from '$lib/chat/chat.platform';
 import type { MainContext } from '$main/context';
 import { describeError } from '$main/errors';
@@ -53,7 +58,10 @@ export function workstreamMedia(
 	};
 
 	const keep = async (workstreamId: string, paths: readonly string[]): Promise<void> => {
-		for (const shown of paths.map((path) => owning(workstreamId, path))) {
+		const withChapters = paths.flatMap((path) =>
+			isVideoPath(path) ? [path, videoChaptersPath(path)] : [path],
+		);
+		for (const shown of withChapters.map((path) => owning(workstreamId, path))) {
 			const worktree = await checkouts.resolveCheckout(shown.workstreamId);
 			const file = await liveFile(shown.workstreamId, worktree, shown.path).catch(() => null);
 			if (file === null) continue;

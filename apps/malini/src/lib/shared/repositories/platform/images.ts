@@ -79,7 +79,7 @@ function isMissingPath(error: unknown): boolean {
 	return isErrnoException(error) && (error.code === 'ENOENT' || error.code === 'ENOTDIR');
 }
 
-async function openNoFollow(path: string): Promise<FileHandle | null> {
+export async function openNoFollow(path: string): Promise<FileHandle | null> {
 	let flags = fsConstants.O_RDONLY;
 	if (process.platform !== 'win32') flags |= fsConstants.O_NOFOLLOW;
 	try {
@@ -162,7 +162,7 @@ async function readImageFile(path: string): Promise<WorkstreamImageRead> {
 	}
 }
 
-async function fileSize(file: FileHandle): Promise<number> {
+export async function fileSize(file: FileHandle): Promise<number> {
 	let metadata;
 	try {
 		metadata = await file.stat();

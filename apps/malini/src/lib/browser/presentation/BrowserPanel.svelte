@@ -255,58 +255,42 @@
 				<Icon name="chevron-right" size={14} />
 			</IconButton>
 		</Tooltip>
-		<div class="group/address relative mx-1 min-w-0 flex-1">
-			{#if hasPage}
-				<span class="absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2">
-					<Tooltip
-						content="Reload"
-						placement="top"
-						class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover/address:opacity-100 has-focus-visible:opacity-100"
-					>
-						<IconButton
-							ariaLabel="Reload"
-							variant="ghost"
-							size="xs"
-							onclick={() => reloadBrowserCommand(tab)}
-						>
-							<Icon name="refresh" size={14} />
-						</IconButton>
-					</Tooltip>
-				</span>
-			{/if}
-			<TextInput
-				type="url"
-				size="xs"
-				value={draft ?? shownUrl}
-				ariaLabel="Page address"
-				placeholder="Type a URL"
-				autocomplete="off"
-				inputClass="text-xs"
-				oninput={onAddressInput}
-				onmousedown={onAddressMousedown}
-				onfocus={() => (draft ??= shownUrl)}
-				onkeydown={onAddressKeydown}
-				onblur={() => (draft = null)}
-				{@attach focusNewTabAddress}
-				{@attach copyFullAddress}
+		<Tooltip content="Reload" placement="top" class="shrink-0">
+			<IconButton
+				ariaLabel="Reload"
+				variant="ghost"
+				size="md"
+				disabled={!hasPage}
+				onclick={() => reloadBrowserCommand(tab)}
 			>
-				{#snippet icon()}
-					<span
-						class={[
-							'flex',
-							hasPage &&
-								'group-hover/address:invisible group-has-[button:focus-visible]/address:invisible',
-						]}
-					>
-						{#if browser?.loading}
-							<BusyIcon size={14} />
-						{:else}
-							<Icon name="globe" size={14} />
-						{/if}
-					</span>
-				{/snippet}
-			</TextInput>
-		</div>
+				<Icon name="refresh" size={14} />
+			</IconButton>
+		</Tooltip>
+		<TextInput
+			type="url"
+			size="xs"
+			value={draft ?? shownUrl}
+			ariaLabel="Page address"
+			placeholder="Type a URL"
+			autocomplete="off"
+			class="mx-1 min-w-0 flex-1"
+			inputClass="text-xs"
+			oninput={onAddressInput}
+			onmousedown={onAddressMousedown}
+			onfocus={() => (draft ??= shownUrl)}
+			onkeydown={onAddressKeydown}
+			onblur={() => (draft = null)}
+			{@attach focusNewTabAddress}
+			{@attach copyFullAddress}
+		>
+			{#snippet icon()}
+				{#if browser?.loading}
+					<BusyIcon size={14} />
+				{:else}
+					<Icon name="globe" size={14} />
+				{/if}
+			{/snippet}
+		</TextInput>
 		<Tooltip content="Pick an element" placement="top" class="shrink-0 @max-sm/toolbar:hidden">
 			<IconButton
 				ariaLabel="Pick an element"

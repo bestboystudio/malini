@@ -202,6 +202,7 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
 - **File → New Workstream** (**⌘N**) starts a workstream in the repository you're in, and **File → New Chat** (**⌘T**) opens a chat in the workstream you're in.
 - Open a workstream in your editor or reveal it in Finder.
 - Open a repository on GitHub from its right-click menu, the repository list, or its page.
+- A click outside an open menu closes it and does nothing else, so the next click is yours again.
 - Each workstream holds many chats, as tabs, named for you.
   A new workstream is **New workstream** until its first chat has a name, and that name names the workstream too.
   Double-click a workstream's name, or pick **Rename** in its right-click menu, to name it yourself.
@@ -219,9 +220,12 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
   Drag a chat or file tab, or press **⌥←** and **⌥→** on it, to put them in any order, and the order stays.
   Malini saves as you type, so there is nothing to press, and only a save that fails says so, under the file.
   The first edit keeps a preview tab, and the tab marks what your branch added and removed.
+  A strip along its right edge marks every change in the file, and a click on a mark goes there.
+  A file tab you come back to opens where you left it.
   A change the agent makes to an open file shows in its tab, unless you have typed something it has not saved yet.
 - A Markdown file opens **Raw**, its text to edit, and **Rich** beside it renders it for reading.
   Switching keeps your place, the tab remembers which one you picked, and a file opened at a line opens **Raw**.
+  **Rich** marks your branch's changes too, down to the words that changed.
   Its links open their files in tabs, and its images show from the worktree.
 
 A repository's name in the sidebar opens its page, on its plan: the [initiatives](/malini/docs/initiatives.md) you want from it, by day.

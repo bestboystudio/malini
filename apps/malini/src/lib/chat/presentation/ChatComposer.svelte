@@ -14,7 +14,7 @@
 	import { resetFreshSubmissionIntentCommand } from '$lib/chat/application/commands/reset-fresh-submission-intent.command';
 	import { loadWorkstreamFilesCommand } from '$lib/chat/application/commands/load-workstream-files.command';
 	import { pickAttachmentsCommand } from '$lib/chat/application/commands/pick-attachments.command';
-	import { openAttachmentFileCommand } from '$lib/chat/application/commands/open-attachment-file.command';
+	import { openWorkstreamFileCommand } from '$lib/chat/application/commands/open-workstream-file.command';
 	import { previewStagedAttachmentCommand } from '$lib/chat/application/commands/preview-staged-attachment.command';
 	import { releaseImagePreviewsCommand } from '$lib/chat/application/commands/release-image-previews.command';
 	import { detachAttachmentCommand } from '$lib/chat/application/commands/detach-attachment.command';
@@ -303,7 +303,8 @@
 			case 'gallery':
 				return () => (galleryStartId = attachment.relativePath);
 			case 'file-tab':
-				return () => openAttachmentFileCommand(workstreamId, attachment);
+				return () =>
+					openWorkstreamFileCommand(workstreamId, attachment.relativePath, attachment.displayName);
 			case null:
 				return undefined;
 		}

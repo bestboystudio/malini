@@ -728,7 +728,7 @@
 						</div>
 
 						{#if documentActive}
-							<div class="bg-surface-root absolute inset-0 z-30 flex min-h-0">
+							<div class="absolute inset-0 z-30 flex min-h-0">
 								<WorkstreamDocument {workstreamId} />
 							</div>
 						{/if}

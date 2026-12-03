@@ -34,3 +34,10 @@ export function diffLineSides(
 export function changeTag(kind: DiffLine['kind']): ChangeTag | null {
 	return kind === 'addition' ? 'ins' : kind === 'deletion' ? 'del' : null;
 }
+
+export function changeLabel(text: string): HTMLElement {
+	const label = document.createElement('span');
+	label.className = 'repository-file-tab__change-label';
+	label.textContent = `${text}: `;
+	return label;
+}

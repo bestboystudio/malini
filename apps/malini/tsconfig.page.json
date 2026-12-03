@@ -8,5 +8,5 @@
 		"types": ["node"],
 		"noEmit": true
 	},
-	"include": ["src/preload/page/**/*.ts", "src/contract/**/*.ts"]
+	"include": ["src/preload/page/**/*.ts", "src/preload/minimap/**/*.ts", "src/contract/**/*.ts"]
 }

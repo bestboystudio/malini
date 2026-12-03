@@ -4,6 +4,7 @@ import {
 	EditorState,
 	RangeSet,
 	RangeSetBuilder,
+	RangeValue,
 	StateEffect,
 	StateField,
 	Transaction,
@@ -12,6 +13,7 @@ import {
 	type Text,
 } from '@codemirror/state';
 import {
+	BlockType,
 	Decoration,
 	EditorView,
 	GutterMarker,
@@ -26,6 +28,7 @@ import {
 	lineNumberWidgetMarker,
 	lineNumbers,
 	placeholder,
+	type BlockInfo,
 	type DecorationSet,
 	type ViewUpdate,
 } from '@codemirror/view';
@@ -45,12 +48,14 @@ import {
 	type ExtensionPanelOpenOptions,
 } from '@malini/extension-api';
 import {
+	changeLabel,
 	changeTag,
 	diffLineSides,
 	diffLineTokens,
 	tokenSpans,
 	type ChangeTag,
 } from './code-tokens.js';
+import { ChangeMap, type ChangeMark } from './change-map.js';
 import type { RepositoryPanelController, RepositoryViewState } from './controller.js';
 import type { RepositoryDiff } from './domain.js';
 import {
@@ -60,7 +65,8 @@ import {
 	markdownLineAt,
 	markdownLineTop,
 	markdownLink,
-	renderMarkdown,
+	renderMarkdownChanges,
+	type MarkdownChanges,
 	type MarkdownLink,
 } from './markdown.js';
 import type { RepositoryPanelHost } from './panel.js';
@@ -70,6 +76,15 @@ export const REPOSITORY_FILE_PANEL_TEMPLATE_ID = 'malini.repository.file';
 const SAVE_DELAY_MS = 400;
 
 type FileTabMode = 'rich' | 'raw';
+
+type FilePlace = Readonly<{ raw: ReturnType<EditorView['scrollSnapshot']> | null; rich: number }>;
+
+type FileTabDisplay = Readonly<{
+	mode: FileTabMode;
+	onmode: (mode: FileTabMode) => void;
+	place: FilePlace | null;
+	onplace: (place: FilePlace) => void;
+}>;
 
 const FILE_TAB_MODES: readonly Readonly<{ mode: FileTabMode; label: string }>[] = [
 	{ mode: 'rich', label: 'Rich' },
@@ -100,6 +115,7 @@ export class RepositoryFileTabs {
 	readonly #views = new Map<string, RepositoryFileTabView>();
 	readonly #pendingLines = new Map<string, number>();
 	readonly #modes = new Map<string, FileTabMode>();
+	readonly #places = new Map<string, FilePlace>();
 	readonly #registration: ExtensionDisposable;
 
 	constructor(api: RepositoryPanelHost, controller: RepositoryPanelController) {
@@ -131,6 +147,7 @@ export class RepositoryFileTabs {
 		this.#views.clear();
 		this.#pendingLines.clear();
 		this.#modes.clear();
+		this.#places.clear();
 		await this.#registration.dispose();
 	}
 
@@ -152,9 +169,12 @@ export class RepositoryFileTabs {
 					REPOSITORY_FILE_PANEL_TEMPLATE_ID,
 					REPOSITORY_FILE_TAB_STYLES + MARKDOWN_ARTICLE_STYLES,
 				);
+				const place = `${context.workstream?.id ?? ''}\n${path}`;
 				const view = new RepositoryFileTabView(this.#api, this.#controller, path, root, {
 					mode: this.#modes.get(path) ?? 'raw',
 					onmode: (mode) => this.#modes.set(path, mode),
+					place: this.#places.get(place) ?? null,
+					onplace: (next) => this.#places.set(place, next),
 				});
 				this.#views.set(path, view);
 				const pendingLine = this.#pendingLines.get(path);
@@ -225,11 +245,18 @@ class RepositoryFileTabView {
 	readonly #source: HTMLElement;
 	readonly #markdown: MarkdownView | null;
 	readonly #onmode: (mode: FileTabMode) => void;
+	readonly #onplace: (place: FilePlace) => void;
+	readonly #map: ChangeMap;
+	readonly #resizes: ResizeObserver;
 	readonly #mediaUrls = new Map<string, string>();
 	readonly #problem: HTMLElement;
 	readonly #veil: HTMLElement;
 	#mode: FileTabMode;
+	#place: FilePlace;
+	#settlingRich: number | null;
+	#mapFrame = 0;
 	#renderedDoc: Text | null = null;
+	#renderedChanges: BranchChangeMarks | null = null;
 	#workstreamId: string | null = null;
 	#loadedWorkstreamId: string | null = null;
 	#treeDiffKey: string | null = null;
@@ -249,7 +276,7 @@ class RepositoryFileTabView {
 		controller: RepositoryPanelController,
 		path: string,
 		root: HTMLElement,
-		display: Readonly<{ mode: FileTabMode; onmode: (mode: FileTabMode) => void }>,
+		display: FileTabDisplay,
 	) {
 		this.#api = api;
 		this.#controller = controller;
@@ -262,11 +289,22 @@ class RepositoryFileTabView {
 		this.#markdown = isMarkdownFile(path) ? this.#markdownView() : null;
 		this.#mode = this.#markdown ? display.mode : 'raw';
 		this.#onmode = display.onmode;
+		this.#place = display.place ?? { raw: null, rich: 0 };
+		this.#settlingRich = display.place && display.place.rich > 0 ? display.place.rich : null;
+		this.#onplace = display.onplace;
+		this.#map = new ChangeMap(`Changes in ${basename(path)}`);
 		this.#body.append(
 			...(this.#markdown
 				? [this.#markdown.modes, this.#source, this.#markdown.prose]
 				: [this.#source]),
+			this.#map.element,
 		);
+		this.#resizes = new ResizeObserver(() => {
+			this.#settleRich();
+			this.#refreshMap();
+		});
+		this.#resizes.observe(this.#body);
+		if (this.#markdown) this.#resizes.observe(this.#markdown.article);
 		this.#veil = privacyVeil(path, () => {
 			this.#revealed = true;
 			this.mask(false);
@@ -327,6 +365,8 @@ class RepositoryFileTabView {
 
 	async dispose(): Promise<void> {
 		this.#closing = true;
+		this.#resizes.disconnect();
+		cancelAnimationFrame(this.#mapFrame);
 		await this.#saveNow();
 		this.#editor?.destroy();
 		this.#editor = null;
@@ -364,7 +404,9 @@ class RepositoryFileTabView {
 	#mount(contents: string, diff: RepositoryDiff | null): void {
 		this.#language = resolveLanguage(languageForPath(this.#path), contents);
 		this.#saved = contents;
+		const placed = this.#requestedLine === null ? this.#place.raw : null;
 		const editor = new EditorView({
+			...(placed ? { scrollTo: placed } : {}),
 			state: EditorState.create({
 				doc: contents,
 				extensions: [
@@ -393,14 +435,17 @@ class RepositoryFileTabView {
 			}),
 		});
 		editor.scrollDOM.classList.add('styled-scrollbar');
+		editor.scrollDOM.addEventListener('scroll', () => this.#scrolled('raw'));
 		this.#source.replaceChildren(editor.dom);
 		this.#editor = editor;
 		editor.dispatch({ effects: showBranchChanges.of({ diff, language: this.#language }) });
 		this.#applyMode();
+		this.#settleRich();
 		if (this.#requestedLine !== null) {
 			this.revealLine(this.#requestedLine);
 			return;
 		}
+		if (placed) return;
 		const firstChange = firstChangePosition(editor.state);
 		if (firstChange !== null) {
 			editor.dispatch({ effects: EditorView.scrollIntoView(firstChange, { y: 'center' }) });
@@ -436,6 +481,10 @@ class RepositoryFileTabView {
 		const article = document.createElement('article');
 		article.className = 'repository-file-tab__article';
 		prose.append(article);
+		prose.addEventListener('scroll', () => this.#scrolled('rich'));
+		for (const input of ['wheel', 'pointerdown', 'keydown'] as const) {
+			prose.addEventListener(input, () => (this.#settlingRich = null), { passive: true });
+		}
 		prose.addEventListener('click', (event) => this.#follow(event));
 		prose.addEventListener('auxclick', (event) => {
 			if (event.button === 1) this.#follow(event);
@@ -446,6 +495,7 @@ class RepositoryFileTabView {
 	#setMode(mode: FileTabMode): void {
 		if (!this.#markdown || mode === this.#mode) return;
 		const line = this.#readingLine();
+		this.#settlingRich = null;
 		this.#mode = mode;
 		this.#onmode(mode);
 		this.#applyMode();
@@ -499,17 +549,61 @@ class RepositoryFileTabView {
 			button.setAttribute('aria-pressed', String(mode === this.#mode));
 		}
 		this.#render();
+		this.#refreshMap();
 	}
 
 	#render(): void {
 		const editor = this.#editor;
 		const markdown = this.#markdown;
 		if (!editor || !markdown || this.#mode !== 'rich') return;
-		if (editor.state.doc === this.#renderedDoc) return;
+		const changes = editor.state.field(branchChanges);
+		if (editor.state.doc === this.#renderedDoc && changes === this.#renderedChanges) return;
 		this.#renderedDoc = editor.state.doc;
+		this.#renderedChanges = changes;
 		markdown.article.replaceChildren(
-			renderMarkdown(editor.state.doc.toString(), this.#path, (path) => this.#mediaUrl(path)),
+			renderMarkdownChanges(
+				editor.state.doc.toString(),
+				markdownChanges(editor.state.doc, changeRows(editor.state)),
+				this.#path,
+				(path) => this.#mediaUrl(path),
+			),
 		);
+		this.#refreshMap();
+	}
+
+	#scrolled(mode: FileTabMode): void {
+		const editor = this.#editor;
+		const markdown = this.#markdown;
+		if (!editor || (markdown !== null && mode !== this.#mode)) return;
+		this.#place =
+			mode === 'raw'
+				? { ...this.#place, raw: editor.scrollSnapshot() }
+				: { ...this.#place, rich: markdown?.prose.scrollTop ?? 0 };
+		this.#onplace(this.#place);
+		this.#map.scrolled();
+	}
+
+	#settleRich(): void {
+		const markdown = this.#markdown;
+		if (this.#settlingRich === null || !markdown || markdown.prose.hidden) return;
+		markdown.prose.scrollTop = this.#settlingRich;
+	}
+
+	#refreshMap(): void {
+		if (this.#mapFrame !== 0) return;
+		this.#mapFrame = requestAnimationFrame(() => {
+			this.#mapFrame = 0;
+			this.#drawMap();
+		});
+	}
+
+	#drawMap(): void {
+		const editor = this.#editor;
+		const markdown = this.#markdown;
+		if (!editor) this.#map.show(null, []);
+		else if (markdown && this.#mode === 'rich') {
+			this.#map.show(markdown.prose, richMarks(markdown.article, markdown.prose));
+		} else this.#map.show(editor.scrollDOM, rawMarks(editor));
 	}
 
 	#mediaUrl(path: string): string | null {
@@ -553,8 +647,14 @@ class RepositoryFileTabView {
 	}
 
 	#changed(update: ViewUpdate): void {
+		const marked = update.transactions.some((transaction) =>
+			transaction.effects.some((effect) => effect.is(showBranchChanges)),
+		);
+		if (update.docChanged || marked) this.#render();
+		if (update.docChanged || marked || update.geometryChanged || update.heightChanged) {
+			this.#refreshMap();
+		}
 		if (!update.docChanged) return;
-		this.#render();
 		if (update.transactions.every((transaction) => transaction.annotation(fromDisk))) return;
 		this.#pin();
 		if (this.#saveTimer !== null) clearTimeout(this.#saveTimer);
@@ -652,12 +752,41 @@ function privacyVeil(path: string, reveal: () => void): HTMLElement {
 
 type BranchChanges = Readonly<{ diff: RepositoryDiff | null; language: string }>;
 
-type BranchChangeMarks = Readonly<{ lines: DecorationSet; gutter: RangeSet<GutterMarker> }>;
+type BranchChangeMarks = Readonly<{
+	lines: DecorationSet;
+	gutter: RangeSet<GutterMarker>;
+	removed: RangeSet<RemovedRow>;
+}>;
+
+type RemovedFileTabRow = Extract<RepositoryFileTabRow, { kind: 'removed' }>;
+
+class RemovedRow extends RangeValue {
+	override point = true;
+
+	constructor(
+		readonly row: RemovedFileTabRow,
+		readonly last: boolean,
+	) {
+		super();
+		this.startSide = last ? 1 : -1;
+		this.endSide = this.startSide;
+	}
+
+	override eq(other: RangeValue): boolean {
+		return other instanceof RemovedRow && other.row === this.row && other.last === this.last;
+	}
+}
+
+const NO_BRANCH_CHANGES: BranchChangeMarks = {
+	lines: Decoration.none,
+	gutter: RangeSet.empty,
+	removed: RangeSet.empty,
+};
 
 const showBranchChanges = StateEffect.define<BranchChanges>();
 
 const branchChanges = StateField.define<BranchChangeMarks>({
-	create: () => ({ lines: Decoration.none, gutter: RangeSet.empty }),
+	create: () => NO_BRANCH_CHANGES,
 	update(marks, transaction) {
 		for (const effect of transaction.effects) {
 			if (effect.is(showBranchChanges))
@@ -667,6 +796,7 @@ const branchChanges = StateField.define<BranchChangeMarks>({
 		return {
 			lines: marks.lines.map(transaction.changes),
 			gutter: marks.gutter.map(transaction.changes),
+			removed: marks.removed.map(transaction.changes),
 		};
 	},
 	provide: (field) => [
@@ -676,24 +806,26 @@ const branchChanges = StateField.define<BranchChangeMarks>({
 });
 
 function branchChangeMarks(doc: Text, { diff, language }: BranchChanges): BranchChangeMarks {
-	if (diff === null || diff.lines.length === 0) {
-		return { lines: Decoration.none, gutter: RangeSet.empty };
-	}
+	if (diff === null || diff.lines.length === 0) return NO_BRANCH_CHANGES;
 	const changed = changedLineTokens(diff, language, highlightCodeLines(doc.toString(), language));
 	const lines: Range<Decoration>[] = [];
 	const gutter: Range<GutterMarker>[] = [];
-	let removals: RemovedLine[] = [];
+	const removed: Range<RemovedRow>[] = [];
+	let removals: RemovedFileTabRow[] = [];
 	const placeRemovals = (position: number, side: -1 | 1): void => {
-		for (const widget of removals) {
+		for (const row of removals) {
+			const widget = new RemovedLine(
+				row.line,
+				changed.removed.get(row.line) ?? plainToken(row.text),
+			);
 			lines.push(Decoration.widget({ widget, block: true, side }).range(position));
+			removed.push(new RemovedRow(row, side === 1).range(position));
 		}
 		removals = [];
 	};
 	for (const row of repositoryFileTabRows(doc.lines, diff)) {
 		if (row.kind === 'removed') {
-			removals.push(
-				new RemovedLine(row.line, changed.removed.get(row.line) ?? plainToken(row.text)),
-			);
+			removals.push(row);
 			continue;
 		}
 		const line = doc.line(row.line);
@@ -716,7 +848,87 @@ function branchChangeMarks(doc: Text, { diff, language }: BranchChanges): Branch
 		}
 	}
 	placeRemovals(doc.length, 1);
-	return { lines: Decoration.set(lines, true), gutter: RangeSet.of(gutter, true) };
+	return {
+		lines: Decoration.set(lines, true),
+		gutter: RangeSet.of(gutter, true),
+		removed: RangeSet.of(removed, true),
+	};
+}
+
+function changeRows(state: EditorState): readonly RepositoryFileTabRow[] {
+	const { doc } = state;
+	const marks = state.field(branchChanges);
+	const added = new Set<number>();
+	for (const cursor = marks.gutter.iter(); cursor.value; cursor.next()) {
+		added.add(doc.lineAt(cursor.from).number);
+	}
+	const removedBefore = new Map<number, RemovedFileTabRow[]>();
+	for (const cursor = marks.removed.iter(); cursor.value; cursor.next()) {
+		const before = cursor.value.last ? doc.lines + 1 : doc.lineAt(cursor.from).number;
+		removedBefore.set(before, [...(removedBefore.get(before) ?? []), cursor.value.row]);
+	}
+	const rows: RepositoryFileTabRow[] = [];
+	for (let line = 1; line <= doc.lines + 1; line += 1) {
+		rows.push(...(removedBefore.get(line) ?? []));
+		if (line <= doc.lines) rows.push({ kind: 'line', line, added: added.has(line) });
+	}
+	return rows;
+}
+
+function markdownChanges(doc: Text, rows: readonly RepositoryFileTabRow[]): MarkdownChanges | null {
+	const before: string[] = [];
+	const pairs: { before: number | null; after: number | null }[] = [];
+	for (const row of rows) {
+		if (row.kind === 'removed') {
+			before.push(row.text);
+			pairs.push({ before: before.length, after: null });
+		} else if (row.added) pairs.push({ before: null, after: row.line });
+		else {
+			before.push(doc.line(row.line).text);
+			pairs.push({ before: before.length, after: row.line });
+		}
+	}
+	if (pairs.every((pair) => pair.before !== null && pair.after !== null)) return null;
+	return { before: before.join('\n'), rows: pairs };
+}
+
+function rawMarks(editor: EditorView): ChangeMark[] {
+	const { doc } = editor.state;
+	const marks = editor.state.field(branchChanges);
+	const offset =
+		editor.documentTop - editor.scrollDOM.getBoundingClientRect().top + editor.scrollDOM.scrollTop;
+	const found: ChangeMark[] = [];
+	const add = (change: ChangeMark['change'], block: BlockInfo): void => {
+		found.push({ change, top: offset + block.top, bottom: offset + block.bottom });
+	};
+	for (const cursor = marks.gutter.iter(); cursor.value; cursor.next()) {
+		const line = blockParts(editor.lineBlockAt(doc.lineAt(cursor.from).from));
+		const text = line.find((part) => part.type === BlockType.Text);
+		if (text) add('addition', text);
+	}
+	const seen = new Set<number>();
+	for (const cursor = marks.removed.iter(); cursor.value; cursor.next()) {
+		if (seen.has(cursor.from)) continue;
+		seen.add(cursor.from);
+		for (const part of blockParts(editor.lineBlockAt(cursor.from))) {
+			if (part.widget instanceof RemovedLine) add('deletion', part);
+		}
+	}
+	return found;
+}
+
+function blockParts(block: BlockInfo): readonly BlockInfo[] {
+	return Array.isArray(block.type) ? block.type : [block];
+}
+
+function richMarks(article: HTMLElement, prose: HTMLElement): ChangeMark[] {
+	const offset = prose.scrollTop - prose.getBoundingClientRect().top;
+	return [...article.querySelectorAll('[data-change]')].flatMap((element) => {
+		const change = element.getAttribute('data-change');
+		if (change !== 'addition' && change !== 'deletion') return [];
+		const box = element.getBoundingClientRect();
+		return [{ change, top: box.top + offset, bottom: box.bottom + offset }];
+	});
 }
 
 function firstChangePosition(state: EditorState): number | null {
@@ -942,13 +1154,6 @@ function fillCode(code: HTMLElement, tokens: readonly CodeToken[], change: Chang
 	else code.append(...tokenSpans(tokens, change));
 }
 
-function changeLabel(text: string): HTMLElement {
-	const label = document.createElement('span');
-	label.className = 'repository-file-tab__change-label';
-	label.textContent = `${text}: `;
-	return label;
-}
-
 const added = (percent: number): string =>
 	`color-mix(in srgb, var(--code-added) ${String(percent)}%, transparent)`;
 const removed = (percent: number): string =>
@@ -1049,6 +1254,60 @@ const REPOSITORY_FILE_TAB_STYLES = `
 
 [data-malini-extension][data-masked] .repository-file-tab__body {
 	visibility: hidden;
+}
+
+[data-malini-extension] .repository-file-tab__body {
+	position: relative;
+}
+
+[data-malini-extension] .repository-file-tab__map {
+	position: absolute;
+	inset-block: 0.25rem;
+	right: 0;
+	z-index: 2;
+	width: 0.875rem;
+	touch-action: none;
+}
+
+[data-malini-extension] .repository-file-tab__map[hidden] {
+	display: none;
+}
+
+[data-malini-extension] .repository-file-tab__body:has(> .repository-file-tab__map:not([hidden])) :is(.cm-scroller, .repository-file-tab__prose) {
+	scrollbar-width: none;
+}
+
+[data-malini-extension] .repository-file-tab__map-thumb {
+	position: absolute;
+	inset-inline: 0.1875rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--color-fg-default) 9%, transparent);
+}
+
+[data-malini-extension] .repository-file-tab__map:hover .repository-file-tab__map-thumb {
+	background: color-mix(in srgb, var(--color-fg-default) 15%, transparent);
+}
+
+[data-malini-extension] .repository-file-tab__map[data-dragging] .repository-file-tab__map-thumb {
+	background: color-mix(in srgb, var(--color-fg-default) 22%, transparent);
+}
+
+[data-malini-extension] .repository-file-tab__map-marks {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+[data-malini-extension] .repository-file-tab__map-mark {
+	position: absolute;
+	inset-inline: 0.25rem;
+	min-height: 3px;
+	border-radius: 1px;
+	background: var(--code-added);
+}
+
+[data-malini-extension] .repository-file-tab__map-mark[data-change='deletion'] {
+	background: var(--code-removed);
 }
 
 [data-malini-extension] .repository-file-tab__source {

@@ -308,7 +308,8 @@ When the agent changes something you can see, it captures it before and after, a
 **Wipe** drags a divider across it, **Flip** switches between the two with a click, and **Diff** paints every changed pixel pink.
 Each changed area gets a number, including the ones the agent did not mean to change; click a number to zoom into it, or pinch or Ctrl-scroll to zoom anywhere and scroll to pan, and press Escape to zoom back out.
 The expand button opens the picture you see in the gallery.
-Recordings play side by side on one timeline: click either one to play or pause both, step a frame at a time, slow them to 0.5× or 0.25×, and jump to the moment the agent marked.
+Recordings play side by side in the same player as every other recording, paused at the moment the agent marked.
+Every control and key below moves both, and the maximize button opens the pair in the gallery.
 
 ### Variants
 
@@ -320,10 +321,16 @@ Each one copies your product's look, sits in the screen around it and shows your
 Each variant is a tab under the report's frame, and the before and after sits past a divider; the variant you chose keeps its ring while you look at the evidence.
 Click a picture in the frame, or a recording's maximize button, to open it in the gallery; click a recording to play or pause it.
 A recording carries on there from the same moment, with its sound and speed, and pauses in the frame; its minimize button, or closing the gallery, hands it back where you left it.
-Point at a recording to show its controls: play or pause, scrub, change the volume from the speaker button, and slow it to 0.5× or 0.25×.
+Point at a recording to show its controls: play or pause, scrub, change the volume from the speaker button, pick a speed from 0.25× to 2×, and jump to a chapter.
+Point at the timeline to see the frame under the pointer, with its time and chapter.
+A WebVTT file beside a recording, with the same name and `.vtt`, splits its timeline into chapters, one per cue; the agent writes one for a recording longer than 20 seconds.
 Sound and speed are one setting for every recording in Malini, and they stay after a restart; a recording in a report plays silently until you touch it.
+A recording of 30 seconds or more starts where you left it, unless you stopped in its first second or last 5 seconds.
 A variant's name rises above the controls while they show, so it never covers them.
 While you hold the playhead, the recording stops on the frame under it, and it plays on when you let go.
+Hold the picture, or Space, to play at 2× until you let go; double-click it to maximize or minimize.
+Press `?` on a recording for its keys: Space or K plays, ← and → skip 5 seconds, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, or the item in the gallery, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
+Right-click a picture, a recording, either half of a before and after, or a Media file to copy its path; a picture copies as an image too.
 A variant can be a picture, a recording that plays on a loop, or an HTML page that runs live, so you can judge motion before you pick.
 A page costs frames while it runs, so only the newest report runs its page; an older one waits as a picture behind a play button until you press it.
 When the browser shows one of the report's variants, Malini puts a **Variants** strip under the page: click a variant, or step with the arrows or the ← and → keys, to flip between them in one tab.
@@ -390,7 +397,7 @@ Old turns fold. Subagents get a line each. Files show their diff
   Claude uses it for the task, and copies none of it into your code, a commit, a pull request or another service unless you ask for exactly that.
   A token or a password you give as text is a secret to Claude: it asks you to save it on a card, then uses its name.
   On a web site, Claude does not see the [personal data](/malini/docs/agent-tools.md#personal-data-the-agent-does-not-see) on the page, such as emails, phone numbers and addresses, until you show it for that site.
-- Click an image, GIF, or video in a chat to open the gallery: videos play there with the same controls, plus a frame step, which fade once the pointer rests for 2 seconds, and Space plays or pauses them; every image and video of the chat sits in its strip.
+- Click an image, GIF, or video in a chat to open the gallery: videos play there with the same controls and keys, which fade once the pointer rests for 2 seconds; ↑ and ↓ step through the column of every image and video in the chat at its right, and ← and → stay inside a video.
   Pinch or Ctrl-scroll to zoom and drag to pan, and click the picture or press Escape to close it.
   Malini keeps a copy of every image and video a chat shows, so it still opens after the agent deletes or moves the file.
 - Thinking shows inline, step by step, with a diff for every file the chat changed.

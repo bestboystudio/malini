@@ -11,9 +11,16 @@
 		context: ExtensionPanelContext;
 		workstreamId: string;
 		onerror?: ExtensionPanelHostErrorHandler;
+		onsettle?: () => void;
 	}
 
-	let { panel, context, workstreamId, onerror = () => undefined }: Props = $props();
+	let {
+		panel,
+		context,
+		workstreamId,
+		onerror = () => undefined,
+		onsettle = () => undefined,
+	}: Props = $props();
 	let target: HTMLDivElement | null = $state(null);
 	let renderRevision = 0;
 	let renderState: 'waiting' | 'rendering' | 'ready' | 'error' = $state('waiting');
@@ -55,6 +62,10 @@
 			renderState = 'waiting';
 			renderError = null;
 		};
+	});
+
+	$effect(() => {
+		if (renderState === 'ready' || renderState === 'error') onsettle();
 	});
 
 	$effect(() => () => {

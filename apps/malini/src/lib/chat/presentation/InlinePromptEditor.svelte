@@ -570,6 +570,7 @@
 	keyboardNavigation={false}
 	closeOnEscape={false}
 	restoreFocusToAnchor={false}
+	backdrop={false}
 	panelClass="pointer-events-none"
 	testId={`${testId}-chip-preview-layer`}
 	owner="prompt-chip-preview"

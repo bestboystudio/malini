@@ -371,11 +371,11 @@ pnpm test:e2e          # builds, then Playwright drives the app
 
 # Contributing
 
-Issues and pull requests are welcome.
+Found a bug or want something? [Open an issue](https://github.com/bestboyhq/malini/issues/new).
+Pull requests are open to collaborators only, so an issue is the way in.
 Malini is built in Malini.
 Read [AGENTS.md](AGENTS.md) for the layout and the conventions, and [`docs/adr`](docs/adr) for why it is built this way.
 Pull request titles follow [Conventional Commits](https://www.conventionalcommits.org), and every merged `feat`, `fix` or `perf` ships to users as an in-app update.
-Before your first pull request is merged, you sign the [Contributor License Agreement](CLA.md) by commenting on the pull request as the CLA bot asks.
 
 Malini is a sibling of [Grip](https://bestboy.dev/grip), the free and open source screen recorder, and [Tony](https://bestboy.dev/tony), free and open source dictation for the Mac.
 
@@ -391,8 +391,6 @@ Additional permission under GNU AGPL version 3 section 7: if you modify this pro
 Additional term under GNU AGPL version 3 section 7(e): the license grants no rights to the Malini and Best Boy names and logos, which [TRADEMARKS.md](TRADEMARKS.md) covers.
 
 Third-party components and their notices are listed in [NOTICE](NOTICE).
-
-Contributions require signing the [Contributor License Agreement](CLA.md); the CLA bot asks on your first pull request.
 
 Claude, Claude Code and the Claude logo are trademarks of Anthropic, PBC.
 Third-party names and logos are not covered by this license and appear only to identify those products.

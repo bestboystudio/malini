@@ -176,9 +176,7 @@
 			panels: orderedPanels,
 			hiddenPanelIds: presentedPreferences.hidden,
 			changeTotals,
-			actions: panelActions.flatMap(({ id, label, icon, count }) =>
-				count === 0 ? [] : [{ id, label, icon, count: count ?? null }],
-			),
+			actions: panelActions.map(({ id, label, icon }) => ({ id, label, icon })),
 		}),
 	);
 	const minWidth = $derived(inspectorMinWidth(orderedPanels, presentedPreferences.hidden));

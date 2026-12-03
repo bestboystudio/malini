@@ -13,7 +13,6 @@
 	import ImageCompare from './ImageCompare.svelte';
 	import ReportMedia from './ReportMedia.svelte';
 	import type { VideoHandoff } from './transcript-gallery';
-	import VideoCompare from './VideoCompare.svelte';
 	import { galleryImageId } from '$shared/markdown/workstream-images';
 	import { variantChoices } from '$shared/variants/variant-choices.store.svelte';
 
@@ -157,11 +156,14 @@
 	</Button>
 {/snippet}
 
-{#snippet framed(src: string, label: string, visible: boolean, caption?: Snippet)}
+{#snippet framed(src: string, label: string, visible: boolean, caption?: Snippet, before?: string)}
 	<div
 		class="bg-surface-root outline-border-subtle relative h-full overflow-hidden rounded-md outline-[0.5px] -outline-offset-[0.5px]"
 	>
-		<span class="block aspect-[16/10] max-h-[70vh] w-full" aria-hidden="true"></span>
+		<span
+			class={['block max-h-[70vh] w-full', before ? 'aspect-[32/10]' : 'aspect-[16/10]']}
+			aria-hidden="true"
+		></span>
 		<div class="absolute inset-0 grid place-items-center">
 			<ReportMedia
 				{src}
@@ -170,6 +172,7 @@
 				size="hero"
 				playing={visible && (running || mediaKind(src) !== 'page')}
 				{imagesrc}
+				{before}
 				{caption}
 				onplay={() => (played = true)}
 				onopen={(handoff) => onopenimage?.(galleryImageId(src), handoff)}
@@ -214,7 +217,13 @@
 						</div>
 					{:else if shot.kind === 'comparison'}
 						{#if isVideoPath(shot.comparison.after.src)}
-							<VideoCompare comparison={shot.comparison} {imagesrc} />
+							{@render framed(
+								shot.comparison.after.src,
+								shot.comparison.after.alt || shot.label,
+								shot === shown,
+								undefined,
+								shot.comparison.before.src,
+							)}
 						{:else}
 							<ImageCompare {workstreamId} comparison={shot.comparison} {imagesrc} {onopenimage} />
 						{/if}

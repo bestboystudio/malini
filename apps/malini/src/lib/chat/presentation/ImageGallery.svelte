@@ -9,9 +9,12 @@
 		previewWorkstreamImageCommand,
 	} from '$lib/chat/application/commands/preview-workstream-image.command';
 	import { releaseImagePreviewsCommand } from '$lib/chat/application/commands/release-image-previews.command';
+	import { videoChaptersHook } from '$lib/chat/application/hooks/video-chapters.hook.svelte';
+	import { videoChaptersQuery } from '$lib/chat/application/queries/video-chapters.query.svelte';
 	import { imagePreviewQuery } from '$lib/chat/application/queries/image-preview.query.svelte';
 	import { newChatRequestId } from '$lib/chat/domain/chat-request';
 	import type { ImagePreview } from '$lib/chat/domain/image-preview';
+	import { videoChaptersKey } from '$lib/chat/domain/video-playback';
 	import { Button } from '$hyper-ui/components/button';
 	import { FullPageModal } from '$hyper-ui/components/full-page-modal';
 	import { IconButton } from '$hyper-ui/components/icon-button';
@@ -20,6 +23,7 @@
 	import { announceExclusiveOverlayOpen } from '$hyper-ui/overlay';
 	import type { GalleryImage, VideoHandoff } from './transcript-gallery';
 	import { motionMs } from '$shared/motion/arrival-motion';
+	import { rowWindow } from '$shared/performance/row-window';
 	import VideoPlayer from './VideoPlayer.svelte';
 
 	interface Props {
@@ -44,6 +48,7 @@
 	const MAX_ZOOM = 8;
 	const ZOOM_STEP = 1.5;
 	const DRAG_SLOP_PX = 3;
+	const THUMB_ROW_PX = 64;
 	const CENTER: Point = { x: 0, y: 0 };
 
 	let { workstreamId, images, startId, handoff, onclose }: Props = $props();
@@ -69,13 +74,30 @@
 	let player: VideoPlayer | undefined = $state();
 	let stripPlaced = false;
 	let stripShown = $state(false);
+	let stripTop = $state(0);
+	let innerHeight = $state(0);
 	const previews = $derived(imagePreviewQuery.owned(owner));
 	const image = $derived(images[index] ?? null);
 	const preview = $derived(image === null ? null : previewOf(image));
 	const browsable = $derived(images.length > 1);
+	const thumbRows = $derived(rowWindow(images.length, stripTop, innerHeight, THUMB_ROW_PX));
+	const thumbnails = $derived(images.slice(thumbRows.start, thumbRows.end));
 	const zoomable = $derived(preview?.status === 'ready' && image?.media === 'image');
 	const zoomed = $derived(zoom > 1);
 	const zoomLabel = $derived(zoomed ? `${Number(zoom.toFixed(1))}×` : 'Fit');
+	const videoPath = $derived(
+		image?.media === 'video' && image.kind === 'workstream' ? image.id : null,
+	);
+	const chapters = $derived(
+		videoPath === null
+			? []
+			: (videoChaptersQuery.data[videoChaptersKey(workstreamId, videoPath)] ?? []),
+	);
+
+	videoChaptersHook(
+		() => workstreamId,
+		() => videoPath,
+	);
 	const travel = $derived(prefersReducedMotion.current ? 0 : 1);
 	const slideDistance = $derived(40 * travel);
 	const opener =
@@ -85,12 +107,6 @@
 
 	onMount(() => {
 		announceExclusiveOverlayOpen();
-		// ponytail: reads every image of the chat at open for the thumbnail strip; load on scroll if chats grow to hundreds of images
-		for (let step = 0; step < images.length; step++) {
-			const target = images[(index + step) % images.length];
-			if (target?.kind !== 'workstream') continue;
-			previewWorkstreamImageCommand({ owner, workstreamId, path: target.id });
-		}
 		const stopWheel = on(window, 'wheel', onWheel, { passive: false });
 		let frame = requestAnimationFrame(() => {
 			frame = requestAnimationFrame(() => (stripShown = true));
@@ -103,10 +119,19 @@
 	});
 
 	$effect(() => {
-		const thumbnail = strip?.children[index];
-		if (!strip || !(thumbnail instanceof HTMLElement)) return;
+		const before = images.find(({ id }) => id === image?.before);
+		const paths = [image, before, ...thumbnails].flatMap((target) =>
+			target?.kind === 'workstream' ? [target.id] : [],
+		);
+		untrack(() => {
+			for (const path of paths) previewWorkstreamImageCommand({ owner, workstreamId, path });
+		});
+	});
+
+	$effect(() => {
+		if (!strip) return;
 		strip.scrollTo({
-			left: thumbnail.offsetLeft - (strip.clientWidth - thumbnail.offsetWidth) / 2,
+			top: (index + 0.5) * THUMB_ROW_PX - strip.clientHeight / 2,
 			behavior: stripPlaced && !prefersReducedMotion.current ? 'smooth' : 'instant',
 		});
 		stripPlaced = true;
@@ -126,11 +151,11 @@
 		};
 	}
 
-	function slideIn(_node: Element, { x }: { x: number }): TransitionConfig {
+	function slideIn(_node: Element, { y }: { y: number }): TransitionConfig {
 		return {
 			duration: motionMs(200),
 			easing: quintOut,
-			css: (_t, u) => `transform: translateX(${x * u}px);`,
+			css: (_t, u) => `transform: translateY(${y * u}px);`,
 		};
 	}
 
@@ -143,6 +168,18 @@
 	function explainUnavailable(target: GalleryImage): void {
 		if (target.kind !== 'workstream') return;
 		explainUnavailableImageCommand({ owner, workstreamId, path: target.id });
+	}
+
+	function beforeOf(
+		target: GalleryImage,
+	): Readonly<{ src: string | null; path: string | null }> | undefined {
+		const before = images.find(({ id }) => id === target.before);
+		if (!before) return undefined;
+		const shown = previewOf(before);
+		return {
+			src: shown?.status === 'ready' ? shown.src : null,
+			path: before.kind === 'workstream' ? before.id : null,
+		};
 	}
 
 	function previewOf(target: GalleryImage): ImagePreview | null {
@@ -236,13 +273,11 @@
 	}
 
 	function onKeydown(event: KeyboardEvent): void {
+		if (image?.media === 'video') player?.keydown(event);
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (event.target instanceof HTMLInputElement) return;
-		if (event.key === ' ' && image?.media === 'video') {
-			if (event.target instanceof HTMLButtonElement) return;
-			player?.toggle();
-		} else if (event.key === 'ArrowRight' && browsable) show(index + 1, 1);
-		else if (event.key === 'ArrowLeft' && browsable) show(index - 1, -1);
+		if (event.key === 'ArrowDown' && browsable) show(index + 1, 1);
+		else if (event.key === 'ArrowUp' && browsable) show(index - 1, -1);
 		else if ((event.key === '+' || event.key === '=') && zoomable) glideTo(zoom * ZOOM_STEP);
 		else if (event.key === '-' && zoomable) glideTo(zoom / ZOOM_STEP);
 		else if (event.key === '0' && zoomable) glideTo(1);
@@ -251,28 +286,71 @@
 	}
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window bind:innerHeight onkeydown={onKeydown} onkeyup={(event) => player?.keyup(event)} />
 
-{#snippet arrow(label: string, glyph: 'chevron-left' | 'chevron-right', towards: number)}
-	<Tooltip content={label} placement={towards < 0 ? 'right' : 'left'}>
+{#snippet arrow(label: string, shortcut: '↑' | '↓', towards: 1 | -1)}
+	<Tooltip content={`${label} (${shortcut})`} placement="left">
 		<Button
 			bare
 			ariaLabel={label}
-			class="fcc pointer-events-auto h-24 w-14 rounded-md text-white/60 ring-white transition-[color] hover:text-white focus-visible:text-white focus-visible:ring-2"
+			class="fcc pointer-events-auto h-8 w-14 shrink-0 rounded-md text-white/60 ring-white transition-[color] hover:text-white focus-visible:text-white focus-visible:ring-2"
 			onclick={() => show(index + towards, towards)}
 		>
-			<Icon name={glyph} size={40} />
+			<Icon name="chevron-down" size={24} class={towards < 0 ? 'rotate-180' : ''} />
 		</Button>
 	</Tooltip>
+{/snippet}
+
+{#snippet thumb(thumbnail: GalleryImage, at: number)}
+	{@const thumbnailPreview = previewOf(thumbnail)}
+	<div class="flex h-16 items-center px-0.5">
+		<Button
+			bare
+			ariaLabel={`Show ${thumbnail.media} ${thumbnail.name}`}
+			ariaCurrent={at === index ? 'true' : 'false'}
+			data-workstream-image={thumbnail.kind === 'workstream' ? thumbnail.id : undefined}
+			class="border-surface-elevated-border bg-surface-elevated fcc relative size-14 overflow-hidden rounded-md border-[0.5px] opacity-50 ring-white hover:opacity-100 focus-visible:ring-2 aria-[current=true]:opacity-100 aria-[current=true]:ring-2"
+			onclick={() => show(at, Math.sign(at - index))}
+		>
+			{#if thumbnail.media === 'video' && thumbnailPreview?.status === 'ready'}
+				<video
+					src={thumbnailPreview.src}
+					class="size-full object-cover"
+					preload="metadata"
+					muted
+					playsinline
+					aria-hidden="true"
+					onerror={() => explainUnavailable(thumbnail)}
+				></video>
+				<span
+					class="border-surface-elevated-border bg-surface-elevated/80 text-fg-default fcc absolute size-6 rounded-full border-[0.5px]"
+				>
+					<Icon name="play" size={12} />
+				</span>
+			{:else if thumbnailPreview?.status === 'ready'}
+				<img
+					src={thumbnailPreview.src}
+					alt=""
+					class="size-full object-cover"
+					loading="lazy"
+					decoding="async"
+					fetchpriority="low"
+					onerror={() => explainUnavailable(thumbnail)}
+				/>
+			{:else if thumbnailPreview?.status === 'unavailable'}
+				<Icon name="alert" size={16} class="text-fg-tertiary" />
+			{:else}
+				<BusyIcon size={14} />
+			{/if}
+		</Button>
+	</div>
 {/snippet}
 
 <FullPageModal bind:this={modal} open onclose={close} ariaLabel="Image gallery">
 	<div class="flex h-full w-full flex-col items-center gap-3 pt-14" data-testid="image-gallery">
 		<div class="flex min-h-0 w-full flex-1 items-center gap-4">
 			{#if browsable}
-				<div in:fly|global={{ x: -8 * travel, duration: motionMs(200), easing: quintOut }}>
-					{@render arrow('Previous image', 'chevron-left', -1)}
-				</div>
+				<div class="w-16 shrink-0"></div>
 			{/if}
 
 			<div
@@ -281,19 +359,26 @@
 				in:grow|global
 			>
 				{#key image?.id}
-					<div class="absolute inset-0" in:slideIn={{ x: direction * slideDistance }}>
+					<div class="absolute inset-0" in:slideIn={{ y: direction * slideDistance }}>
 						{#if image?.media === 'video' && preview?.status === 'ready'}
 							{@const start = image.id === startId ? handoff?.playback : undefined}
-							<div class="absolute inset-0" in:fade={{ duration: motionMs(150) }}>
+							<div
+								class="absolute inset-0"
+								data-workstream-image={image.kind === 'workstream' ? image.id : undefined}
+								in:fade={{ duration: motionMs(150) }}
+							>
 								<VideoPlayer
 									bind:this={player}
 									src={preview.src}
 									label={image.name}
 									autoplay={start?.playing ?? !prefersReducedMotion.current}
 									{start}
+									{chapters}
+									before={beforeOf(image)}
 									audible
 									autohide
 									onclose={() => modal?.close()}
+									onbrowse={browsable ? (by) => show(index + by, by) : undefined}
 									onerror={() => explainUnavailable(image)}
 								/>
 							</div>
@@ -339,8 +424,32 @@
 			</div>
 
 			{#if browsable}
-				<div in:fly|global={{ x: 8 * travel, duration: motionMs(200), easing: quintOut }}>
-					{@render arrow('Next image', 'chevron-right', 1)}
+				<div class="flex w-16 shrink-0 flex-col justify-center self-stretch">
+					{#if stripShown}
+						<div
+							class="flex min-h-0 flex-col items-center gap-1"
+							in:fly|global={{ x: 8 * travel, duration: motionMs(200), easing: quintOut }}
+						>
+							{@render arrow('Previous image', '↑', -1)}
+							<div
+								bind:this={strip}
+								class="pointer-events-auto min-h-0 overflow-x-hidden overflow-y-auto px-0.5"
+								aria-label="All images"
+								role="group"
+								onscroll={(event) => (stripTop = event.currentTarget.scrollTop)}
+							>
+								<div
+									style:height="{images.length * THUMB_ROW_PX}px"
+									style:padding-top="{thumbRows.start * THUMB_ROW_PX}px"
+								>
+									{#each thumbnails as thumbnail, offset (thumbnail.id)}
+										{@render thumb(thumbnail, thumbRows.start + offset)}
+									{/each}
+								</div>
+							</div>
+							{@render arrow('Next image', '↓', 1)}
+						</div>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -397,63 +506,6 @@
 						</IconButton>
 					</Tooltip>
 				</div>
-			</div>
-		{/if}
-
-		{#if browsable && stripShown}
-			<div
-				bind:this={strip}
-				class="pointer-events-auto relative flex max-w-full shrink-0 gap-1 overflow-x-auto overflow-y-hidden p-0.5"
-				aria-label="All images"
-				role="group"
-				in:fly|global={{ y: 8 * travel, duration: motionMs(200), easing: quintOut }}
-			>
-				{#each images as thumbnail, at (thumbnail.id)}
-					{@const thumbnailPreview = previewOf(thumbnail)}
-					<div
-						class="shrink-0 p-0.5 [contain-intrinsic-size:auto_3.75rem] [content-visibility:auto]"
-					>
-						<Button
-							bare
-							ariaLabel={`Show ${thumbnail.media} ${thumbnail.name}`}
-							ariaCurrent={at === index ? 'true' : 'false'}
-							class="border-surface-elevated-border bg-surface-elevated fcc relative size-14 overflow-hidden rounded-md border-[0.5px] opacity-50 ring-white hover:opacity-100 focus-visible:ring-2 aria-[current=true]:opacity-100 aria-[current=true]:ring-2"
-							onclick={() => show(at, Math.sign(at - index))}
-						>
-							{#if thumbnail.media === 'video' && thumbnailPreview?.status === 'ready'}
-								<video
-									src={thumbnailPreview.src}
-									class="size-full object-cover"
-									preload="metadata"
-									muted
-									playsinline
-									aria-hidden="true"
-									onerror={() => explainUnavailable(thumbnail)}
-								></video>
-								<span
-									class="border-surface-elevated-border bg-surface-elevated/80 text-fg-default fcc absolute size-6 rounded-full border-[0.5px]"
-								>
-									<Icon name="play" size={12} />
-								</span>
-							{:else if thumbnailPreview?.status === 'ready'}
-								<img
-									src={thumbnailPreview.src}
-									alt=""
-									class="size-full object-cover"
-									loading="lazy"
-									decoding="async"
-									fetchpriority="low"
-									onerror={() => explainUnavailable(thumbnail)}
-									data-workstream-image={thumbnail.kind === 'workstream' ? thumbnail.id : undefined}
-								/>
-							{:else if thumbnailPreview?.status === 'unavailable'}
-								<Icon name="alert" size={16} class="text-fg-tertiary" />
-							{:else}
-								<BusyIcon size={14} />
-							{/if}
-						</Button>
-					</div>
-				{/each}
 			</div>
 		{/if}
 	</div>
