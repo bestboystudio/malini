@@ -38,6 +38,7 @@ const LLMS: Link = { title: 'llms.txt', href: resolve('/llms.txt'), reload: true
 const LLMS_FULL: Link = { title: 'llms-full.txt', href: resolve('/llms-full.txt'), reload: true };
 const MARKDOWN: Link = { title: 'Docs as markdown', href: `${docHref('/docs')}.md`, reload: true };
 
+const CHANGELOG: Link = { title: 'Changelog', href: resolve('/changelog') };
 const RELEASES: Link = { title: 'Releases', href: `${GITHUB_URL}/releases` };
 const DECISIONS: Link = { title: 'Decisions', href: `${GITHUB_URL}/tree/main/docs/adr` };
 const ISSUES: Link = { title: 'Issues', href: `${GITHUB_URL}/issues` };
@@ -148,7 +149,7 @@ export const MENUS: readonly Menu[] = [
 					{ ...MARKDOWN, line: 'Add .md to any docs page' },
 				],
 			},
-			{ label: 'Project', plain: true, links: [RELEASES, DECISIONS, ISSUES] },
+			{ label: 'Project', plain: true, links: [CHANGELOG, RELEASES, DECISIONS, ISSUES] },
 		],
 	},
 ];
@@ -185,6 +186,7 @@ export const SITEMAP: readonly Readonly<{ label: string; links: readonly Link[] 
 		label: 'Project',
 		links: [
 			{ title: 'Source code', href: GITHUB_URL },
+			CHANGELOG,
 			RELEASES,
 			DECISIONS,
 			ISSUES,

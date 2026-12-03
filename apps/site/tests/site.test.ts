@@ -20,7 +20,7 @@ function markdownFiles(dir: string): string[] {
 const docPaths = markdownFiles(content).map(
 	(file) => `/docs/${file.replace(/\.md$/u, '')}`.replace(/\/index$/u, '') || '/docs',
 );
-const htmlPaths = ['', ...docPaths];
+const htmlPaths = ['', '/changelog', ...docPaths];
 
 function read(path: string): string {
 	return readFileSync(join(build, path), 'utf8');

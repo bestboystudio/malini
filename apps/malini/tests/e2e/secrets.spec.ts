@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { SavedSecret } from '../../src/contract/secrets';
 import {
 	captureFlow,
@@ -12,7 +12,7 @@ import {
 	invoke,
 	launchMalini,
 	listEvents,
-	openSettingsSection,
+	openTools,
 	openWorkstream,
 	seedWorkstream,
 	sendPrompt,
@@ -52,12 +52,9 @@ async function pasteInto(page: Page, selector: string, text: string): Promise<vo
 	})()`);
 }
 
-async function openSecretsSettings(page: Page): Promise<void> {
+async function openSecretsPage(page: Page): Promise<Locator> {
 	await page.reload();
-	await openSettingsSection(page, 'Secrets');
-	await expect(page.getByRole('heading', { name: 'Secrets', level: 2 })).toBeVisible({
-		timeout: 20_000,
-	});
+	return openTools(page, 'Secrets');
 }
 
 test('an agent asks for secrets on a card in the chat, the user saves one, and only its name reaches the agent and the transcript', async () => {
@@ -122,9 +119,8 @@ test('an agent asks for secrets on a card in the chat, the user saves one, and o
 		await page.mouse.move(0, 0);
 		await captureFlow(app, 'secrets-2-agent-told');
 
-		await openSecretsSettings(page);
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		const row = settings.getByRole('listitem').filter({ hasText: 'STRIPE_KEY' });
+		const tools = await openSecretsPage(page);
+		const row = tools.getByRole('listitem').filter({ hasText: 'STRIPE_KEY' });
 		await expect(row).toBeVisible();
 		await page.mouse.move(0, 0);
 		await captureFlow(app, 'secrets-3-settings');
@@ -134,11 +130,11 @@ test('an agent asks for secrets on a card in the chat, the user saves one, and o
 		await expect
 			.poll(async () => (await invoke<SavedSecret[]>(page, 'secrets.list', undefined)).length)
 			.toBe(1);
-		await expect(settings.getByLabel('New value for STRIPE_KEY')).toBeHidden({ timeout: 20_000 });
+		await expect(tools.getByLabel('New value for STRIPE_KEY')).toBeHidden({ timeout: 20_000 });
 		expect(JSON.stringify(await invoke(page, 'secrets.list', undefined))).not.toContain(REPLACED);
 
-		await settings.getByRole('button', { name: 'Delete STRIPE_KEY' }).click();
-		await expect(settings.getByText('Nothing yet. When an agent asks for a secret')).toBeVisible({
+		await tools.getByRole('button', { name: 'Delete STRIPE_KEY' }).click();
+		await expect(tools.getByText('Nothing yet. When an agent asks for a secret')).toBeVisible({
 			timeout: 20_000,
 		});
 		expect(await invoke(page, 'secrets.list', undefined)).toEqual([]);

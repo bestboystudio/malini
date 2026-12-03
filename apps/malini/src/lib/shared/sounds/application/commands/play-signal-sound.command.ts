@@ -1,6 +1,6 @@
 import { toast } from '$hyper-ui/components/toast';
 import { goto } from '$shared/router/navigation';
-import { SOUND_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+import { LOOK_SETTINGS_HREF } from '$shared/router/routes-hrefs';
 import { playableSound, type SoundSignal } from '$shared/sounds/domain/sounds';
 import { soundsService } from '$shared/sounds/infrastructure/services/sounds.service';
 import { soundsStore } from '$shared/sounds/infrastructure/stores/sounds.store.svelte';
@@ -30,7 +30,7 @@ function noteSounds(sound: string): void {
 		ttlMs: NOTE_MS,
 		actions: [
 			{ label: 'Play again', keepOpen: true, onclick: () => playSoundCommand(sound) },
-			{ label: 'Change', onclick: () => void goto(SOUND_SETTINGS_HREF) },
+			{ label: 'Change', onclick: () => void goto(LOOK_SETTINGS_HREF) },
 		],
 	});
 	void soundsService.note().catch((error: unknown) => {

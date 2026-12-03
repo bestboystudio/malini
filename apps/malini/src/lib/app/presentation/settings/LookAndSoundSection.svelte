@@ -25,6 +25,7 @@
 	import Levers from '../appearance/Levers.svelte';
 	import LookHistory from '../appearance/LookHistory.svelte';
 	import TintWheel from '../appearance/TintWheel.svelte';
+	import { SoundChoices } from '$shared/sounds/sounds.api';
 	import ChoiceSwitch from './ChoiceSwitch.svelte';
 	import SettingsSection from './SettingsSection.svelte';
 
@@ -61,22 +62,7 @@
 	}
 </script>
 
-<SettingsSection
-	title="Appearance"
-	description="Tune the greys Malini is made of. Every gauge drives the same values, so moving one moves the rest."
->
-	{#snippet actions()}
-		<Button
-			variant="secondary"
-			size="md"
-			radius="full"
-			bordered
-			onclick={() => tune('reset', DEFAULT_APPEARANCE)}
-		>
-			Reset to default
-		</Button>
-	{/snippet}
-
+<SettingsSection title="Look & sound" description="How Malini looks and what it plays.">
 	<Well title="Theme" note={themeMode === 'system' ? theme : undefined}>
 		{#snippet trailing()}
 			<ChoiceSwitch
@@ -101,7 +87,16 @@
 		{/snippet}
 	</Well>
 
-	<Well title="Gauges">
+	<Well title="Sounds">
+		<SoundChoices class="bg-surface-50 rounded-xl" />
+	</Well>
+
+	<Well title="Gauges" note="each moves the rest">
+		{#snippet trailing()}
+			<Button variant="ghost" size="sm" onclick={() => tune('reset', DEFAULT_APPEARANCE)}>
+				Reset greys
+			</Button>
+		{/snippet}
 		<div class="grid grid-cols-[repeat(2,minmax(min-content,1fr))] gap-1.5">
 			<TintWheel
 				{appearance}

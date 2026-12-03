@@ -5,13 +5,13 @@ description: Malini's own marketplace on bestboy.dev. Extensions add MCP servers
 
 ## Find and install extensions
 
-Open Settings, **Extensions**, right below MCP servers.
+Open **Tools**, the puzzle piece in the top bar, then **Marketplace**, right below MCP servers.
 It is one list: what you installed on top, each with a switch, and every other extension in the marketplace on bestboy.dev below, each with **Install**.
 **Install** puts an extension in every chat from that chat's next prompt.
 Click an extension to open it in place: its README, the MCP servers and skills it adds, the hosts it connects to, who published it, and its repository.
 
 An extension adds remote MCP servers and skills, so nothing it adds runs on your Mac.
-An extension's servers show under Settings, MCP servers beside your own, and one that needs a sign-in gets **Sign in** there.
+An extension's servers show under Tools, MCP servers beside your own, and one that needs a sign-in gets **Sign in** there.
 Malini keeps extensions in its own folder and hands them to every agent session itself, never through `claude plugin install` or `~/.claude`, so the Claude Code plugins you installed yourself keep working as they are.
 
 ## Turn off, uninstall and update
@@ -19,7 +19,7 @@ Malini keeps extensions in its own folder and hands them to every agent session 
 An installed extension's switch turns it off in every chat from the next prompt, and **Uninstall**, in the open extension, removes it.
 An agent gets at most 50 extensions at once.
 
-Malini checks the marketplace each time Settings, Extensions opens, and at start and every hour while anything is installed.
+Malini checks the marketplace each time Tools, Marketplace opens, and at start and every hour while anything is installed.
 A newer version that connects to no new host installs itself.
 One that connects to a new host waits: the extension names that host and asks you to **Allow** it.
 If a publisher withdraws the version you have, Malini turns it off within the hour and says so under the extension.
@@ -29,9 +29,9 @@ A fix the publisher ships after that installs the same way and stays off until y
 
 1. Put a `malini.json` at the root of a repository you have in Malini, and your skills in `skills/<name>/SKILL.md`.
 2. Commit them: Malini publishes what is committed in `malini.json`, `README.md`, `LICENSE` and `skills/`, and refuses while any of them has uncommitted changes.
-3. Open Settings, **Profile**.
+3. Open **Profile** from your name at the bottom of the sidebar.
    **Extensions you publish** lists that repository.
-   Sign in to Bestboy at the top of Profile, claim a handle if you have none, and press **Publish**.
+   Sign in to Bestboy in Settings, **Accounts**, claim a handle if you have none, and press **Publish**.
 
 ```json
 {
@@ -59,7 +59,7 @@ Commands, agents, hooks and local servers do not carry over.
 
 ## What reaches bestboy.dev
 
-Malini reads the marketplace without signing in, and only while Extensions or Profile is open in Settings, or something is installed: the list, an extension's README, and the packages you install.
+Malini reads the marketplace without signing in, and only while Tools, Marketplace or Profile is open, or something is installed: the list, an extension's README, and the packages you install.
 Profile reads it only when one of your repositories has a `malini.json`.
 Publishing sends the package with your Bestboy token.
 Nothing else about you, your repositories or your chats goes up.

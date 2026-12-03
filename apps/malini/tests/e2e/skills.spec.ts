@@ -10,14 +10,14 @@ import {
 	launchMalini,
 	openAutomation,
 	openAutomations,
-	openSettingsFromMenu,
+	openTools,
 	openWorkstream,
 	seedWorkstream,
 	sendPrompt,
 	temporaryRoot,
 } from './harness';
 
-test('Settings ranks skills by use and turns a skill and a plugin off in Claude Code settings', async () => {
+test('Tools ranks skills by use and turns a skill and a plugin off in Claude Code settings', async () => {
 	test.setTimeout(120_000);
 	const root = temporaryRoot();
 	const home = join(root, 'home');
@@ -48,11 +48,7 @@ test('Settings ranks skills by use and turns a skill and a plugin off in Claude 
 		await sendPrompt(page, 'WHICH_SKILLS');
 		await expect(page.getByText('Skills: all')).toBeVisible({ timeout: 30_000 });
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Skills' })
-			.click();
+		await openTools(page);
 		const ranked = page.getByRole('list', { name: 'Skills by use' });
 		await expect(ranked.getByRole('heading', { level: 4 })).toHaveText([
 			'adr',

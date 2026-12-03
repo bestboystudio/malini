@@ -11,6 +11,7 @@ A download that makes no progress for 5 minutes stops, and the next check starts
 The bottom of the sidebar is the one place that shows update status, and Malini never opens a dialog about an update.
 Once an update is ready, **Restart to update** there installs the newest release right away.
 Hover it for what changed since the version you run: every release you missed, up to the last ten, newest first, with its new features, fixes and speedups from the release notes.
+The [changelog](/malini/changelog) lists every release the same way, grouped by day, and **Changelog** in **Help and feedback** opens it.
 Chats that were running carry on after the restart.
 **Check for Updates…** in the app menu checks now, and the sidebar shows it checking, downloading, up to date, or failed with **Retry**, opening the sidebar if you had hidden it.
 
@@ -21,12 +22,12 @@ Malini is in beta, and **Help and feedback** at the bottom of the sidebar shows 
 ## Claude Code
 
 Malini keeps Claude Code current too.
-On launch, every six hours, and when you open the model picker or Settings, Providers, it runs `claude update`, whatever your `autoUpdates` setting says.
+On launch, every six hours, and when you open the model picker or Settings, Accounts, it runs `claude update`, whatever your `autoUpdates` setting says.
 The picker checks at most once every five minutes, and lists a new model as soon as the update lands, even while it is open.
 A chat keeps the Claude Code it started with until its next prompt, then restarts on the new version and resumes the same conversation.
 When Homebrew, winget, apk or mise manages Claude Code, Malini runs that package manager's upgrade itself.
 When npm cannot write its global folder, Malini runs `claude install`, which moves Claude Code to its own native install.
-When that fails too, the model picker shows **Claude Code 2.1.311 is out**, and the row opens Settings, Providers, where **Try again** runs the update again.
+When that fails too, the model picker shows **Claude Code 2.1.311 is out**, and the row opens Settings, Accounts, where **Try again** runs the update again.
 To stop it, start Malini with `MALINI_CLAUDE_UPDATES=off`.
 
 ## Compatibility

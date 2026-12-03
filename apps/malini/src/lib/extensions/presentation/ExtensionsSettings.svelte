@@ -6,7 +6,7 @@
 	import { Well } from '$hyper-ui/components/well';
 	import { Icon } from '$hyper-ui/icons';
 	import StateBlock from '$shared/errors/StateBlock.svelte';
-	import { PROFILE_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { PROFILE_HREF } from '$shared/router/routes-hrefs';
 	import { entryMatches } from '../domain/extension-entry';
 	import { loadMarketplaceCommand } from '../application/commands/load-marketplace.command';
 	import { followMarketplaceHook } from '../application/hooks/follow-marketplace.hook';
@@ -114,7 +114,7 @@
 	<p class="text-fg-tertiary px-3 pt-1 text-xs">
 		Made one?
 		<a
-			href={PROFILE_SETTINGS_HREF}
+			href={PROFILE_HREF}
 			class="text-fg-secondary hover:text-fg-default underline underline-offset-2"
 		>
 			Publish it from Profile

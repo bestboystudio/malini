@@ -24,7 +24,7 @@
 	} from '$shared/providers/domain/model-catalog';
 	import type { ClaudeCodeFailedUpdate } from '$contract/agent';
 	import { goto } from '$shared/router/navigation';
-	import { PROVIDER_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { ACCOUNT_SETTINGS_HREF } from '$shared/router/routes-hrefs';
 	import { usesSubscription } from '$shared/providers/domain/claude-code-status';
 	import {
 		CLAUDE_PROVIDER_ID,
@@ -434,7 +434,7 @@
 						class="gap-2.5 py-2"
 						data-testid="chat-model-claude-update"
 						onmouseenter={closeFlyout}
-						onSelect={() => void goto(PROVIDER_SETTINGS_HREF)}
+						onSelect={() => void goto(ACCOUNT_SETTINGS_HREF)}
 					>
 						<span class="flex min-w-0 flex-1 flex-col">
 							<span class="truncate text-[13px] leading-5">{failedUpdateLabel(failedUpdate)}</span>

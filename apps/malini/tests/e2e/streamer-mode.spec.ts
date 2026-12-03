@@ -31,36 +31,36 @@ test('streamer mode masks personal data on demand, and by itself while a streami
 			.locator('[aria-current="true"]');
 		const reveal = signedIn.getByRole('button', { name: 'Reveal email address' });
 
-		await openSettingsSection(page, 'Privacy');
+		await openSettingsSection(page, 'This Mac');
 		await expect(streamerMode.getByRole('button', { name: 'Auto' })).toHaveAttribute(
 			'aria-pressed',
 			'true',
 		);
 		await streamerMode.getByRole('button', { name: 'Off' }).click();
-		await openSettingsSection(page, 'Providers');
+		await openSettingsSection(page, 'Accounts');
 		await expect(signedIn).toContainText('e2e@example.com');
 		await expect(reveal).toHaveCount(0);
 
 		streamingApp = launchStandInObs(app.root);
-		await openSettingsSection(page, 'Privacy');
+		await openSettingsSection(page, 'This Mac');
 		await streamerMode.getByRole('button', { name: 'Auto' }).click();
 		await expect(page.getByTestId('streamer-mode-detected')).toBeVisible({
 			timeout: DETECTION_TIMEOUT_MS,
 		});
 		await captureFlow(app, 'streamer-mode-auto-detected');
-		await openSettingsSection(page, 'Providers');
+		await openSettingsSection(page, 'Accounts');
 		await expect(reveal).toBeVisible();
 
-		await openSettingsSection(page, 'Privacy');
+		await openSettingsSection(page, 'This Mac');
 		await streamerMode.getByRole('button', { name: 'On' }).click();
-		await openSettingsSection(page, 'Providers');
+		await openSettingsSection(page, 'Accounts');
 		await page.reload();
 		await expect(reveal).toBeVisible();
 		await reveal.click();
 		await expect(reveal).toHaveCount(0);
 		await expect(signedIn).toContainText('e2e@example.com');
 
-		await openSettingsSection(page, 'Privacy');
+		await openSettingsSection(page, 'This Mac');
 		await streamerMode.getByRole('button', { name: 'Off' }).click();
 		await expect(page.getByTestId('streamer-mode-detected')).toHaveCount(0);
 		expectCleanConsole(app);
@@ -77,7 +77,7 @@ test('streamer mode hides the home folder in a typed path until the field is foc
 		const { page } = app;
 		const source = await createSourceRepo(app.root);
 		await seedWorkstream(page, source, 'e2e-streamer-field-ws', 'Streamer field');
-		await openSettingsSection(page, 'Privacy');
+		await openSettingsSection(page, 'This Mac');
 		await page
 			.getByRole('group', { name: 'Streamer mode' })
 			.getByRole('button', { name: 'On' })
@@ -128,7 +128,7 @@ test('streamer mode masks an email and a home folder with asterisks, in the comp
 		const { page } = app;
 		const source = await createSourceRepo(app.root);
 		const { workstreamId } = await seedWorkstream(page, source, 'e2e-streamer-mask', 'Masked');
-		await openSettingsSection(page, 'Privacy');
+		await openSettingsSection(page, 'This Mac');
 		await page
 			.getByRole('group', { name: 'Streamer mode' })
 			.getByRole('button', { name: 'On' })
@@ -152,7 +152,7 @@ test('streamer mode masks an email and a home folder with asterisks, in the comp
 			{ useInnerText: true },
 		);
 
-		await openSettingsSection(page, 'Providers');
+		await openSettingsSection(page, 'Accounts');
 		const signedIn = page
 			.getByTestId('claude-code-setup')
 			.getByRole('list', { name: 'Claude accounts' })

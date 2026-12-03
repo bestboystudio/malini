@@ -13,11 +13,11 @@ import {
 	openSettingsFromMenu,
 } from './harness';
 
-async function openStorageSettings(page: Page) {
+async function openThisMacSettings(page: Page) {
 	await openSettingsFromMenu(page);
 	await page
 		.getByRole('navigation', { name: 'Settings' })
-		.getByRole('link', { name: 'Storage' })
+		.getByRole('link', { name: 'This Mac' })
 		.click();
 	return page.getByRole('dialog', { name: 'Settings' });
 }
@@ -36,7 +36,7 @@ test('a checkouts folder chosen in Settings takes every checkout along at the ne
 			dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
 		}, chosen);
 
-		const settings = await openStorageSettings(page);
+		const settings = await openThisMacSettings(page);
 		await expect(settings.getByText(join(first.userDataDir, 'checkouts'))).toBeVisible();
 		await settings.getByRole('button', { name: 'Change…' }).click();
 
@@ -62,7 +62,7 @@ test('a checkouts folder chosen in Settings takes every checkout along at the ne
 		appendFileSync(join(moved, 'seed.txt'), 'moved along\n');
 		await expect(totals).toHaveAccessibleName('1 additions, 0 deletions', { timeout: 20_000 });
 
-		const settings = await openStorageSettings(page);
+		const settings = await openThisMacSettings(page);
 		await expect(settings.getByText(chosen, { exact: true })).toBeVisible();
 		await expect(settings.getByText(/^Moves to /u)).toBeHidden();
 		await captureFlow(app, 'checkouts-folder');

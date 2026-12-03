@@ -41,7 +41,7 @@ async function sidebarDensity(page: Page, density: 'Comfortable' | 'Compact') {
 	await openSettingsFromMenu(page);
 	await page
 		.getByRole('navigation', { name: 'Settings' })
-		.getByRole('link', { name: 'Appearance' })
+		.getByRole('link', { name: 'Look & sound' })
 		.click();
 	return page.getByRole('group', { name: 'Sidebar density' }).getByRole('button', {
 		name: density,

@@ -887,7 +887,7 @@ type RunTarget = Pick<AutomationRunRecord, 'workstreamId' | 'repositoryId'>;
 async function brainTarget(brainWorkstream: () => Promise<string | null>): Promise<RunTarget> {
 	const workstreamId = await brainWorkstream();
 	if (workstreamId === null) {
-		throw new AutomationError('not-found', 'Set up the brain first in Settings, Brain.');
+		throw new AutomationError('not-found', 'Set up the brain first in Brain, Settings.');
 	}
 	return { workstreamId, repositoryId: null };
 }

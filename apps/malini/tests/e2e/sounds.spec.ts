@@ -28,13 +28,13 @@ async function openSoundSettings(app: LaunchedApp): Promise<void> {
 	const { page } = app;
 	await seedWorkstream(page, await createSourceRepo(app.root), 'e2e-sounds-ws', 'Sounds');
 	await page.evaluate(() => {
-		location.hash = '#/settings/sounds';
+		location.hash = '#/settings/look-and-sound';
 	});
 	await page.reload();
 	await expect(
 		page
 			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Sounds', exact: true }),
+			.getByRole('link', { name: 'Look & sound', exact: true }),
 	).toHaveAttribute('aria-current', 'page');
 }
 
@@ -44,7 +44,7 @@ async function pickFileWith(app: LaunchedApp, path: string): Promise<void> {
 	}, path);
 }
 
-test('the first agent that finishes says what its sound means once, Play again plays it again, and Change opens Settings → Sounds', async () => {
+test('the first agent that finishes says what its sound means once, Play again plays it again, and Change opens Settings → Look & sound', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini({ soundsNote: true });
 	try {
@@ -76,7 +76,7 @@ test('the first agent that finishes says what its sound means once, Play again p
 		await expect(
 			page
 				.getByRole('navigation', { name: 'Settings' })
-				.getByRole('link', { name: 'Sounds', exact: true }),
+				.getByRole('link', { name: 'Look & sound', exact: true }),
 		).toHaveAttribute('aria-current', 'page');
 		await expect(page.getByRole('button', { name: /^Finished sound:/u })).toHaveAccessibleName(
 			'Finished sound: Malini chime',
@@ -96,7 +96,7 @@ test('the first agent that finishes says what its sound means once, Play again p
 	}
 });
 
-test('Settings → Sounds adds a sound file you choose to both lists, refuses one it cannot play, and removes yours after you confirm', async () => {
+test('Settings → Look & sound adds a sound file you choose to every list, refuses one it cannot play, and removes yours after you confirm', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini({ allowedDiagnostics: [/Malini can’t play Not a sound\.mp3/u] });
 	try {
@@ -134,6 +134,19 @@ test('Settings → Sounds adds a sound file you choose to both lists, refuses on
 		await captureFlow(app, 'sounds-settings-your-sound');
 		await page.keyboard.press('Escape');
 
+		const merged = page.getByRole('button', { name: /^Merged sound:/u });
+		await expect(merged).toHaveAccessibleName('Merged sound: Service login');
+		await merged.click();
+		await page
+			.getByRole('menu', { name: 'Merged sound' })
+			.getByRole('menuitemradio', { name: 'Doorbell' })
+			.click();
+		await expect(merged).toHaveAccessibleName('Merged sound: Doorbell');
+		await expect
+			.poll(async () => (await storedSettings(page))['sounds.merged'])
+			.toBe(sounds[0]?.id);
+		await page.keyboard.press('Escape');
+
 		await page.reload();
 		await expect(finished).toHaveAccessibleName('Finished sound: Doorbell');
 
@@ -149,8 +162,12 @@ test('Settings → Sounds adds a sound file you choose to both lists, refuses on
 		await expect(menu).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(finished).toHaveAccessibleName('Finished sound: Malini chime');
+		await expect(merged).toHaveAccessibleName('Merged sound: Service login');
 		await expect.poll(() => invoke<CustomSound[]>(page, 'sounds.list', undefined)).toEqual([]);
 		await expect.poll(async () => (await storedSettings(page))['sounds.finished']).toBe('chime');
+		await expect
+			.poll(async () => (await storedSettings(page))['sounds.merged'])
+			.toBe('service-login');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

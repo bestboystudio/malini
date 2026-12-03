@@ -154,7 +154,7 @@
 		{
 			question: 'Will Malini eat my plan?',
 			answer:
-				'Less than Claude Code alone. Claude Code lets Opus fill its 1M window before it compacts. Malini compacts at 280K and puts every prompt and reply back right after, so a long chat uses about a quarter less of your plan and remembers more of itself. Settings, Models, Context window moves the line.',
+				'Less than Claude Code alone. Claude Code lets Opus fill its 1M window before it compacts. Malini compacts at 280K and puts every prompt and reply back right after, so a long chat uses about a quarter less of your plan and remembers more of itself. Settings, Agents, Context window moves the line.',
 		},
 		{
 			question: 'What do I need?',
@@ -169,7 +169,7 @@
 		{
 			question: 'Where does my code go?',
 			answer:
-				'To the agent you run and to GitHub through the GitHub CLI. Today the agent is your own Claude Code, so your code goes to Anthropic, or to the provider you pick. A Bestboy account is optional, only to publish your stats or an extension, and there is no Malini server. Malini makes twelve calls of its own: update checks to GitHub Releases, usage stats that never include your code, prompts, paths, or keys, which carry your Bestboy account while you are signed in and which you can turn off under Settings, Privacy, the GitHub CLI from GitHub and Claude Code from Anthropic when your Mac lacks a working one, each checked against its published checksum, the model lists of DeepSeek and OpenCode from models.dev, one-token messages to opencode.ai when you save an OpenCode key, to learn whether it runs Go or Console, the usage of an OpenCode Go key from opencode.ai while you use it, the chats you run on a DeepSeek or OpenCode key, which Malini passes to that provider with your key, the extension marketplace at bestboy.dev while Extensions or Profile is open in Settings or something is installed, only if you turn on Publish my stats, the numbers on your public profile at bestboy.dev, the projects you turn on in Settings, Profile, to bestboy.dev, and, only after you sign in with ChatGPT, OpenAI, which runs the GPT models your plan covers.',
+				'To the agent you run and to GitHub through the GitHub CLI. Today the agent is your own Claude Code, so your code goes to Anthropic, or to the provider you pick. A Bestboy account is optional, only to publish your stats or an extension, and there is no Malini server. Malini makes twelve calls of its own: update checks to GitHub Releases, usage stats that never include your code, prompts, paths, or keys, which carry your Bestboy account while you are signed in and which you can turn off under Settings, This Mac, the GitHub CLI from GitHub and Claude Code from Anthropic when your Mac lacks a working one, each checked against its published checksum, the model lists of DeepSeek and OpenCode from models.dev, one-token messages to opencode.ai when you save an OpenCode key, to learn whether it runs Go or Console, the usage of an OpenCode Go key from opencode.ai while you use it, the chats you run on a DeepSeek or OpenCode key, which Malini passes to that provider with your key, the extension marketplace at bestboy.dev while Tools, Marketplace or Profile is open or something is installed, only if you turn on Publish my stats, the numbers on your public profile at bestboy.dev, the projects you turn on in Profile, to bestboy.dev, and, only after you sign in with ChatGPT, OpenAI, which runs the GPT models your plan covers.',
 		},
 		{
 			question: 'Can an agent commit or push on its own?',

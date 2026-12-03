@@ -33,9 +33,20 @@ test('the Brain page renders a note, its wiki link jumps to the log day, and the
 		const status = await invoke<BrainStatus>(page, 'brain.set-up', { sync: true });
 		expect(status.location).toBeTruthy();
 		const settings = await openSettingsSection(page, 'Brain');
-		await settings.getByRole('link', { name: 'Open the brain' }).click();
 		await expect(settings).toHaveCount(0);
+		await expect(
+			page.getByTestId('brain-settings').getByRole('heading', { name: 'Settings', level: 1 }),
+		).toBeVisible({ timeout: 20_000 });
+		const settingsLink = page.getByTestId('brain-nav').getByRole('link', { name: 'Settings' });
+		await expect(settingsLink).toHaveAttribute('aria-current', 'page');
+
+		await page.getByTestId('sidebar-open-profile').click();
+		await page
+			.getByRole('menu', { name: 'Your profile' })
+			.getByRole('menuitem', { name: 'Brain', exact: true })
+			.click();
 		await expect(page).toHaveTitle('Malini · Brain');
+		await expect(settingsLink).not.toHaveAttribute('aria-current');
 		await expect(page.getByRole('heading', { name: 'Nothing here yet', level: 1 })).toBeVisible({
 			timeout: 20_000,
 		});

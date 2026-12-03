@@ -39,7 +39,7 @@ Malini opens on **What are we working on?**, with three rows and nothing to set 
   Nothing on the first screen shows it.
   It installs only when Claude Code is missing, never when the check itself fails, so it does not put a second copy beside one from Homebrew or npm.
   A prompt you send before it lands waits above the composer under **Installing Claude Code. Your prompt sends once it is in**, sends on its own once it is, and the top bar says **Needs you** meanwhile.
-  A failed install says why and offers **Try again**, and Settings, Providers has the `install.sh` command to run in Terminal instead.
+  A failed install says why and offers **Try again**, and Settings, Accounts has the `install.sh` command to run in Terminal instead.
   Malini never asks you to sign in to Claude up front: the first prompt you send on a Claude model asks for the sign-in, and a DeepSeek or OpenCode model asks for its API key instead.
 - **The GitHub CLI ships inside Malini.** You don't install it or run `gh auth login` yourself, and a `gh` you installed still comes first.
   If the bundled one cannot run, Malini downloads the same `gh` from GitHub on its own, checks it, and puts it in place, while **GitHub** reads **Loading your repositories**.
@@ -47,9 +47,9 @@ Malini opens on **What are we working on?**, with three rows and nothing to set 
 - **Somewhere to start.** A new workstream opens on the steps Malini took to set it up, then [prompts to start from](/malini/docs/workstreams.md#before-the-first-message) under **Quick suggestions**, such as **Run it in the browser** and **Plan a change with me**.
   Each one fills the composer with its prompt, for you to edit or send.
   The agent works on the workstream's own branch, so nothing reaches main until you merge.
-- **Sounds.** The first time an agent finishes, a note says what that sound means, **Play again** plays it again, and **Change** opens Settings, Sounds.
+- **Sounds.** The first time an agent finishes, a note says what that sound means, **Play again** plays it again, and **Change** opens Settings, Look & sound.
 - **Defaults.** A new install starts with **Resolve merge conflicts**, **Address review comments** and **Update from main** on **Touches my files**, and the [second brain](/malini/docs/brain.md) off.
-  Settings, Automations has the [same switches](/malini/docs/automations.md#defaults).
+  Automations, Settings has the [same switches](/malini/docs/automations.md#defaults).
 - **Where you heard about Malini.** Once you archive your first merged workstream, the Repositories page asks, once: Hacker News, YouTube, Twitter, GitHub, Reddit, ChatGPT, Claude, Google, a friend or somewhere else.
   Until you pick one or close it, that question is all the page shows.
   The option you pick rides along with the usage data, so we can tell which places bring builders who stick around; what you type for somewhere else stays on your Mac.

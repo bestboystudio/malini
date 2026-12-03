@@ -9,7 +9,7 @@ import {
 	openSettingsFromMenu,
 } from './harness';
 
-test('appearance settings tune the greys and the theme, close back to the workstream, and survive a relaunch', async () => {
+test('Settings → Look & sound tunes the greys and the theme, close back to the workstream, and survive a relaunch', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -29,8 +29,8 @@ test('appearance settings tune the greys and the theme, close back to the workst
 			'aria-current',
 			'page',
 		);
-		await sections.getByRole('link', { name: 'Appearance' }).click();
-		await expect(sections.getByRole('link', { name: 'Appearance' })).toHaveAttribute(
+		await sections.getByRole('link', { name: 'Look & sound' }).click();
+		await expect(sections.getByRole('link', { name: 'Look & sound' })).toHaveAttribute(
 			'aria-current',
 			'page',
 		);
@@ -60,7 +60,7 @@ test('appearance settings tune the greys and the theme, close back to the workst
 		await page.reload();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 		await openSettingsFromMenu(page);
-		await sections.getByRole('link', { name: 'Appearance' }).click();
+		await sections.getByRole('link', { name: 'Look & sound' }).click();
 		await expect(slate).toHaveAttribute('aria-pressed', 'true');
 
 		const looks = page.getByRole('region', { name: 'History' }).getByRole('button');
@@ -71,7 +71,7 @@ test('appearance settings tune the greys and the theme, close back to the workst
 		await expect(stone).toHaveAttribute('aria-pressed', 'true');
 
 		await slate.click();
-		await page.getByRole('button', { name: 'Reset to default' }).click();
+		await page.getByRole('button', { name: 'Reset greys' }).click();
 		await expect(stone).toHaveAttribute('aria-pressed', 'true');
 
 		expectCleanConsole(app);
@@ -96,7 +96,7 @@ test('the theme the user picks reaches native pages and the agent, whatever the 
 			await openSettingsFromMenu(page);
 			await page
 				.getByRole('navigation', { name: 'Settings' })
-				.getByRole('link', { name: 'Appearance' })
+				.getByRole('link', { name: 'Look & sound' })
 				.click();
 			await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name }).click();
 			await expect

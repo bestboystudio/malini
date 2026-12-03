@@ -11,7 +11,7 @@ The bridge (`packages/agent-bridge`, a child process on Electron's binary) hands
 ## Who owns what
 
 Claude Code owns the loop: tools, compaction, skills, `CLAUDE.md`, hooks, MCP, and model access through the user's own login.
-Malini only picks when a chat compacts, from **Settings → Models**, and puts the chat's record back after it (`docs/adr/0145-a-chat-compacts-at-280k-and-gets-every-message-malini-kept-back.md`).
+Malini only picks when a chat compacts, from **Settings → Agents**, and puts the chat's record back after it (`docs/adr/0145-a-chat-compacts-at-280k-and-gets-every-message-malini-kept-back.md`).
 `settingSources` loads the user, project, and local settings, so a run behaves like `claude` in a terminal.
 The one exception is skills: `send_prompt` carries the skills an automation names (ADR 0049), and the session passes them to the SDK's `skills` option; no list, as in every chat, means every skill that is on.
 
@@ -42,7 +42,7 @@ Malini owns the rest, and the adapter enforces it:
   An overload reports `error: 'server_error'` with `api_error_status: 529`, and a dropped connection `server_error` with no status, which is `network`.
   That synthetic assistant message carries `is_api_error_message: true`, and the transcript does not emit it as a reply: the `run.failed` already carries its text.
   Older Claude Code versions report only text, so `API Error: 529` and the signed-out wording still classify; the app decides from `kind` whether the turn pauses (`docs/adr/0100-a-limit-or-an-outage-pauses-a-run-and-malini-continues-it.md`).
-- Reply check: `send_prompt` carries `steReplies` while **Settings → Models → Plain replies** is on; the session adds the STE line to the instructions and a callback `Stop` hook (`reply-check.ts`) that asks a one-turn, tool-less, hook-less `haiku` query about the prompt and `last_assistant_message`.
+- Reply check: `send_prompt` carries `steReplies` while **Settings → Agents → Plain English** is on; the session adds the STE line to the instructions and a callback `Stop` hook (`reply-check.ts`) that asks a one-turn, tool-less, hook-less `haiku` query about the prompt and `last_assistant_message`.
   A fail blocks with a reason that starts with `SENT_BACK`; Claude Code hands it back as a top-level `Stop hook feedback:` user message, `stop_hook_active` lets the rewrite end, and the transcript drops the held reply and its preview, so only the rewrite shows (`docs/adr/0178-a-small-model-checks-each-reply-for-simplified-technical-english.md`).
 - Theme: `send_prompt` carries the user's theme, `light` or `dark`; the session tells the agent to capture screenshots in it and sets `MALINI_THEME`, the one `MALINI_*` variable the agent sees, since `claudeEnvironment` strips the rest (`docs/adr/0039-screenshots-follow-the-users-theme.md`).
 - Secrets: `send_prompt` and `set_secrets` carry the values that reach a session, and `SessionSecrets` (`secrets.ts`) writes them to a private folder whose `run` script is Claude Code's `CLAUDE_CODE_SHELL_PREFIX`, beside `CLAUDE_CODE_SHELL`.

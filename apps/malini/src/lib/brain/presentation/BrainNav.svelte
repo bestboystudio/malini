@@ -7,7 +7,7 @@
 	import { Tooltip } from '$hyper-ui/components/tooltip';
 	import { Icon } from '$hyper-ui/icons';
 	import { motionOff } from '$hyper-ui/motion/motion-off';
-	import { brainHref } from '$shared/router/routes-hrefs';
+	import { BRAIN_SETTINGS_HREF, brainHref } from '$shared/router/routes-hrefs';
 	import { retryBrainSyncCommand } from '$lib/brain/application/commands/set-brain-sync.command';
 	import { brainQuery } from '$lib/brain/application/queries/brain.query.svelte';
 	import {
@@ -24,9 +24,10 @@
 		backHref: string;
 		backLabel: string;
 		selectedPath: string | null;
+		settingsOpen: boolean;
 	}
 
-	let { backHref, backLabel, selectedPath }: Props = $props();
+	let { backHref, backLabel, selectedPath, settingsOpen }: Props = $props();
 
 	const MINUTE_MS = 60_000;
 	const DOT: Readonly<Record<BrainSync['kind'], string>> = {
@@ -40,7 +41,7 @@
 	const entries = $derived(brain.entries ?? []);
 	const topics = $derived(brainTopics(entries));
 	const logDays = $derived(brainLogDays(entries));
-	const shown = $derived(selectedPath ?? defaultBrainPath(entries));
+	const shown = $derived(settingsOpen ? null : (selectedPath ?? defaultBrainPath(entries)));
 	const sync = $derived(brain.status?.set ? brainSync(brain.status) : null);
 	let now = $state(Date.now());
 
@@ -59,6 +60,18 @@
 		<Button bare href={backHref} class="sidebar-row text-fg-secondary w-full gap-1.5 px-2">
 			<Icon name="chevron-left" size={14} />
 			<span class="min-w-0 truncate">{backLabel}</span>
+		</Button>
+		<Button
+			bare
+			href={BRAIN_SETTINGS_HREF}
+			{...settingsOpen ? { ariaCurrent: 'page' as const } : {}}
+			class={[
+				'sidebar-row mt-4 w-full gap-2 px-2',
+				settingsOpen ? 'sidebar-row-active' : 'text-fg-secondary',
+			]}
+		>
+			<Icon name="settings" size={16} class="shrink-0" />
+			<span class="min-w-0 flex-1 truncate text-left">Settings</span>
 		</Button>
 	</div>
 

@@ -11,6 +11,7 @@
 		AUTOMATIONS_EXPLORER_HREF,
 		AUTOMATIONS_HREF,
 		AUTOMATIONS_RECIPES_HREF,
+		AUTOMATION_SETTINGS_HREF,
 		automationHref,
 	} from '$shared/router/routes-hrefs';
 	import { builtinAutomationDefinitionsQuery } from '$lib/automations/application/queries/builtin-automation-definitions.query.svelte';
@@ -41,6 +42,7 @@
 		{ value: 'activity', label: 'Activity', icon: 'clock', href: AUTOMATIONS_ACTIVITY_HREF },
 		{ value: 'explorer', label: 'Explorer', icon: 'workflow', href: AUTOMATIONS_EXPLORER_HREF },
 		{ value: 'recipes', label: 'Recipes', icon: 'gift', href: AUTOMATIONS_RECIPES_HREF },
+		{ value: 'settings', label: 'Settings', icon: 'settings', href: AUTOMATION_SETTINGS_HREF },
 	];
 
 	const builtins = $derived(builtinAutomationDefinitionsQuery.data);

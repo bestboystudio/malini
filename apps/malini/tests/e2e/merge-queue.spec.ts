@@ -67,7 +67,7 @@ function actionsJob(conclusion: string | null, completedAt: string | null = null
 	];
 }
 
-test('Merge marks the draft ready, waits for the checks, merges and archives the workstream', async () => {
+test('Merge marks the draft ready, waits for the checks, merges, plays the merged sound and archives the workstream', async () => {
 	test.setTimeout(240_000);
 	const app = await launchMalini();
 	try {
@@ -98,10 +98,14 @@ test('Merge marks the draft ready, waits for the checks, merges and archives the
 		await expect(status).toHaveAccessibleName(/ · Merge queued$/u);
 		expect(mergeCalls(github)).toEqual([]);
 		await captureFlow(app, 'merge-queue-waiting-for-checks');
+		await listenForSounds(page);
 
 		github.setPullRequest({ statusCheckRollup: PASSED });
 
 		await expectMergedAndArchived(page, 'e2e-queue-merge', name);
+		await expect
+			.poll(() => playedSounds(page))
+			.toContainEqual(expect.stringMatching(/\/sounds\/service-login\.flac$/u));
 		expect(mergeCalls(github)).toEqual([
 			[
 				'pr',
@@ -633,6 +637,21 @@ test('a prompt in a workstream whose pull request merged on GitHub first starts 
 		await app.close();
 	}
 });
+
+async function listenForSounds(page: Page): Promise<void> {
+	await page.evaluate(`(() => {
+		const play = HTMLMediaElement.prototype.play;
+		globalThis.e2ePlayedSounds = [];
+		HTMLMediaElement.prototype.play = function () {
+			globalThis.e2ePlayedSounds.push(this.src);
+			return play.call(this);
+		};
+	})()`);
+}
+
+async function playedSounds(page: Page): Promise<string[]> {
+	return page.evaluate<string[]>('globalThis.e2ePlayedSounds');
+}
 
 function rerunCalls(github: FakeGithub): string[][] {
 	return github
