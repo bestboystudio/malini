@@ -1,6 +1,6 @@
 # 0146 - Extensions live in Settings, and publishing lives in Profile
 
-Status: accepted
+Status: superseded by 0343
 
 ## Context
 

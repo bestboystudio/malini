@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Button } from '$hyper-ui/components/button';
-	import { SensitiveText } from '$hyper-ui/components/sensitive';
 	import { Switch } from '$hyper-ui/components/switch';
 	import { TextInput } from '$hyper-ui/components/text-input';
 	import { Icon } from '$hyper-ui/icons';
@@ -12,7 +11,6 @@
 	import { loadProfileCommand } from '$lib/stats/application/commands/load-profile.command';
 	import { publishStatsCommand } from '$lib/stats/application/commands/publish-stats.command';
 	import { signInToBestboyCommand } from '$lib/stats/application/commands/sign-in-to-bestboy.command';
-	import { signOutOfBestboyCommand } from '$lib/stats/application/commands/sign-out-of-bestboy.command';
 	import { turnOnPublishingCommand } from '$lib/stats/application/commands/turn-on-publishing.command';
 	import { unpublishStatsCommand } from '$lib/stats/application/commands/unpublish-stats.command';
 	import { watchProfileHook } from '$lib/stats/application/hooks/watch-profile.hook';
@@ -29,9 +27,6 @@
 	const checked = $derived(publishing === 'on' || flow.turningOn);
 	const choosingHandle = $derived(flow.turningOn && !!profileState?.account && publishing !== 'on');
 	const waitingForSignIn = $derived(flow.turningOn && !profileState?.account);
-	const signedOut = $derived(
-		!!profileState && !profileState.account && !waitingForSignIn && !profileState.signInNeeded,
-	);
 	const handle = $derived(flow.handle ?? profileState?.suggestedHandle ?? '');
 	const status = $derived(profileState ? uploadLine(profileState) : null);
 	const profileUrl = $derived(publishedProfileUrl(profileState));
@@ -183,43 +178,6 @@
 			<div class="flex items-center justify-between gap-3 px-4 py-3">
 				<p class="text-fg-secondary text-xs" data-testid="profile-status">{status}</p>
 				{#if profileState?.signInNeeded}
-					<Button variant="secondary" size="sm" onclick={signInToBestboyCommand}>Sign in</Button>
-				{/if}
-			</div>
-		{/if}
-
-		{#if profileState?.account}
-			<div class="flex items-center justify-between gap-3 px-4 py-3">
-				<div class="min-w-0">
-					<p class="text-fg-default truncate text-sm">
-						Signed in to Bestboy as {profileState.account.name}
-					</p>
-					<p class="text-fg-tertiary truncate text-xs">
-						<SensitiveText text={profileState.account.email} />
-					</p>
-				</div>
-				<Button variant="secondary" size="sm" onclick={signOutOfBestboyCommand}>Sign out</Button>
-			</div>
-		{:else if signedOut}
-			<div class="flex items-center justify-between gap-3 px-4 py-3">
-				{#if profileState?.signingIn}
-					<p class="text-fg-secondary text-xs">
-						Sign in to Bestboy in your browser, then come back.
-					</p>
-					<Button variant="ghost" size="sm" onclick={cancelPublishingCommand}>Cancel</Button>
-				{:else}
-					<div class="min-w-0">
-						<p class="text-fg-default text-sm">Not signed in to Bestboy</p>
-						<p
-							class={[
-								'text-xs',
-								profileState?.signInProblem ? 'text-error-content' : 'text-fg-tertiary',
-							]}
-						>
-							{profileState?.signInProblem ??
-								'Your Bestboy account holds your profile and your share cards.'}
-						</p>
-					</div>
 					<Button variant="secondary" size="sm" onclick={signInToBestboyCommand}>Sign in</Button>
 				{/if}
 			</div>

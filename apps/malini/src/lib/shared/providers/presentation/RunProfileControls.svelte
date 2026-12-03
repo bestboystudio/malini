@@ -28,7 +28,7 @@
 	import { Tooltip } from '$hyper-ui/components/tooltip';
 	import { getOverlayFocusReturn } from '$hyper-ui/overlay';
 	import { goto } from '$shared/router/navigation';
-	import { MODEL_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { AGENT_SETTINGS_HREF } from '$shared/router/routes-hrefs';
 
 	interface Props {
 		selection: ModelSelection;
@@ -131,7 +131,7 @@
 
 	function openModelSettings(): void {
 		closeOptions();
-		void goto(MODEL_SETTINGS_HREF);
+		void goto(AGENT_SETTINGS_HREF);
 	}
 </script>
 

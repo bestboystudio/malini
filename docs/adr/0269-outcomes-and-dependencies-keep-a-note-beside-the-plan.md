@@ -1,6 +1,6 @@
 # 0269 - Outcomes and dependencies keep a note beside the plan
 
-Status: superseded by 0341
+Status: superseded by 0344
 
 ## Context
 

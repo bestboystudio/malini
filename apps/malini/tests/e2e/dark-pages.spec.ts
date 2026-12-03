@@ -61,7 +61,7 @@ async function chooseDarkMalini(page: Page): Promise<void> {
 	await openSettingsFromMenu(page);
 	await page
 		.getByRole('navigation', { name: 'Settings' })
-		.getByRole('link', { name: 'Appearance' })
+		.getByRole('link', { name: 'Look & sound' })
 		.click();
 	await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
 	await page.keyboard.press('Escape');

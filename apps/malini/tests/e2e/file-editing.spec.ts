@@ -44,7 +44,7 @@ async function workstreamWithFile(app: LaunchedApp, workstreamId: string): Promi
 
 async function streamerMode(page: Page, mode: 'On' | 'Off', workstreamId: string): Promise<void> {
 	await page.evaluate(() => {
-		location.hash = '#/settings/privacy';
+		location.hash = '#/settings/this-mac';
 	});
 	await page
 		.getByRole('group', { name: 'Streamer mode' })

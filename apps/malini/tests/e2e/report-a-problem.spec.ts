@@ -12,9 +12,10 @@ import {
 } from './harness';
 
 const DISCORD = 'https://bestboy.dev/malini/discord';
+const CHANGELOG = 'https://bestboy.dev/malini/changelog';
 const ISSUE = 'https://github.com/bestboyhq/malini/issues/214';
 
-test('Help and feedback opens the Discord and files a problem with only the facts you kept', async () => {
+test('Help and feedback opens the changelog and the Discord, and files a problem with only the facts you kept', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -31,6 +32,11 @@ test('Help and feedback opens the Discord and files a problem with only the fact
 		await menu.getByRole('menuitem', { name: /^Join the Discord/ }).click();
 		await expect(menu).toHaveCount(0);
 		await expect.poll(() => openedUrls(app)).toEqual([DISCORD]);
+
+		await help.click();
+		await menu.getByRole('menuitem', { name: /^Changelog/ }).click();
+		await expect(menu).toHaveCount(0);
+		await expect.poll(() => openedUrls(app)).toEqual([DISCORD, CHANGELOG]);
 
 		await help.click();
 		await menu.getByRole('menuitem', { name: /^Report a problem/ }).click();
@@ -71,7 +77,7 @@ test('Help and feedback opens the Discord and files a problem with only the fact
 		expect(args[7]).not.toContain('repositor');
 
 		await dialog.getByRole('button', { name: 'Open on GitHub' }).click();
-		await expect.poll(() => openedUrls(app)).toEqual([DISCORD, ISSUE]);
+		await expect.poll(() => openedUrls(app)).toEqual([DISCORD, CHANGELOG, ISSUE]);
 		await dialog.getByRole('button', { name: 'Done' }).click();
 		await expect(dialog).toHaveCount(0);
 		expectCleanConsole(app);

@@ -4,6 +4,7 @@
 	import { Skeleton } from '$hyper-ui/components/skeleton';
 	import { TextInput } from '$hyper-ui/components/text-input';
 	import StateBlock from '$shared/errors/StateBlock.svelte';
+	import { ACCOUNT_SETTINGS_HREF } from '$shared/router/routes-hrefs';
 	import type { PublishableExtension } from '$contract/marketplace';
 	import { claimHandleCommand } from '../application/commands/claim-handle.command';
 	import { loadPublishingCommand } from '../application/commands/load-publishing.command';
@@ -104,7 +105,16 @@
 	</ul>
 
 	{#if !publishing.signedIn}
-		<p class="text-fg-tertiary px-3 pb-1.5 text-xs">Sign in to Bestboy above to publish.</p>
+		<p class="text-fg-tertiary px-3 pb-1.5 text-xs">
+			Sign in to Bestboy in
+			<a
+				href={ACCOUNT_SETTINGS_HREF}
+				class="text-fg-secondary hover:text-fg-default underline underline-offset-2"
+			>
+				Settings, Accounts
+			</a>
+			to publish.
+		</p>
 	{:else if !publishing.handle}
 		<form class="flex flex-wrap items-center gap-2 px-3 pb-1.5" onsubmit={onClaim}>
 			<label for={handleId} class="text-fg-secondary text-xs">Publish under bestboy.dev/@</label>

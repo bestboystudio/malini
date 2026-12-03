@@ -17,7 +17,7 @@
 	import { ScrollableDiv } from '$hyper-ui/components/scrollable-div';
 	import { Icon, type IconName } from '$hyper-ui/icons';
 	import { goto } from '$shared/router/navigation';
-	import { MCP_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { mcpServersHref } from '$shared/router/routes-hrefs';
 	import McpServerRow from './McpServerRow.svelte';
 	import { BROWSER_MCP_NOTE, mcpUnavailableMessage } from './session-runtime-metadata';
 
@@ -53,7 +53,7 @@
 	}
 
 	function onManage(): void {
-		void goto(MCP_SETTINGS_HREF);
+		void goto(mcpServersHref(workstreamId));
 	}
 
 	function onTurnOffDuplicates(): void {

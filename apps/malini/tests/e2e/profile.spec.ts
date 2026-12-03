@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { RecentMoments } from '../../src/contract/stats';
 import {
 	captureFlow,
@@ -16,6 +16,7 @@ import {
 	recordBrowser,
 	seedWorkstream,
 	sendPrompt,
+	openProfilePage,
 	openSettingsFromMenu,
 	openSettingsSection,
 	type LaunchedApp,
@@ -42,61 +43,68 @@ test('Publish my stats signs in to Bestboy, uploads numbers only, signs in again
 	try {
 		const { page } = app;
 		await recordBrowser(app);
-		await openProfileSettings(page);
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		const toggle = settings.getByRole('switch', { name: 'Publish my stats' });
-		await expect(toggle).toHaveAttribute('aria-checked', 'false');
-		await expect(toggle).toBeEnabled();
-		await expect(settings.getByText('Not signed in to Bestboy')).toBeVisible();
+		await page.reload();
+		let account = await openBestboyAccount(page);
+		await expect(account).toContainText('Not signed in to Bestboy');
 
 		await openUrl(app, 'malini://auth?code=e2e-code&state=meant-for-another-malini');
 		await page.waitForTimeout(500);
 		expect(platform.requests).toEqual([]);
-		await expect(settings.getByText(/^Signed in to Bestboy as/u)).toHaveCount(0);
+		await expect(account.getByText(/^Signed in to Bestboy as/u)).toHaveCount(0);
+		await closeSettings(page);
+
+		const profilePage = await openProfilePage(page);
+		const toggle = profilePage.getByRole('switch', { name: 'Publish my stats' });
+		await expect(toggle).toHaveAttribute('aria-checked', 'false');
+		await expect(toggle).toBeEnabled();
 
 		await toggle.click();
 		await expect(
-			settings.getByText('Sign in to Bestboy in your browser, then come back.'),
+			profilePage.getByText('Sign in to Bestboy in your browser, then come back.'),
 		).toBeVisible();
 		const firstSignIn = await signInUrl(app, platform, 1);
 		await openUrl(app, `malini://auth?code=e2e-code&state=not-${firstSignIn.state}`);
 		await page.waitForTimeout(500);
 		await expect(
-			settings.getByText('Sign in to Bestboy in your browser, then come back.'),
+			profilePage.getByText('Sign in to Bestboy in your browser, then come back.'),
 		).toBeVisible();
 		expect(platform.requests.filter(({ path }) => path === '/api/auth/token')).toEqual([]);
 		await openUrl(app, `malini://auth?code=e2e-code&state=${firstSignIn.state}`);
 
-		const handle = settings.getByRole('textbox', { name: 'Your profile address' });
+		const handle = profilePage.getByRole('textbox', { name: 'Your profile address' });
 		await expect(handle).toHaveValue('e2e-user');
-		await expect(settings.getByText(TERMS_LINE)).toHaveCount(0);
+		await expect(profilePage.getByText(TERMS_LINE)).toHaveCount(0);
 		await handle.fill('taken');
-		await settings.getByRole('button', { name: 'Publish' }).click();
-		await expect(settings.getByRole('alert')).toHaveText('Someone else has that handle.');
+		await profilePage.getByRole('button', { name: 'Publish' }).click();
+		await expect(profilePage.getByRole('alert')).toHaveText('Someone else has that handle.');
 		await captureFlow(app, 'profile-handle-taken');
 
 		platform.refuseNextStatsUpload();
 		await handle.fill('e2e-person');
-		await settings.getByRole('button', { name: 'Publish' }).click();
-		await expect(settings.getByTestId('profile-url')).toHaveText(
+		await profilePage.getByRole('button', { name: 'Publish' }).click();
+		await expect(profilePage.getByTestId('profile-url')).toHaveText(
 			`${new URL(platform.origin).host}/@e2e-person`,
 		);
-		await expect(settings.getByTestId('profile-status')).toHaveText(
+		await expect(profilePage.getByTestId('profile-status')).toHaveText(
 			'Bestboy signed you out. Sign in again to keep your profile current.',
 		);
-		await expect(settings.getByText(/^Signed in to Bestboy as/u)).toHaveCount(0);
+		account = await openBestboyAccount(page);
+		await expect(account.getByText(/^Signed in to Bestboy as/u)).toHaveCount(0);
+		await closeSettings(page);
 
-		await settings
+		await profilePage
 			.getByTestId('publish-stats-settings')
 			.getByRole('button', { name: 'Sign in' })
 			.click();
 		const secondSignIn = await signInUrl(app, platform, 2);
 		await openUrl(app, `malini://auth?code=e2e-code&state=${secondSignIn.state}`);
-		await expect(settings.getByTestId('profile-status')).toHaveText(/^Published through /u, {
+		await expect(profilePage.getByTestId('profile-status')).toHaveText(/^Published through /u, {
 			timeout: 20_000,
 		});
-		await expect(settings.getByText('Signed in to Bestboy as E2E Person')).toBeVisible();
 		await captureFlow(app, 'profile-published');
+		account = await openBestboyAccount(page);
+		await expect(account).toContainText('Signed in to Bestboy as E2E Person');
+		await closeSettings(page);
 
 		const uploads = platform.requests.filter((request) => request.path === '/api/stats/malini');
 		expect(uploads.map((request) => [request.method, request.authorization])).toEqual([
@@ -126,7 +134,7 @@ test('Publish my stats signs in to Bestboy, uploads numbers only, signs in again
 
 		await toggle.click();
 		await expect(toggle).toHaveAttribute('aria-checked', 'false');
-		await expect(settings.getByTestId('profile-url')).toHaveCount(0);
+		await expect(profilePage.getByTestId('profile-url')).toHaveCount(0);
 		await expect
 			.poll(() => platform.requests.slice(-2).map(({ method, path, body }) => [method, path, body]))
 			.toEqual([
@@ -139,9 +147,10 @@ test('Publish my stats signs in to Bestboy, uploads numbers only, signs in again
 			{ public: false },
 		]);
 
-		await settings.getByRole('button', { name: 'Sign out' }).click();
-		await expect(settings.getByText(/^Signed in to Bestboy as/u)).toHaveCount(0);
-		await expect(settings.getByText('Not signed in to Bestboy')).toBeVisible();
+		account = await openBestboyAccount(page);
+		await account.getByRole('button', { name: 'Sign out' }).click();
+		await expect(account.getByText(/^Signed in to Bestboy as/u)).toHaveCount(0);
+		await expect(account).toContainText('Not signed in to Bestboy');
 		await expect
 			.poll(() => platform.requests.at(-1))
 			.toMatchObject({ method: 'POST', path: '/api/auth/logout' });
@@ -166,8 +175,7 @@ test('once Bestboy changes its terms, Profile links them beside Publish my stats
 	let again: LaunchedApp | null = null;
 	try {
 		await recordBrowser(first);
-		await openProfileSettings(first.page);
-		const before = first.page.getByRole('dialog', { name: 'Settings' });
+		const before = await openProfile(first.page);
 		await before.getByRole('switch', { name: 'Publish my stats' }).click();
 		const signIn = await signInUrl(first, platform, 1);
 		await openUrl(first, `malini://auth?code=e2e-code&state=${signIn.state}`);
@@ -184,13 +192,12 @@ test('once Bestboy changes its terms, Profile links them beside Publish my stats
 		again = await launchMalini({ profile: first.root, env });
 		const app = again;
 		await recordBrowser(app);
-		await openProfileSettings(app.page);
-		const settings = app.page.getByRole('dialog', { name: 'Settings' });
-		const toggle = settings.getByRole('switch', { name: 'Publish my stats' });
+		const profilePage = await openProfile(app.page);
+		const toggle = profilePage.getByRole('switch', { name: 'Publish my stats' });
 		await expect(toggle).toHaveAttribute('aria-checked', 'true');
 		await expect.poll(() => accountChecksOf(platform)).toBeGreaterThan(accountChecks);
 		await app.page.waitForTimeout(500);
-		await expect(settings.getByText(TERMS_LINE)).toHaveCount(0);
+		await expect(profilePage.getByText(TERMS_LINE)).toHaveCount(0);
 
 		await toggle.click();
 		await expect(toggle).toHaveAttribute('aria-checked', 'false');
@@ -200,24 +207,24 @@ test('once Bestboy changes its terms, Profile links them beside Publish my stats
 				['DELETE', '/api/stats/malini'],
 				['PUT', '/api/profile'],
 			]);
-		await expect(settings.getByText(TERMS_LINE)).toBeVisible();
+		await expect(profilePage.getByText(TERMS_LINE)).toBeVisible();
 		await captureFlow(app, 'profile-terms-off');
-		await settings.getByRole('link', { name: 'Terms', exact: true }).click();
-		await settings.getByRole('link', { name: 'Privacy Policy', exact: true }).click();
+		await profilePage.getByRole('link', { name: 'Terms', exact: true }).click();
+		await profilePage.getByRole('link', { name: 'Privacy Policy', exact: true }).click();
 		await expect
 			.poll(() => openedUrls(app))
 			.toEqual([`${platform.origin}/terms`, `${platform.origin}/privacy`]);
 
 		await toggle.click();
-		await expect(settings.getByRole('textbox', { name: 'Your profile address' })).toHaveValue(
+		await expect(profilePage.getByRole('textbox', { name: 'Your profile address' })).toHaveValue(
 			'e2e-person',
 		);
-		await expect(settings.getByText(TERMS_LINE)).toBeVisible();
-		await settings.getByRole('button', { name: 'Publish' }).click();
-		await expect(settings.getByTestId('profile-status')).toHaveText(/^Published through /u, {
+		await expect(profilePage.getByText(TERMS_LINE)).toBeVisible();
+		await profilePage.getByRole('button', { name: 'Publish' }).click();
+		await expect(profilePage.getByTestId('profile-status')).toHaveText(/^Published through /u, {
 			timeout: 20_000,
 		});
-		await expect(settings.getByText(TERMS_LINE)).toHaveCount(0);
+		await expect(profilePage.getByText(TERMS_LINE)).toHaveCount(0);
 		expect(profileChanges(platform)).toEqual([
 			{ handle: 'e2e-person', public: true },
 			{ public: false },
@@ -226,7 +233,7 @@ test('once Bestboy changes its terms, Profile links them beside Publish my stats
 		await toggle.click();
 		await expect(toggle).toHaveAttribute('aria-checked', 'false');
 		await expect.poll(() => profileChanges(platform).length).toBe(4);
-		await expect(settings.getByText(TERMS_LINE)).toHaveCount(0);
+		await expect(profilePage.getByText(TERMS_LINE)).toHaveCount(0);
 		expectCleanConsole(app);
 	} finally {
 		await (again ?? first).close();
@@ -243,7 +250,7 @@ test('the Stats panel nudges to publish, copies the heatmap and readout cards on
 		await recordBrowser(app);
 		const stats = page.getByRole('dialog', { name: 'Stats' });
 		const cards = stats.getByRole('region', { name: 'Share card' });
-		const peek = page.getByRole('region', { name: 'Milestone' });
+		const peek = page.getByRole('region', { name: 'Milestone', exact: true });
 		const share = peek.getByRole('button', {
 			name: 'Share your card: 7 days straight, agents skipped lunch',
 		});
@@ -254,38 +261,31 @@ test('the Stats panel nudges to publish, copies the heatmap and readout cards on
 		await expect(cards.getByRole('button', { name: /^Copy the / })).toHaveCount(0);
 		await captureFlow(app, 'profile-share-nudge');
 
-		await openProfileSettings(page);
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		await settings
-			.getByTestId('publish-stats-settings')
-			.getByRole('button', { name: 'Sign in' })
-			.click();
-		await expect(
-			settings.getByText('Sign in to Bestboy in your browser, then come back.'),
-		).toBeVisible();
+		await page.reload();
+		const account = await openBestboyAccount(page);
+		await account.getByRole('button', { name: 'Sign in' }).click();
+		await expect(account).toContainText('Sign in to Bestboy in your browser, then come back.');
 		const signIn = await signInUrl(app, platform, 1);
 		await openUrl(app, `malini://auth?code=e2e-code&state=${signIn.state}`);
-		await expect(settings.getByText('Signed in to Bestboy as E2E Person')).toBeVisible();
-		await expect(settings.getByRole('switch', { name: 'Publish my stats' })).toHaveAttribute(
+		await expect(account).toContainText('Signed in to Bestboy as E2E Person');
+		await closeSettings(page);
+		const profilePage = await openProfilePage(page);
+		await expect(profilePage.getByRole('switch', { name: 'Publish my stats' })).toHaveAttribute(
 			'aria-checked',
 			'false',
 		);
 		expect(platform.requests.filter(({ path }) => path === '/api/stats/malini')).toEqual([]);
-		await page.keyboard.press('Escape');
-		await expect(settings).toHaveCount(0);
 
 		await page.getByTestId('sidebar-open-stats').click();
 		await cards.getByRole('button', { name: 'Publish my stats' }).click();
 		await expect(stats).toHaveCount(0);
-		const handle = settings.getByRole('textbox', { name: 'Your profile address' });
+		const handle = profilePage.getByRole('textbox', { name: 'Your profile address' });
 		await expect(handle).toHaveValue('e2e-user');
 		await handle.fill('e2e-person');
-		await settings.getByRole('button', { name: 'Publish' }).click();
-		await expect(settings.getByTestId('profile-status')).toHaveText(/^Published through /u, {
+		await profilePage.getByRole('button', { name: 'Publish' }).click();
+		await expect(profilePage.getByTestId('profile-status')).toHaveText(/^Published through /u, {
 			timeout: 20_000,
 		});
-		await page.keyboard.press('Escape');
-		await expect(settings).toHaveCount(0);
 
 		await expect(share).toHaveText('Share');
 		await captureFlow(app, 'moment-badge-share');
@@ -319,7 +319,7 @@ test('the Stats panel nudges to publish, copies the heatmap and readout cards on
 	}
 });
 
-test('the profile menu opens Stats, the brain and Settings with or without Bestboy, and signed in it shows your picture and cheers your week', async () => {
+test('the profile menu opens Profile, Stats, the brain and Settings with or without Bestboy, and signed in it shows your picture and cheers your week', async () => {
 	test.setTimeout(240_000);
 	const platform = await fakeBestboy();
 	const app = await launchWithPastRuns({ MALINI_BESTBOY_ORIGIN: platform.origin }, 7);
@@ -331,20 +331,21 @@ test('the profile menu opens Stats, the brain and Settings with or without Bestb
 		const items = profile.getByRole('menuitem');
 		await expect(badge).toContainText('@e2e-user', { timeout: 20_000 });
 		await badge.click();
-		await expect(items).toHaveCount(3);
-		await expect(items).toContainText(['Stats', 'Brain', 'Settings']);
-		await page.keyboard.press('Escape');
+		await expect(items).toHaveCount(4);
+		await expect(items).toContainText(['Profile', 'Stats', 'Brain', 'Settings']);
+		await profile.getByRole('menuitem', { name: 'Profile', exact: true }).click();
 		await expect(profile).toHaveCount(0);
+		await expect(
+			page.getByTestId('profile-page').getByRole('heading', { name: 'Profile', level: 1 }),
+		).toBeVisible({ timeout: 20_000 });
 
-		await openProfileSettings(page);
+		await page.reload();
 		const settings = page.getByRole('dialog', { name: 'Settings' });
-		await settings
-			.getByTestId('publish-stats-settings')
-			.getByRole('button', { name: 'Sign in' })
-			.click();
+		const account = await openBestboyAccount(page);
+		await account.getByRole('button', { name: 'Sign in' }).click();
 		const signIn = await signInUrl(app, platform, 1);
 		await openUrl(app, `malini://auth?code=e2e-code&state=${signIn.state}`);
-		await expect(settings.getByText('Signed in to Bestboy as E2E Person')).toBeVisible();
+		await expect(account).toContainText('Signed in to Bestboy as E2E Person');
 		await page.keyboard.press('Escape');
 		await expect(settings).toHaveCount(0);
 
@@ -377,22 +378,22 @@ test('the profile menu opens Stats, the brain and Settings with or without Bestb
 
 		await badge.click();
 		await expect(profile).toBeVisible();
-		await expect(items).toHaveCount(4);
-		await expect(items).toContainText(['Stats', 'Brain', 'Settings', 'Sign out']);
+		await expect(items).toHaveCount(5);
+		await expect(items).toContainText(['Profile', 'Stats', 'Brain', 'Settings', 'Sign out']);
 		await profile.getByRole('menuitem', { name: 'Settings' }).click();
 		await expect(profile).toHaveCount(0);
 		await expect(settings).toBeVisible();
 		await settings
 			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Profile' })
+			.getByRole('link', { name: 'Accounts' })
 			.click();
-		await settings.getByRole('button', { name: 'Sign out' }).click();
-		await expect(settings.getByText('Not signed in to Bestboy')).toBeVisible();
+		await account.getByRole('button', { name: 'Sign out' }).click();
+		await expect(account).toContainText('Not signed in to Bestboy');
 		await page.keyboard.press('Escape');
 		await expect(badge).toContainText('@e2e-user');
 		await badge.click();
-		await expect(items).toHaveCount(3);
-		await expect(items).toContainText(['Stats', 'Brain', 'Settings']);
+		await expect(items).toHaveCount(4);
+		await expect(items).toContainText(['Profile', 'Stats', 'Brain', 'Settings']);
 		await expect(profile.getByText('E2E Person')).toHaveCount(0);
 		await page.keyboard.press('Escape');
 		expectCleanConsole(app);
@@ -430,7 +431,7 @@ test('a 7-day streak that ended three days ago peeks out of the sidebar in place
 	try {
 		const { page } = app;
 		await recordBrowser(app);
-		const peek = page.getByRole('region', { name: 'Milestone' });
+		const peek = page.getByRole('region', { name: 'Milestone', exact: true });
 		const archived = page.getByRole('list', { name: 'Recently archived' });
 		await expect(peek.getByText('7 days straight')).toBeVisible({ timeout: 20_000 });
 		await expect(peek.getByText('agents skipped lunch')).toBeVisible();
@@ -449,23 +450,20 @@ test('a 7-day streak that ended three days ago peeks out of the sidebar in place
 		);
 		await captureFlow(app, 'moment-sheet');
 		await sheet.getByRole('button', { name: 'Claim @e2e-user' }).click();
-		const settings = page.getByRole('dialog', { name: 'Settings' });
+		const profilePage = page.getByTestId('profile-page');
 		await expect(
-			settings.getByText('Sign in to Bestboy in your browser, then come back.'),
+			profilePage.getByText('Sign in to Bestboy in your browser, then come back.'),
 		).toBeVisible();
 		await expect.poll(async () => (await openedUrls(app)).length).toBe(1);
-		await settings.getByRole('button', { name: 'Cancel' }).click();
+		await profilePage.getByRole('button', { name: 'Cancel' }).click();
 
-		const milestones = settings.getByRole('switch', { name: 'Milestone cards' });
+		const milestones = profilePage.getByRole('switch', { name: 'Milestone cards' });
 		await milestones.click();
 		await expect(milestones).toHaveAttribute('aria-checked', 'false');
-		await page.keyboard.press('Escape');
-		await expect(settings).toHaveCount(0);
 		await expect(peek).toHaveCount(0);
 
-		await openProfileSettings(page);
-		await settings.getByRole('switch', { name: 'Milestone cards' }).click();
-		await page.keyboard.press('Escape');
+		await openProfile(page);
+		await profilePage.getByRole('switch', { name: 'Milestone cards' }).click();
 		await expect(peek.getByText('7 days straight')).toBeVisible({ timeout: 20_000 });
 		await peek.getByRole('button', { name: 'Dismiss milestone' }).click();
 		await expect(peek).toHaveCount(0);
@@ -488,7 +486,7 @@ test('closing a milestone keeps the next one away for a week, even one reached s
 	const first = await launchWithPastRuns(env, 7, 3);
 	let again: LaunchedApp | null = null;
 	try {
-		const firstPeek = first.page.getByRole('region', { name: 'Milestone' });
+		const firstPeek = first.page.getByRole('region', { name: 'Milestone', exact: true });
 		await expect(firstPeek.getByText('7 days straight')).toBeVisible({ timeout: 20_000 });
 		await firstPeek.getByRole('button', { name: 'Dismiss milestone' }).click();
 		await expect(firstPeek).toHaveCount(0);
@@ -514,7 +512,7 @@ test('closing a milestone keeps the next one away for a week, even one reached s
 			page.getByRole('list', { name: 'Recently archived' }).getByRole('listitem'),
 		).toHaveCount(1);
 		await page.waitForTimeout(1_000);
-		await expect(page.getByRole('region', { name: 'Milestone' })).toHaveCount(0);
+		await expect(page.getByRole('region', { name: 'Milestone', exact: true })).toHaveCount(0);
 		await captureFlow(again, 'milestone-quiet-week');
 		expectCleanConsole(again);
 	} finally {
@@ -532,9 +530,8 @@ test('Projects on Bestboy sends only the link, the runs per day and CHANGELOG.md
 	try {
 		const { page } = app;
 		await recordBrowser(app);
-		await openProfileSettings(page);
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		const section = settings.getByRole('region', { name: 'Projects on Bestboy' });
+		const profilePage = await openProfile(page);
+		const section = profilePage.getByRole('region', { name: 'Projects on Bestboy' });
 		const row = section.getByRole('listitem');
 		await expect(row).toHaveCount(1);
 		const repository = (await row.getByRole('heading').textContent())?.trim() ?? '';
@@ -551,7 +548,9 @@ test('Projects on Bestboy sends only the link, the runs per day and CHANGELOG.md
 		await section.getByRole('button', { name: 'Sign in' }).click();
 		const signIn = await signInUrl(app, platform, 1);
 		await openUrl(app, `malini://auth?code=e2e-code&state=${signIn.state}`);
-		await expect(settings.getByText('Signed in to Bestboy as E2E Person')).toBeVisible();
+		let account = await openBestboyAccount(page);
+		await expect(account).toContainText('Signed in to Bestboy as E2E Person');
+		await closeSettings(page);
 		await expect(link).toBeEnabled();
 		await expect(section.getByText('Sign in to Bestboy to turn one on')).toHaveCount(0);
 
@@ -604,18 +603,17 @@ test('Projects on Bestboy sends only the link, the runs per day and CHANGELOG.md
 		await expect.poll(async () => (await openedUrls(app)).at(-1)).toBe(projectPage);
 
 		const sentBeforeSignOut = projectUploads(platform).length;
-		await settings.getByRole('button', { name: 'Sign out' }).click();
-		await expect(settings.getByText('Not signed in to Bestboy')).toBeVisible();
+		account = await openBestboyAccount(page);
+		await account.getByRole('button', { name: 'Sign out' }).click();
+		await expect(account).toContainText('Not signed in to Bestboy');
+		await closeSettings(page);
 		await expect(toggle).toHaveAttribute('aria-checked', 'true');
 		await expect(toggle).toBeDisabled();
 		await page.waitForTimeout(3_000);
 		expect(projectUploads(platform)).toHaveLength(sentBeforeSignOut);
 		expect(platform.requests.at(-1)).toMatchObject({ method: 'POST', path: '/api/auth/logout' });
 
-		await settings
-			.getByTestId('publish-stats-settings')
-			.getByRole('button', { name: 'Sign in' })
-			.click();
+		await section.getByRole('button', { name: 'Sign in' }).click();
 		const again = await signInUrl(app, platform, 3);
 		await openUrl(app, `malini://auth?code=e2e-code&state=${again.state}`);
 		await expect(toggle).toBeEnabled();
@@ -686,9 +684,20 @@ function copyRun(db: DatabaseSync, id: string, startedAt: Date): void {
 	db.exec('INSERT INTO agent_runs SELECT * FROM copied_run; DROP TABLE copied_run');
 }
 
-async function openProfileSettings(page: Page): Promise<void> {
+async function openProfile(page: Page): Promise<Locator> {
 	await page.reload();
-	await expect(await openSettingsSection(page, 'Profile')).toBeVisible({ timeout: 20_000 });
+	return openProfilePage(page);
+}
+
+async function openBestboyAccount(page: Page): Promise<Locator> {
+	const account = (await openSettingsSection(page, 'Accounts')).getByTestId('bestboy-account');
+	await expect(account).toContainText('Bestboy', { timeout: 20_000 });
+	return account;
+}
+
+async function closeSettings(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Close settings' }).click();
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
 }
 
 function projectUploads(platform: FakeBestboy): FakeBestboy['requests'] {

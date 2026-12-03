@@ -825,6 +825,30 @@ export async function openSettingsSection(page: Page, label: string): Promise<Lo
 	return settings;
 }
 
+export async function openTools(page: Page, label = 'Skills'): Promise<Locator> {
+	await page.getByTestId('global-topbar-tools').click();
+	await page
+		.getByRole('navigation', { name: 'Tools' })
+		.getByRole('link', { name: label, exact: true })
+		.click();
+	const tools = page.getByTestId('tools-page');
+	await expect(tools.getByRole('heading', { level: 1, name: label })).toBeVisible({
+		timeout: 20_000,
+	});
+	return tools;
+}
+
+export async function openProfilePage(page: Page): Promise<Locator> {
+	await page.getByTestId('sidebar-open-profile').click();
+	await page
+		.getByRole('menu', { name: 'Your profile' })
+		.getByRole('menuitem', { name: 'Profile', exact: true })
+		.click();
+	const profile = page.getByTestId('profile-page');
+	await expect(profile).toBeVisible({ timeout: 20_000 });
+	return profile;
+}
+
 export async function openAutomations(page: Page, hash = '#/automations'): Promise<void> {
 	await page.evaluate((next) => {
 		globalThis.location.hash = next;

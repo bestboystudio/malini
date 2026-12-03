@@ -8,7 +8,7 @@ import {
 	launchMalini,
 	listEvents,
 	openActivityGroups,
-	openSettingsFromMenu,
+	openSettingsSection,
 	openWorkstream,
 	seedWorkstream,
 	sendPrompt,
@@ -159,11 +159,7 @@ test('a command that asks to leave the sandbox can be allowed for the rest of th
 		).toBeVisible();
 		await captureFlow(app, 'sandbox-exit-allowed-for-this-chat');
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Agent access', exact: true })
-			.click();
+		await openSettingsSection(page, 'Agents');
 		const grant = page.getByRole('list', { name: 'Always allowed' }).getByRole('listitem');
 		await expect(grant).toHaveCount(1);
 		await expect(grant).toContainText('Run commands outside the sandbox');
@@ -225,11 +221,7 @@ test('what the sandbox blocked can be allowed for the repository, stays listed i
 		await expect(decision).toHaveCount(0);
 		expect(await decisionTheAgentGot(page)).toEqual({ decision: 'allow', scope: 'repository' });
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Agent access', exact: true })
-			.click();
+		await openSettingsSection(page, 'Agents');
 		const grant = page.getByRole('list', { name: 'Always allowed' }).getByRole('listitem');
 		await expect(grant).toHaveCount(1);
 		await expect(grant).toContainText('Sandbox: connect to');
@@ -262,11 +254,7 @@ test('a tool-state folder the sandbox opens by itself needs no card and is liste
 		await expectAssistantReply(page);
 		await expect(decision).toHaveCount(0);
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Agent access', exact: true })
-			.click();
+		await openSettingsSection(page, 'Agents');
 		const grant = page.getByRole('list', { name: 'Always allowed' }).getByRole('listitem');
 		await expect(grant).toHaveCount(1);
 		await expect(grant).toContainText('Sandbox: write');

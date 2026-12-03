@@ -16,7 +16,7 @@ import {
 	sendPrompt,
 	startFreshChat,
 	type LaunchedApp,
-	openSettingsFromMenu,
+	openSettingsSection,
 } from './harness';
 import { startFakeApi } from './fake-api';
 import { seedWorkstreamOnFakeGithub } from './fake-github';
@@ -144,11 +144,7 @@ test('Allow everywhere stops asking in every workstream until the user revokes i
 		});
 		await expect(decision(page)).toHaveCount(0);
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Agent access', exact: true })
-			.click();
+		await openSettingsSection(page, 'Agents');
 		const grants = page.getByRole('list', { name: 'Always allowed' });
 		await expect(grants.getByRole('listitem')).toHaveCount(1);
 		await expect(grants.getByRole('listitem')).toContainText('Run ‘Open draft’');
@@ -232,11 +228,7 @@ test('an agent adds an MCP server once the user always allows it, shows env name
 		await expect(calls.nth(1)).toContainText('Add MCP server ‘grip’');
 		for (const call of await calls.all()) await expect(call).toContainText('Always allowed');
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Agent access', exact: true })
-			.click();
+		await openSettingsSection(page, 'Agents');
 		const grants = page.getByRole('list', { name: 'Always allowed' });
 		await expect(grants.getByRole('listitem')).toHaveCount(1);
 		await expect(grants.getByRole('listitem')).toContainText('Add MCP servers');

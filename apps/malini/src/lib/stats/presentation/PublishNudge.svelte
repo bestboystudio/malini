@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '$hyper-ui/components/button';
 	import { goto } from '$shared/router/navigation';
-	import { PROFILE_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { PROFILE_HREF } from '$shared/router/routes-hrefs';
 	import { turnOnPublishingCommand } from '$lib/stats/application/commands/turn-on-publishing.command';
 
 	interface Props {
@@ -13,7 +13,7 @@
 	function onPublish(): void {
 		onpublish();
 		turnOnPublishingCommand();
-		void goto(PROFILE_SETTINGS_HREF);
+		void goto(PROFILE_HREF);
 	}
 </script>
 

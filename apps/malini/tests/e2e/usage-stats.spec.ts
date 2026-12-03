@@ -48,7 +48,7 @@ test('the first-run picker says nothing about usage stats while the login shell 
 	}
 });
 
-test('Settings → Privacy names the switch Share usage stats', async () => {
+test('Settings → This Mac names the switch Share usage stats', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -56,7 +56,7 @@ test('Settings → Privacy names the switch Share usage stats', async () => {
 		const source = await createSourceRepo(app.root);
 		await seedWorkstream(page, source, 'e2e-usage-stats-ws', 'Usage stats');
 		await page.evaluate(() => {
-			location.hash = '#/settings/privacy';
+			location.hash = '#/settings/this-mac';
 		});
 		await page.reload();
 		await expect(page.getByRole('switch', { name: 'Share usage stats' })).toHaveAttribute(

@@ -10,23 +10,23 @@ The same account puts the projects you build with Malini on bestboy.dev; see [Pr
 
 ## Your Bestboy account
 
-Settings, Profile shows your Bestboy account.
+Settings, Accounts shows your Bestboy account.
 Signed out, it says **Not signed in to Bestboy**, and **Sign in** opens your browser to sign in with Google or an email code.
 Signing in publishes nothing; it only tells Malini who you are on bestboy.dev.
 While you are signed in, Malini's usage stats carry your account, as a hash made on your Mac; signed out, they carry a random ID made for this install, linked to nothing else.
-You turn them off in Settings, Privacy, **Share usage stats**.
+You turn them off in Settings, This Mac, **Share usage stats**.
 Signed in, it shows your name and email, and **Sign out**.
 
 Your picture and handle sit at the bottom of the sidebar, or a plain figure while Malini knows neither.
-Click them for **Stats**, **Brain** and **Settings**; **⌘,** opens Settings too.
+Click them for **Profile**, **Stats**, **Brain** and **Settings**; **⌘,** opens Settings too.
 Signed in, the menu adds your name and a line about your week: a flame and a cheer such as **Crushing it as always** while you keep up your pace, or a sun and one such as **Warming up before taking over the world** while it is quieter.
 You keep up your pace when the last 7 days hold at least three quarters of your average week over the 4 weeks before them, counted on your Mac.
 Signed in, **Open profile** opens your public profile once you publish, and **Sign out** signs you out.
-The same account publishes your extensions, from **Extensions you publish** lower on Profile; see [Publish an extension](/malini/docs/extensions.md#publish-an-extension).
+The same account publishes your extensions, from **Extensions you publish** on Profile; see [Publish an extension](/malini/docs/extensions.md#publish-an-extension).
 
 ## Publish my stats
 
-Turn on **Publish my stats** in Settings, Profile, or click **Publish my stats** under **Share card** in the Stats panel.
+Turn on **Publish my stats** on Profile, or click **Publish my stats** under **Share card** in the Stats panel.
 
 1. If you are not signed in yet, Malini opens your browser to sign in to Bestboy, and the browser hands you back to Malini through a `malini://` link.
 2. Back in Malini, you choose your profile address, `bestboy.dev/@handle`, filled in with your GitHub login.
@@ -66,7 +66,7 @@ It also shows how many tokens your agents went through, and your automation scor
 ### Public repositories
 
 Your profile names no repository unless you pick it.
-Under **Public repositories**, Settings lists the repositories you ran agents in that GitHub reports public, and you can pick up to 10.
+Under **Public repositories**, Profile lists the repositories you ran agents in that GitHub reports public, and you can pick up to 10.
 Malini names a picked repository only while GitHub still reports it public.
 Every other repository counts only toward two totals, public and private, and a repository that is not on GitHub counts as private.
 
@@ -92,7 +92,7 @@ Until you publish, click the card to see both cards and claim your `bestboy.dev/
 Once your profile is public, only the line shows, with **Share** beside it: it opens both cards, and **Copy card** and **Copy link** share them.
 The × closes the card and brings **Recently archived** back, and no card shows for a week after.
 After that week, only a milestone reached since you closed the last card shows, so a card stays rare.
-**Milestone cards** in Settings, Profile turns them off.
+**Milestone cards** on Profile turns them off.
 Milestones are worked out on your Mac and nothing about them leaves it until you publish.
 
 ## Every number Malini sends
@@ -136,7 +136,7 @@ Once seeded, a profile grows only as days pass, so a made-up history takes as lo
 ## Projects on Bestboy
 
 The front page of bestboy.dev shows projects built with Malini, and a project gets there only from Malini.
-Settings, Profile, **Projects on Bestboy** lists the repositories you ran agents in, busiest first, with their runs and the days you ran them.
+Profile, **Projects on Bestboy**, lists the repositories you ran agents in, busiest first, with their runs and the days you ran them.
 Each one has a switch and a link: the page a visitor opens, such as `https://garden-wars.io`.
 Malini fills the link in from the repository's homepage on GitHub when it has one, and a repository without a link stays off until you write one.
 

@@ -770,7 +770,7 @@ export const CONTRACT_REFERENCE: ContractReference = {
 		{
 			channel: 'secrets:saved',
 			description:
-				'Fires when you save secrets, on the card a chat showed or under Settings, Secrets, with their names, the repository they are for (`null` for everywhere), and the request and chat they answer, or `null` from Settings. It never carries a value.',
+				'Fires when you save secrets, on the card a chat showed or under Tools, Secrets, with their names, the repository they are for (`null` for everywhere), and the request and chat they answer, or `null` from Tools. It never carries a value.',
 			facts: ['names', 'unsaved', 'repository', 'requestId', 'sessionId'],
 			payloadType: 'SecretsSavedEvent',
 			payload:
@@ -788,7 +788,7 @@ export const CONTRACT_REFERENCE: ContractReference = {
 		{
 			channel: 'secrets:deleted',
 			description:
-				'Fires when you delete a secret under Settings, Secrets, with its name and the repository it was for (`null` for everywhere).',
+				'Fires when you delete a secret under Tools, Secrets, with its name and the repository it was for (`null` for everywhere).',
 			facts: ['name', 'repository'],
 			payloadType: 'SecretDeletedEvent',
 			payload: 'type SecretDeletedEvent = Readonly<{ name: string; repository: string | null }>;',

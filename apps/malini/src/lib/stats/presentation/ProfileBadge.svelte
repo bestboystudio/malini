@@ -5,7 +5,7 @@
 	import { SensitiveText } from '$hyper-ui/components/sensitive';
 	import { Icon } from '$hyper-ui/icons';
 	import { goto } from '$shared/router/navigation';
-	import { BRAIN_HREF, SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { BRAIN_HREF, PROFILE_HREF, SETTINGS_HREF } from '$shared/router/routes-hrefs';
 	import { RepositoryAvatar, githubAuthQuery } from '$shared/repositories/repositories.api';
 	import { weekPace } from '$lib/stats/domain/pace';
 	import { publishedProfileUrl } from '$lib/stats/domain/published-profile';
@@ -48,6 +48,10 @@
 
 	function onOpenChange(next: boolean): void {
 		if (next) loadActivityCommand();
+	}
+
+	function openProfile(): void {
+		void goto(PROFILE_HREF);
 	}
 
 	function openBrain(): void {
@@ -137,6 +141,10 @@
 					<span class="min-w-0 flex-1 truncate text-left">Open profile</span>
 				</DropdownItem>
 			{/if}
+			<DropdownItem role="menuitem" class="gap-2.5" onSelect={openProfile}>
+				<Icon name="globe" size={15} class="shrink-0" />
+				<span class="min-w-0 flex-1 truncate text-left">Profile</span>
+			</DropdownItem>
 			<DropdownItem role="menuitem" class="gap-2.5" onSelect={onopenstats}>
 				<Icon name="signal" size={15} class="shrink-0" />
 				<span class="min-w-0 flex-1 truncate text-left">Stats</span>

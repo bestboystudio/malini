@@ -2,6 +2,7 @@ import type { RouteNode } from '$shared/router/hash-router.svelte';
 
 const automationsPage = () => import('./presentation/pages/AutomationsPage.svelte');
 const brainPage = () => import('./presentation/pages/BrainPage.svelte');
+const toolsPage = () => import('./presentation/pages/ToolsPage.svelte');
 
 export const routes: RouteNode = {
 	segment: '',
@@ -37,6 +38,7 @@ export const routes: RouteNode = {
 						{ segment: 'activity', page: automationsPage },
 						{ segment: 'explorer', page: automationsPage },
 						{ segment: 'recipes', page: automationsPage },
+						{ segment: 'settings', page: automationsPage },
 						{ segment: 'routines', redirect: '/automations' },
 						{
 							segment: ':automationId',
@@ -48,7 +50,24 @@ export const routes: RouteNode = {
 				{
 					segment: 'brain',
 					page: brainPage,
-					children: [{ segment: ':path', page: brainPage }],
+					children: [
+						{ segment: 'settings', page: brainPage },
+						{ segment: ':path', page: brainPage },
+					],
+				},
+				{
+					segment: 'tools',
+					page: toolsPage,
+					children: [
+						{ segment: 'mcp-servers', page: toolsPage },
+						{ segment: 'marketplace', page: toolsPage },
+						{ segment: 'secrets', page: toolsPage },
+						{ segment: 'autofill', page: toolsPage },
+					],
+				},
+				{
+					segment: 'profile',
+					page: () => import('./presentation/pages/ProfilePage.svelte'),
 				},
 			],
 		},

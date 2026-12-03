@@ -93,20 +93,20 @@ Its output opens inside the code block, under the command, as it prints, with ho
 ## Compact the conversation
 
 Every chat and automation compacts on its own once its context fills the context window, 280K tokens instead of the model's full window, which is 1M for Opus, and the context gauge counts against it.
-**Settings → Models → Context window** moves it from 100K to 1M; the mark on the slider is the recommended 280K.
+**Settings → Agents → Context window** moves it from 100K to 1M; the mark on the slider is the recommended 280K.
 A chat takes a new window with its next prompt, after any run in progress ends, and Malini's window wins over one you pick with `/autocompact` or in your Claude Code settings.
 Type **/** and pick **/compact** to have the chat's Claude Code summarize the conversation so far and free up context.
 Type instructions after **/compact** to say what the summary should keep.
 Right after any compaction, Malini puts every message of the chat back into the agent's context, word for word: each prompt you wrote and each reply the agent gave, without the turns you undid, the newest 256 KB of them.
 The summary still covers tool calls and their output, which the agent can read again.
 On 16 long chats, the 280K window with every message put back cost about 76% of Claude Code's own window, and a compaction kept 86% of what mattered instead of 70%.
-**Settings → Models → Optimize context** does both, and stays on until you turn it off.
+**Settings → Agents → Optimize context** does both, and stays on until you turn it off.
 Turned off, Malini sets no window and puts nothing back: Claude Code compacts at its own window, or the one you pick with `/autocompact` or in your Claude Code settings, and the agent keeps only the summary.
 A compaction shows in the chat as a step, whether you asked for it or Claude Code ran out of room, and the context gauge drops once it ends.
 
 ## Trim command output
 
-Command output is most of what an agent reads, so **Settings → Models → Trim command output** shortens it before the agent reads it.
+Command output is most of what an agent reads, so **Settings → Agents → Trim command output** shortens it before the agent reads it.
 The output of common commands, such as `git status`, `git log`, `grep`, `ls` and `gh pr checks`, reaches the agent as a short summary, and the exit code stays the same.
 A chat spends fewer tokens on each command and goes further before it compacts.
 The command stays as the agent wrote it: the chat shows it, and your rules, auto mode and the approval card check it, before Malini adds the filter on its way to run.
@@ -138,19 +138,19 @@ Hover a preset and click the **×** at the end of its row to remove it.
 Every chat keeps its own model, effort, access and report, so what you pick in one chat never changes another.
 A new chat starts with the model, effort, plan mode, access and report you picked last, in any chat.
 Picking another model in a chat that already ran sends your next prompt to a new chat with that model.
-Turning plan mode on or off picks the planning or implementation model from **Settings → Models**, and **Implement plan** starts with the implementation model.
+Turning plan mode on or off picks the planning or implementation model from **Settings → Agents**, and **Implement plan** starts with the implementation model.
 An automation's chat shows the model, effort and plan mode its automation ran with, so a reply you send there runs the same way unless you change it.
 Send with a model that is not connected and the prompt still lands in the chat, with a strip under it that asks for what it needs: a DeepSeek or OpenCode API key, with a link to get one, a Claude sign-in, or a ChatGPT sign-in.
 Connecting runs the prompt, and **Cancel** or Escape puts it back in the composer.
 It waits under its strip while you switch chats or restart Malini, the sidebar marks its workstream **Needs you**, and an edited prompt rewinds its checkpoint, then waits the same way.
-You can also save either key in **Settings → Providers**; Malini seals it with your Mac's keychain and never shows it again.
+You can also save either key in **Settings → Accounts**; Malini seals it with your Mac's keychain and never shows it again.
 The key never leaves Malini: Claude Code talks to a server Malini runs on your Mac that only Malini's own runs can call, and that server adds the key and talks to DeepSeek or OpenCode.
 OpenCode sells Go, a subscription, and Console, credits per request, and one key covers either: saving it sends OpenCode one-token messages that answer Go or Console.
 A Console key lists Console's models.
 A Go key lists Go's models and Console's too: a model Go sells runs on your subscription, and a model only Console sells, such as Gemini 4 Neon, uses your Console credits.
 The picker puts those under **On Console credits**, marks an earlier version **Credits**, and the menu a model runs on names OpenCode's **Your Go plan** or **Console credits**.
 **Check again** beside the model count asks again after you change plans, and the card names the plan only for Go: **Key saved. Your Go plan.**
-DeepSeek's and OpenCode's models, and Claude's earlier versions, come from [models.dev](https://models.dev), which Malini reads at launch and at most once an hour as you open the picker or **Settings → Providers**, so a new model shows up without an update.
+DeepSeek's and OpenCode's models, and Claude's earlier versions, come from [models.dev](https://models.dev), which Malini reads at launch and at most once an hour as you open the picker or **Settings → Accounts**, so a new model shows up without an update.
 Each model says whether it reads images and how much context it holds; Malini lists only models that can use tools, and lists OpenCode's free models only on Go, since OpenCode keeps them to its own apps on Console.
 
 ## ChatGPT plan
@@ -159,8 +159,8 @@ A ChatGPT plan runs GPT models in Claude Code, with Claude Code's tools, subagen
 Pick a GPT model, choose **ChatGPT** where the model shows who runs it, and send.
 The first send asks you to sign in: **Continue with ChatGPT** opens your browser on OpenAI's own sign-in, and the prompt goes once you are back.
 Go, Plus and Pro plans can sign in; on a Free plan, OpenAI's page offers **Upgrade** instead of **Continue**.
-**Settings → Providers** signs in and out too, and lists the models your plan runs, which Malini reads from OpenAI after you sign in and at most once an hour after that.
-A read that fails goes again the next time you open the picker or **Settings → Providers**.
+**Settings → Accounts** signs in and out too, and lists the models your plan runs, which Malini reads from OpenAI after you sign in and at most once an hour after that.
+A read that fails goes again the next time you open the picker or **Settings → Accounts**.
 A plan does not run every GPT model: send with one it lacks and Malini keeps your prompt and says "Your ChatGPT plan does not include this model." until you pick another.
 Malini keeps your ChatGPT sign-in encrypted on your Mac, and it never leaves Malini: Claude Code talks to a server Malini runs on your Mac that only Malini's own runs can call, and that server talks to OpenAI.
 With a GPT model picked, the context card shows your ChatGPT account with "Using ChatGPT plan" and **Manage usage**, which opens your usage on chatgpt.com, since ChatGPT does not tell apps how much of the plan is left.
@@ -179,7 +179,7 @@ Usage comes from the account's runs, so a fresh account shows it after its next 
 OpenCode's usage, five-hour, weekly, and monthly, shows once the key is on the Go plan with Usage: Read allowed, read from OpenCode while its model is picked or when you point at the gauge, at most once a minute.
 With an OpenCode Go model picked, the composer shows that same reading as the "X% used" chip.
 A key without Go, or without Usage: Read, shows nothing.
-The same accounts sit in **Settings → Providers**, and **Accounts…** in Malini's menu bar icon opens it.
+The same accounts sit in **Settings → Accounts**, and **Accounts…** in Malini's menu bar icon opens it.
 **Add account** signs in to another account through your browser, and **Switch** moves to an account you used before.
 After that, Malini keeps the account you leave signed in, encrypted on your Mac, so switching back takes one click, and your browser opens only when Claude asks you to sign in again.
 A switch applies to Claude Code everywhere, in your terminal too, and each chat moves to the new account with its next prompt.
@@ -191,7 +191,7 @@ Until then, pointing at the chat's gauge names the account it last ran on.
 - **Sandboxed** edits the workstream and runs commands without asking, and asks for anything else.
 - **Full access** never asks, and runs every command outside [the sandbox](#the-sandbox), where it can read and change anything on your Mac.
 
-An access you pick in a chat is what every new chat starts with, in every workstream, and **Settings > Agent access > Default access** shows and changes the same pick.
+An access you pick in a chat is what every new chat starts with, in every workstream, and **Settings > Agents > Default access** shows and changes the same pick.
 With **Auto** or **Sandboxed**, every command runs in the sandbox.
 
 When the agent asks, the chat shows what it wants to do, with a **Permission request** strip under it: deny it, or approve once, or always for the chat, the workstream, or everywhere.
@@ -199,7 +199,7 @@ The request stays in the chat, and its strip then says what you picked.
 Malini's own tools ask only outside the chat's own work: archiving a workstream the chat started, or running an automation in its workstream or one it started, goes through without asking, unless the automation opens the first draft or merges.
 A push to a draft that is already open goes through without asking too.
 See [how often Malini's tools ask](/malini/docs/agent-tools.md#you-decide-how-often-it-asks).
-**Settings > Agent access** lists everything you always allow, and **Revoke** takes it back.
+**Settings > Agents** lists everything you always allow, and **Revoke** takes it back.
 
 When auto mode blocks a call, the chat asks you instead of failing it, with the reason auto mode gave.
 **Allow once** lets Claude retry that exact call.
@@ -249,13 +249,13 @@ An agent starts a server in the background and stops it through Claude Code, sin
 What a command leaves running, with `&`, `nohup` or `disown`, stops when that command ends, so a server that should outlive it starts in the background.
 
 Tools keep state of their own outside your files, and the sandbox opens general tool state by folder without a card: `~/Library/Logs/<tool>`, `~/.local/state/<tool>`, the caches, the temporary folders, a dot folder at the top of your home, and `~/Library/Application Support/<tool>` when the folder matches the program's name.
-Malini records each one in Settings, Agent access, and every later command keeps it.
+Malini records each one in Settings, Agents, and every later command keeps it.
 When a command needs anything else the sandbox blocks, Malini reads what it blocked from the macOS log, and the chat asks you to open just that.
 What Chrome and Electron look up and do without stays out of what the agent hears, so a command that worked never sends it to ask you.
 After a command that worked, the agent hears each block once per chat; after one that failed, it hears every block that command hit.
 The card lists each folder or socket the sandbox blocked while that command ran, such as Docker's, and what opening it lets a command do; what other commands hit stays off it.
 **Allow once** opens it for that command, and the same card comes back the next time it asks.
-**Always allow** keeps it open for the chat, the repository or every repository, until you revoke it in Settings, Agent access.
+**Always allow** keeps it open for the chat, the repository or every repository, until you revoke it in Settings, Agents.
 The command still runs in the sandbox, and a folder you open keeps its git hooks, git config, `.claude/settings.json`, `.mcp.json` and program folders such as `~/.cargo/bin` closed, so `brew install` and `cargo install` wait for you to run them outside.
 Malini never offers your files in those folders, your credentials or a folder that holds them, its own data, the workstream or a folder every app shares.
 A Chrome that a command starts in the sandbox needs `--no-sandbox`, and opening folders does not change that, so the agent hears it and uses Malini's browser to look at pages.
@@ -265,7 +265,7 @@ Its row says `ran in the sandbox`, whatever the agent wrote about it.
 When Malini sees nothing it can open, it keeps the command in the sandbox without asking, and the agent carries on with the rest of the task.
 Under the turn's report, **Kept in the sandbox** lists each such command with **Run outside**.
 It runs the command in the workstream outside the sandbox, where it can read and change anything on your Mac, shows its output there, and the agent reads that output with your next prompt.
-A chat you let out before with **Allow for this chat** runs every command outside without asking until you revoke it in Settings, Agent access.
+A chat you let out before with **Allow for this chat** runs every command outside without asking until you revoke it in Settings, Agents.
 A command inside the sandbox cannot let itself out.
 
 ## Reports
@@ -345,7 +345,7 @@ Once you pick one, the agent builds it into the real thing and removes what it r
 
 ### Plain English
 
-**Settings → Models → Plain English** has every agent write its chat replies in ASD-STE100 Simplified Technical English, the controlled English of aircraft manuals: common words, active voice, simple tenses, and one statement per sentence of 20 words or fewer.
+**Settings → Agents → Plain English** has every agent write its chat replies in ASD-STE100 Simplified Technical English, the controlled English of aircraft manuals: common words, active voice, simple tenses, and one statement per sentence of 20 words or fewer.
 It is on until you turn it off, and the next prompt of every chat follows the switch.
 It sets how an agent writes, never how much: the report resolution sets how long a report is.
 It covers chat replies only.
@@ -358,7 +358,7 @@ A reply that passes waits a few seconds for the check; one that goes back costs 
 
 ## The lid closed
 
-**Settings → Power → Keep working with the lid closed** keeps your Mac awake with its lid closed while an agent works, so a turn goes on in your bag.
+**Settings → This Mac → Keep working with the lid closed** keeps your Mac awake with its lid closed while an agent works, so a turn goes on in your bag.
 It is off until you turn it on.
 Turning it on asks for your password once: Malini adds `/etc/sudoers.d/malini`, which lets your account run `pmset -a disablesleep 1` and `pmset -a disablesleep 0` as root without a password, and nothing else.
 If `/etc/sudoers.d/close-my-lid` already allows those two commands, Malini asks for nothing.
@@ -375,11 +375,11 @@ It comes from [Close My Lid](https://github.com/krishkalaria12/close-my-lid) by 
 
 ## Sounds
 
-Malini plays one sound when an agent finishes and another when it needs you: a question, an approval, or a failed run.
-**Settings → Sounds** picks each one from the same list: the Malini chime and 16 more that ship with Malini, the same on every Mac.
+Malini plays one sound when an agent finishes, another when it needs you: a question, an approval, or a failed run, and a third when Malini merges a workstream's pull request.
+**Settings → Look & sound** picks each one from the same list: the Malini chime and 16 more that ship with Malini, the same on every Mac.
 Play one before you pick it, and the menu stays open while you try others.
 **Record a sound…** records up to 3 seconds from your microphone, after macOS asks you to allow it, and **Choose a file…** adds a sound file of up to 5 MB.
-Your own sounds join both lists, and **No sound** turns one off.
+Your own sounds join every list, and **No sound** turns one off.
 The trash button beside one of yours removes it once you click **Remove**, and a moment that played it goes back to its default.
 
 ## Context
@@ -433,7 +433,7 @@ A crash or a force quit gives Malini no time to pause the run, and a quit pauses
 ## Skills
 
 A chat loads every Claude Code skill that is on.
-Settings, Skills ranks your skills and plugins by how often Claude Code used them, and turns them off in Claude Code's own settings.
+**Tools**, the puzzle piece in the top bar, opens on **Skills**, which ranks your skills and plugins by how often Claude Code used them, and turns them off in Claude Code's own settings.
 An [automation](/malini/docs/automations.md) can name the skills it loads.
 
 ## MCP servers
@@ -454,7 +454,7 @@ Ask the agent to add a server and it does, with [`mcp_servers_add`](/malini/docs
 A server that needs a sign-in opens its sign-in page in your browser, and the agent goes on once you finish.
 So does a server that asks for a sign-in only when the agent calls one of its tools.
 
-Settings, MCP servers lists every server a chat in the open workstream connects, grouped by where it comes from: claude.ai connectors, each plugin, your own servers, and the repository's `.mcp.json`.
+Tools, MCP servers lists every server a chat in the open workstream connects, grouped by where it comes from: claude.ai connectors, each plugin, your own servers, and the repository's `.mcp.json`.
 It opens with what it found last time and updates each row live while its server connects, signs in or fails.
 Filter it to the servers that need you or the ones that are off, sign in or retry from there, and switch any server on or off.
 A browser server says it is hidden from agents; its switch still turns it off for the terminal too.

@@ -85,7 +85,7 @@ test('a chat renders code, long command output, images and masked paths', async 
 			timeout: 5_000,
 		});
 
-		await openSettings(page, 'privacy');
+		await openSettings(page, 'this-mac');
 		const streamerMode = page.getByRole('group', { name: 'Streamer mode' });
 		await streamerMode.getByRole('button', { name: 'On' }).click();
 		await openWorkstream(page, seeded.workstreamId);
@@ -96,7 +96,7 @@ test('a chat renders code, long command output, images and masked paths', async 
 		await reveal.first().click();
 		await expect(reveal).toHaveCount(masked - 1);
 		await expect(run.getByText('/Users/ada/notes.md').first()).toBeVisible();
-		await openSettings(page, 'privacy');
+		await openSettings(page, 'this-mac');
 		await streamerMode.getByRole('button', { name: 'Off' }).click();
 		await openWorkstream(page, seeded.workstreamId);
 		await expect(run.getByText('/Users/ada/notes.md')).toBeVisible();

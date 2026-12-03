@@ -45,10 +45,12 @@
 	import AutomationsSidebar from '../AutomationsSidebar.svelte';
 	import BrainSidebar from '../BrainSidebar.svelte';
 	import Sidebar from '../Sidebar.svelte';
+	import ToolsSidebar from '../ToolsSidebar.svelte';
 	import {
 		AUTOMATIONS_HREF,
 		BRAIN_HREF,
 		REPOSITORIES_HREF,
+		TOOLS_HREF,
 		workstreamHref,
 	} from '$shared/router/routes-hrefs';
 	import { globalTopBarBandSlot } from '$shared/shell/global-topbar-actions.svelte';
@@ -82,6 +84,7 @@
 	const chromeHidden = $derived(onboardingQuery.data.picking);
 	const inAutomations = $derived(page.route.id?.startsWith(AUTOMATIONS_HREF) ?? false);
 	const inBrain = $derived(page.route.id?.startsWith(BRAIN_HREF) ?? false);
+	const inTools = $derived(page.route.id?.startsWith(TOOLS_HREF) ?? false);
 	let lastWorkstreamId = $state<string | null>(null);
 	const automationsBackHref = $derived(
 		lastWorkstreamId ? workstreamHref(lastWorkstreamId) : REPOSITORIES_HREF,
@@ -146,6 +149,8 @@
 		<AutomationsSidebar backHref={automationsBackHref} backLabel="Workstreams" />
 	{:else if !chromeHidden && inBrain}
 		<BrainSidebar backHref={automationsBackHref} backLabel="Workstreams" />
+	{:else if !chromeHidden && inTools}
+		<ToolsSidebar backHref={automationsBackHref} backLabel="Workstreams" />
 	{:else if !chromeHidden}
 		<Sidebar
 			repositories={connectedRepositories}

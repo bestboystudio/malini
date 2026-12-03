@@ -3,6 +3,7 @@ import { aboutWorkstream } from '$shared/errors/toast-subject';
 import { goto } from '$shared/router/navigation';
 import { REPOSITORIES_HREF, workstreamHref } from '$shared/router/routes-hrefs';
 import { page } from '$shared/router/state';
+import { playSignalSoundCommand } from '$shared/sounds/sounds.api';
 import {
 	pullRequestNeedsYouAnnouncement,
 	type PullRequestShipChange,
@@ -18,6 +19,7 @@ function acceptShipChangeCommand(change: PullRequestShipChange, workstreamName: 
 	pullRequestShipAggregate.accept(workstreamId, change.ship);
 	if (change.mergedPullRequestNumber !== null) {
 		pullRequestStateAggregate.observe(workstreamId, 'merged');
+		playSignalSoundCommand('merged');
 		if (!previous?.keep && page.params.workstreamId === workstreamId) void goto(REPOSITORIES_HREF);
 	}
 

@@ -8,6 +8,9 @@
 	import { loadCheckoutsFolderCommand } from '$lib/app/application/commands/load-checkouts-folder.command';
 	import { restartMaliniCommand } from '$lib/app/application/commands/restart-malini.command';
 	import { checkoutsFolderQuery } from '$lib/app/application/queries/checkouts-folder.query.svelte';
+	import LidHoldSettings from '../LidHoldSettings.svelte';
+	import StreamerModeSettings from '../StreamerModeSettings.svelte';
+	import UsageDataSettings from '../UsageDataSettings.svelte';
 	import SettingsSection from './SettingsSection.svelte';
 
 	const PROBLEMS: Readonly<Record<CheckoutsFolderProblem, (folder: string) => string>> = {
@@ -26,8 +29,8 @@
 	onMount(loadCheckoutsFolderCommand);
 </script>
 
-<SettingsSection title="Storage" description="Where your clones and workstreams live on this Mac.">
-	<Well title="Storage" headed={false}>
+<SettingsSection title="This Mac" description="Disk, sleep, and what leaves this Mac.">
+	<Well title="Storage">
 		<div
 			class="border-surface-50-border bg-surface-50 divide-surface-50-border divide-y-[0.5px] rounded-xl border-[0.5px]"
 		>
@@ -75,6 +78,19 @@
 					</p>
 				{/if}
 			</div>
+		</div>
+	</Well>
+	<Well title="Power">
+		<div class="border-surface-50-border bg-surface-50 rounded-xl border-[0.5px]">
+			<LidHoldSettings />
+		</div>
+	</Well>
+	<Well title="Privacy">
+		<div
+			class="border-surface-50-border bg-surface-50 divide-surface-50-border divide-y-[0.5px] rounded-xl border-[0.5px]"
+		>
+			<UsageDataSettings />
+			<StreamerModeSettings />
 		</div>
 	</Well>
 </SettingsSection>

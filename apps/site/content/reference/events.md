@@ -1663,7 +1663,7 @@ type BrainChangedEvent = Readonly<{ status: BrainStatus }>;
 
 ## `secrets:saved`
 
-Fires when you save secrets, on the card a chat showed or under Settings, Secrets, with their names, the repository they are for (`null` for everywhere), and the request and chat they answer, or `null` from Settings. It never carries a value.
+Fires when you save secrets, on the card a chat showed or under Tools, Secrets, with their names, the repository they are for (`null` for everywhere), and the request and chat they answer, or `null` from Tools. It never carries a value.
 
 An automation sees: `names`, `unsaved`, `repository`, `requestId`, `sessionId`
 
@@ -1693,7 +1693,7 @@ type SecretRequestDismissedEvent = Readonly<{ requestId: string; sessionId: stri
 
 ## `secrets:deleted`
 
-Fires when you delete a secret under Settings, Secrets, with its name and the repository it was for (`null` for everywhere).
+Fires when you delete a secret under Tools, Secrets, with its name and the repository it was for (`null` for everywhere).
 
 An automation sees: `name`, `repository`
 

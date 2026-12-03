@@ -121,18 +121,18 @@ test('a Claude account added from the context card signs in through the browser 
 		await expect(
 			settings
 				.getByRole('navigation', { name: 'Settings' })
-				.getByRole('link', { name: 'Providers' }),
+				.getByRole('link', { name: 'Accounts' }),
 		).toHaveAttribute('aria-current', 'page');
 		await page.keyboard.press('Escape');
 		await expect(settings).toHaveCount(0);
 
-		await openSettingsSection(page, 'Privacy');
+		await openSettingsSection(page, 'This Mac');
 		await page
 			.getByRole('group', { name: 'Streamer mode' })
 			.getByRole('button', { name: 'On' })
 			.click();
 		await page.evaluate(() => {
-			location.hash = '#/settings/providers';
+			location.hash = '#/settings/accounts';
 		});
 		const settingsAccounts = page
 			.getByTestId('claude-code-setup')

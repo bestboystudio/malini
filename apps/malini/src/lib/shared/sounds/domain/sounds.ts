@@ -1,12 +1,12 @@
 import { CUSTOM_SOUND_KINDS, type CustomSound, type CustomSoundKind } from '$contract/sounds';
 
-export type SoundSignal = 'finished' | 'needs-you';
+export type SoundSignal = 'finished' | 'needs-you' | 'merged';
 
 export type SoundOption = Readonly<{ id: string; label: string; custom: boolean }>;
 
 export type SoundChoices = Readonly<Record<SoundSignal, string>>;
 
-export const SOUND_SIGNALS: readonly SoundSignal[] = ['finished', 'needs-you'];
+export const SOUND_SIGNALS: readonly SoundSignal[] = ['finished', 'needs-you', 'merged'];
 
 export const NO_SOUND = 'none';
 
@@ -57,16 +57,23 @@ export const BUILT_IN_SOUNDS: readonly SoundOption[] = [
 	{ id: 'wireless-charging', label: 'Wireless charging', custom: false },
 ];
 
-export const DEFAULT_SOUND_CHOICES: SoundChoices = { finished: 'chime', 'needs-you': 'tethys' };
+export const DEFAULT_SOUND_CHOICES: SoundChoices = {
+	finished: 'chime',
+	'needs-you': 'tethys',
+	merged: 'service-login',
+};
 
 export function soundSettingKey(signal: SoundSignal): string {
 	return `sounds.${signal}`;
 }
 
 export function soundChoices(settings: Readonly<Record<string, string>>): SoundChoices {
+	const choice = (signal: SoundSignal): string =>
+		settings[soundSettingKey(signal)] ?? DEFAULT_SOUND_CHOICES[signal];
 	return {
-		finished: settings[soundSettingKey('finished')] ?? DEFAULT_SOUND_CHOICES.finished,
-		'needs-you': settings[soundSettingKey('needs-you')] ?? DEFAULT_SOUND_CHOICES['needs-you'],
+		finished: choice('finished'),
+		'needs-you': choice('needs-you'),
+		merged: choice('merged'),
 	};
 }
 

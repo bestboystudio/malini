@@ -14,7 +14,7 @@ import {
 	sendPrompt,
 	undoRun,
 	visibleRunIds,
-	openSettingsFromMenu,
+	openSettingsSection,
 } from './harness';
 
 test('a typed /compact compacts the chat in its Claude Code and shows the compaction as a step', async () => {
@@ -132,11 +132,7 @@ test('with Optimize context off, a chat compacts at its own window and gets noth
 		);
 		await openWorkstream(page, workstreamId);
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Models', exact: true })
-			.click();
+		await openSettingsSection(page, 'Agents');
 		const optimize = page.getByRole('switch', { name: 'Optimize context' });
 		await expect(optimize).toHaveAttribute('aria-checked', 'true');
 		await expect(page.getByRole('slider', { name: 'Context window' })).toBeVisible();

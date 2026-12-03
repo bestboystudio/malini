@@ -42,10 +42,10 @@ Checkouts live in `~/malini` unless you pick another folder, where Finder, your 
 
 Malini's own data, its database and settings, stays in `~/Library/Application Support/malini`.
 
-To keep checkouts elsewhere, open Settings, Storage and press **Change…**.
+To keep checkouts elsewhere, open Settings, This Mac and press **Change…**.
 The folder must be empty and on the same disk, since the move is a rename, not a copy.
 Malini moves every checkout there the next time it starts, the same way it moved them to `~/malini` below; **Restart now** starts it again right away, and **Cancel move** keeps them where they are.
-If a move fails, Malini puts back what it moved, keeps the checkouts where they were and says so in Settings, Storage.
+If a move fails, Malini puts back what it moved, keeps the checkouts where they were and says so in Settings, This Mac.
 If Malini quits halfway through a move, the next start finishes it.
 
 Malini used to keep checkouts there too.
@@ -120,7 +120,7 @@ It commits as you, with your GitHub name and noreply address, never the email in
 Each new workstream writes that name and address into its clone's own git config too, so a commit from your terminal, the agent or Xcode carries it as well.
 A commit made before that, or that still carries your email, gets the noreply address when Malini pushes it, with its date, message and files unchanged.
 A commit already on GitHub keeps its address.
-While Settings, Privacy, **Sign contributions** is on, as it is unless you turn it off, each commit ends with `Co-authored-by: malini-agent[bot]`; turned off, nothing names Malini.
+While Automations, Settings, **Sign contributions** is on, as it is unless you turn it off, each commit ends with `Co-authored-by: malini-agent[bot]`; turned off, nothing names Malini.
 
 ## Ports
 
@@ -152,7 +152,7 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
   **Repositories** picks **Separate**, grouped by organization and repository, or **Mixed**, one flat list grouped by Status, where each row names its repository.
   **Show** picks **Everything** or **Only what needs me**.
   **Only what needs me** groups by Status and lists only **Needs you** and **In review**, with **Nothing needs you.** when both are empty and an **N hidden** row at the bottom whose **Show all** lists everything again.
-  **Row height** picks **Compact** or **Comfortable**, the same setting as Settings, Appearance.
+  **Row height** picks **Compact** or **Comfortable**, the same setting as Settings, Look & sound.
 - **Advanced**, under the three questions, opens the grouping and the order, and reads **Custom** once they differ from what your answers make.
   **Grouping** picks **Organization**, an owner row above its repositories, **Repository**, every repository on its own, **Status** or **Day**.
   **Status** splits your work into **Needs you**, **In progress**, **In review**, **Idle**, **Stale** and **Merged**.
@@ -178,7 +178,7 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
   A row's icon turns blue when its agent waits on an answer or an approval, and red when its run failed.
   Amber means a problem, such as a pull request Malini could not merge.
   A workstream an agent started shows its own state like any other, and the row of the chat that started it shows none of it.
-- **Settings → Appearance → Sidebar density** picks **Compact** rows, the default, or **Comfortable** ones.
+- **Settings → Look & sound → Sidebar density** picks **Compact** rows, the default, or **Comfortable** ones.
 - Sorted by **Manual**, drag to reorder, or use **⌥↑** and **⌥↓**.
   An owner moves with everything under it.
 - **Hide** in a repository's right-click menu takes it out of the sidebar and keeps its workstreams.

@@ -13,7 +13,8 @@ import {
 	seedWorkstream,
 	sendPrompt,
 	type LaunchedApp,
-	openSettingsFromMenu,
+	openProfilePage,
+	openTools,
 } from './harness';
 import { fakeBestboy, openUrl, signInUrl, type ExtensionFile } from './fake-bestboy';
 
@@ -61,20 +62,18 @@ function pluginsOfEachPrompt(app: LaunchedApp): string[][] {
 		});
 }
 
-async function openSettings(page: Page, section: string): Promise<Locator> {
-	await openSettingsFromMenu(page);
-	const settings = page.getByRole('dialog', { name: 'Settings' });
-	await settings
-		.getByRole('navigation', { name: 'Settings' })
-		.getByRole('link', { name: section, exact: true })
-		.click();
-	await expect(settings.getByRole('heading', { name: section, level: 2 })).toBeVisible({
+async function openMarketplaceByHash(page: Page): Promise<Locator> {
+	await page.evaluate(() => {
+		location.hash = '#/tools/marketplace';
+	});
+	const tools = page.getByTestId('tools-page');
+	await expect(tools.getByRole('heading', { name: 'Marketplace', level: 1 })).toBeVisible({
 		timeout: 20_000,
 	});
-	return settings;
+	return tools;
 }
 
-test('Settings, Extensions installs an extension into the next prompt of every chat, turns it off, and uninstalls it', async () => {
+test('Tools, Marketplace installs an extension into the next prompt of every chat, turns it off, and uninstalls it', async () => {
 	test.setTimeout(240_000);
 	const platform = await fakeBestboy();
 	platform.listExtension(svelteExtension('1.0.4'));
@@ -86,8 +85,8 @@ test('Settings, Extensions installs an extension into the next prompt of every c
 		await openWorkstream(page, seeded.workstreamId);
 		await expect(page.getByTestId('sidebar-open-extensions')).toHaveCount(0);
 
-		let settings = await openSettings(page, 'Extensions');
-		const available = settings.getByRole('list', { name: 'Extensions in the marketplace' });
+		let marketplace = await openTools(page, 'Marketplace');
+		const available = marketplace.getByRole('list', { name: 'Extensions in the marketplace' });
 		const listed = available.getByRole('listitem', { name: 'Svelte', exact: true });
 		await expect(listed).toContainText('Svelte 5 docs, the autofixer');
 		await listed.getByRole('button', { name: 'Svelte', exact: true }).click();
@@ -98,15 +97,13 @@ test('Settings, Extensions installs an extension into the next prompt of every c
 		await captureFlow(app, 'extensions-1-marketplace');
 
 		await listed.getByRole('button', { name: 'Install Svelte' }).click();
-		const installed = settings.getByRole('list', { name: 'Installed extensions' });
+		const installed = marketplace.getByRole('list', { name: 'Installed extensions' });
 		await expect(installed.getByRole('switch', { name: 'Svelte' })).toHaveAttribute(
 			'aria-checked',
 			'true',
 			{ timeout: 20_000 },
 		);
 		await expect(available.getByRole('listitem', { name: 'Svelte', exact: true })).toHaveCount(0);
-		await page.keyboard.press('Escape');
-		await expect(settings).toHaveCount(0);
 
 		await openWorkstream(page, seeded.workstreamId);
 		await sendPrompt(page, 'Which Svelte tools do you have?');
@@ -119,13 +116,12 @@ test('Settings, Extensions installs an extension into the next prompt of every c
 			'Use runes.',
 		);
 
-		settings = await openSettings(page, 'Extensions');
-		const onOff = settings.getByRole('switch', { name: 'Svelte' });
+		marketplace = await openTools(page, 'Marketplace');
+		const onOff = marketplace.getByRole('switch', { name: 'Svelte' });
 		await onOff.click();
 		await expect(onOff).toHaveAttribute('aria-checked', 'false');
 		await page.mouse.move(0, 0);
 		await captureFlow(app, 'extensions-2-installed-off');
-		await page.keyboard.press('Escape');
 
 		const promptsBefore = pluginsOfEachPrompt(app).length;
 		await openWorkstream(page, seeded.workstreamId);
@@ -133,16 +129,16 @@ test('Settings, Extensions installs an extension into the next prompt of every c
 		await expect.poll(() => pluginsOfEachPrompt(app).length).toBeGreaterThan(promptsBefore);
 		expect(pluginsOfEachPrompt(app).at(-1)).toEqual([]);
 
-		settings = await openSettings(page, 'Extensions');
-		const mine = settings
+		marketplace = await openTools(page, 'Marketplace');
+		const mine = marketplace
 			.getByRole('list', { name: 'Installed extensions' })
 			.getByRole('listitem', { name: 'Svelte', exact: true });
 		await mine.getByRole('button', { name: 'Svelte', exact: true }).click();
 		await mine.getByRole('button', { name: 'Uninstall' }).click();
-		await expect(settings.getByRole('button', { name: 'Install Svelte' })).toBeVisible({
+		await expect(marketplace.getByRole('button', { name: 'Install Svelte' })).toBeVisible({
 			timeout: 20_000,
 		});
-		await expect(settings.getByRole('list', { name: 'Installed extensions' })).toHaveCount(0);
+		await expect(marketplace.getByRole('list', { name: 'Installed extensions' })).toHaveCount(0);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
@@ -150,7 +146,7 @@ test('Settings, Extensions installs an extension into the next prompt of every c
 	}
 });
 
-test('Settings, Extensions undoes only the switch that failed', async () => {
+test('Tools, Marketplace undoes only the switch that failed', async () => {
 	test.setTimeout(180_000);
 	const platform = await fakeBestboy();
 	platform.listExtension(svelteExtension('1.0.0', 'szymeo', 'zulu', 'Zulu'));
@@ -161,26 +157,23 @@ test('Settings, Extensions undoes only the switch that failed', async () => {
 	});
 	try {
 		const { page } = app;
-		await page.evaluate(() => {
-			location.hash = '#/settings/extensions';
-		});
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		const available = settings.getByRole('list', { name: 'Extensions in the marketplace' });
-		const installed = settings.getByRole('list', { name: 'Installed extensions' });
+		const marketplace = await openMarketplaceByHash(page);
+		const available = marketplace.getByRole('list', { name: 'Extensions in the marketplace' });
+		const installed = marketplace.getByRole('list', { name: 'Installed extensions' });
 		await available.getByRole('button', { name: 'Install Zulu' }).click({ timeout: 20_000 });
 		const zulu = installed.getByRole('switch', { name: 'Zulu' });
 		await expect(zulu).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
 		await zulu.click();
 		await expect(zulu).toHaveAttribute('aria-checked', 'false');
-		await settings.evaluate((dialog) => {
-			const view = dialog.ownerDocument.defaultView;
+		await marketplace.evaluate((tools) => {
+			const view = tools.ownerDocument.defaultView;
 			const kitShown = (): boolean =>
-				dialog.querySelector('[role="switch"][aria-label="Kit"]') !== null;
+				tools.querySelector('[role="switch"][aria-label="Kit"]') !== null;
 			const seen: boolean[] = [kitShown()];
 			Reflect.set(view, 'kitSeen', seen);
 			new view.MutationObserver(() => {
 				if (seen.at(-1) !== kitShown()) seen.push(kitShown());
-			}).observe(dialog, { childList: true, subtree: true });
+			}).observe(tools, { childList: true, subtree: true });
 		});
 
 		platform.yankExtension('szymeo', 'zulu', '1.0.0');
@@ -208,7 +201,7 @@ test('Settings, Extensions undoes only the switch that failed', async () => {
 	}
 });
 
-test('Settings, Extensions lets you allow the fix of a withdrawn extension that reaches a new host, then turn it on', async () => {
+test('Tools, Marketplace lets you allow the fix of a withdrawn extension that reaches a new host, then turn it on', async () => {
 	test.setTimeout(180_000);
 	const platform = await fakeBestboy();
 	platform.listExtension(svelteExtension('1.0.0'));
@@ -218,18 +211,15 @@ test('Settings, Extensions lets you allow the fix of a withdrawn extension that 
 	});
 	try {
 		const { page } = app;
-		const openExtensions = (): Promise<void> =>
-			page.evaluate(() => {
-				location.hash = '#/settings/extensions';
-			});
-		await openExtensions();
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		const installed = settings.getByRole('list', { name: 'Installed extensions' });
-		await settings.getByRole('button', { name: 'Install Svelte' }).click({ timeout: 20_000 });
+		const marketplace = await openMarketplaceByHash(page);
+		const installed = marketplace.getByRole('list', { name: 'Installed extensions' });
+		await marketplace.getByRole('button', { name: 'Install Svelte' }).click({ timeout: 20_000 });
 		const onOff = installed.getByRole('switch', { name: 'Svelte' });
 		await expect(onOff).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
-		await page.keyboard.press('Escape');
-		await expect(settings).toHaveCount(0);
+		await page.evaluate(() => {
+			location.hash = '#/tools';
+		});
+		await expect(page.getByRole('heading', { name: 'Skills', level: 1 })).toBeVisible();
 
 		platform.yankExtension('szymeo', 'svelte', '1.0.0');
 		platform.listExtension(
@@ -238,7 +228,7 @@ test('Settings, Extensions lets you allow the fix of a withdrawn extension that 
 				kit: { url: 'https://kit.svelte.dev/mcp' },
 			}),
 		);
-		await openExtensions();
+		await openMarketplaceByHash(page);
 		const mine = installed.getByRole('listitem', { name: 'Svelte', exact: true });
 		await expect(mine).toContainText('Its publisher withdrew this version', { timeout: 20_000 });
 		await expect(onOff).toHaveAttribute('aria-checked', 'false');
@@ -275,7 +265,7 @@ test('Settings, Extensions lets you allow the fix of a withdrawn extension that 
 	}
 });
 
-test('Settings, Profile signs in to Bestboy, claims a handle, and publishes what a repository commits', async () => {
+test('Profile signs in to Bestboy from Settings, Accounts, claims a handle, and publishes what a repository commits', async () => {
 	test.setTimeout(240_000);
 	const platform = await fakeBestboy();
 	const app = await launchMalini({ env: { MALINI_BESTBOY_ORIGIN: platform.origin } });
@@ -292,23 +282,24 @@ test('Settings, Profile signs in to Bestboy, claims a handle, and publishes what
 		const seeded = await seedWorkstream(page, source, 'e2e-publish-ws', 'Publish workstream');
 		await openWorkstream(page, seeded.workstreamId);
 
-		const settings = await openSettings(page, 'Profile');
-		const yours = settings.getByRole('region', { name: 'Extensions you publish' });
+		const profile = await openProfilePage(page);
+		const yours = profile.getByRole('region', { name: 'Extensions you publish' });
 		const row = yours.getByRole('listitem', { name: 'Svelte' });
 		await expect(row).toContainText('Not published yet', { timeout: 20_000 });
 		const publish = row.getByRole('button', { name: 'Publish 1.0.0' });
 		await expect(publish).toBeDisabled();
-		await expect(yours).toContainText('Sign in to Bestboy above to publish.');
+		await expect(yours).toContainText('Sign in to Bestboy in Settings, Accounts to publish.');
 
-		await settings
-			.getByTestId('publish-stats-settings')
-			.getByRole('button', { name: 'Sign in' })
-			.click();
+		await yours.getByRole('link', { name: 'Settings, Accounts' }).click();
+		const account = page.getByRole('dialog', { name: 'Settings' }).getByTestId('bestboy-account');
+		await account.getByRole('button', { name: 'Sign in' }).click();
 		const { state } = await signInUrl(app, platform, 1);
 		await openUrl(app, `malini://auth?code=e2e-code&state=${state}`);
-		await expect(settings.getByText('Signed in to Bestboy as E2E Person')).toBeVisible({
+		await expect(account).toContainText('Signed in to Bestboy as E2E Person', {
 			timeout: 20_000,
 		});
+		await page.getByRole('button', { name: 'Close settings' }).click();
+		await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
 		await yours.getByLabel('Publish under bestboy.dev/@').fill('szymeo');
 		await yours.getByRole('button', { name: 'Claim' }).click();
 		await expect(publish).toBeEnabled({ timeout: 20_000 });
@@ -324,12 +315,9 @@ test('Settings, Profile signs in to Bestboy, claims a handle, and publishes what
 		expect(upload?.authorization).toBe('Bearer e2e-token-1');
 		expect(upload?.contentType).toBe('application/gzip');
 
-		await settings
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Extensions', exact: true })
-			.click();
+		const tools = await openTools(page, 'Marketplace');
 		await expect(
-			settings
+			tools
 				.getByRole('list', { name: 'Extensions in the marketplace' })
 				.getByRole('listitem', { name: 'Svelte', exact: true }),
 		).toBeVisible();
@@ -340,7 +328,7 @@ test('Settings, Profile signs in to Bestboy, claims a handle, and publishes what
 	}
 });
 
-test('Settings, Extensions says when the marketplace cannot be reached and tries again', async () => {
+test('Tools, Marketplace says when the marketplace cannot be reached and tries again', async () => {
 	test.setTimeout(120_000);
 	const platform = await fakeBestboy();
 	const origin = platform.origin;
@@ -349,17 +337,17 @@ test('Settings, Extensions says when the marketplace cannot be reached and tries
 	try {
 		const { page } = app;
 		await page.evaluate(() => {
-			location.hash = '#/settings/extensions';
+			location.hash = '#/tools/marketplace';
 		});
 		await page.reload();
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		await expect(settings.getByRole('heading', { name: 'Extensions', level: 2 })).toBeVisible({
+		const marketplace = page.getByTestId('tools-page');
+		await expect(marketplace.getByRole('heading', { name: 'Marketplace', level: 1 })).toBeVisible({
 			timeout: 20_000,
 		});
-		await expect(settings.getByText('Malini could not reach the marketplace')).toBeVisible({
+		await expect(marketplace.getByText('Malini could not reach the marketplace')).toBeVisible({
 			timeout: 30_000,
 		});
-		await expect(settings.getByRole('button', { name: 'Try again' })).toBeVisible();
+		await expect(marketplace.getByRole('button', { name: 'Try again' })).toBeVisible();
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

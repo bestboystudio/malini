@@ -171,7 +171,7 @@ test('a GPT model runs on a ChatGPT plan that offers it after one sign-in, throu
 		await page.mouse.move(0, 0);
 		await expect(account).toHaveCount(0);
 
-		await expect(await openSettingsSection(page, 'Providers')).toBeVisible();
+		await expect(await openSettingsSection(page, 'Accounts')).toBeVisible();
 		const card = page.getByTestId('provider-chatgpt');
 		await expect(card).toHaveAttribute('data-signed-in', 'true');
 		await expect(card).toContainText(`Using ChatGPT plan · ${CHATGPT_EMAIL}`);
