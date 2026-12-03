@@ -74,6 +74,12 @@ export function isVideoPath(src: string): boolean {
 	return VIDEO_PATH.test(mediaPath(src));
 }
 
+export type VideoChapter = Readonly<{ start: number; title: string }>;
+
+export function videoChaptersPath(videoPath: string): string {
+	return videoPath.replace(VIDEO_PATH, '.vtt');
+}
+
 export function mediaKind(src: string): MediaKind {
 	if (isVideoPath(src)) return 'video';
 	const path = mediaPath(src);

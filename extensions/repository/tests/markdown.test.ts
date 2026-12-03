@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { markdownHeading, markdownLink, renderMarkdown } from '../src/markdown.js';
+import {
+	markdownHeading,
+	markdownLink,
+	renderMarkdown,
+	renderMarkdownChanges,
+	type MarkdownChanges,
+} from '../src/markdown.js';
 import { withDom } from './dom.js';
 
 test('a link in a markdown file resolves against the file it sits in', () => {
@@ -85,6 +91,67 @@ test('images load from the worktree right away, and one that cannot reads as its
 		assert.equal(offline.textContent?.trim(), 'Logo');
 	});
 });
+
+test('Rich marks what changed: a reworded line word by word, a cut list item, a new row and a new code line', async () => {
+	await withDom(async () => {
+		const { source, changes } = diffed([
+			' # Notes',
+			' ',
+			'-Ship each release from main after the checks pass.',
+			'+Ship each release from main once every check passes.',
+			' ',
+			' - Run the checks.',
+			'- - Tag the release.',
+			' - Push the tag.',
+			' ',
+			' | Name | Default |',
+			' | --- | --- |',
+			' | retries | 3 |',
+			'+| timeout | 30s |',
+			' ',
+			' ```sh',
+			'-pnpm dist',
+			'+pnpm dist --publish',
+			' ```',
+		]);
+		const article = document.createElement('article');
+		article.append(renderMarkdownChanges(source, changes, 'NOTES.md', () => null));
+		const text = (selector: string): string[] =>
+			[...article.querySelectorAll(selector)].map((element) => element.textContent ?? '');
+
+		assert.deepEqual(text('p'), [
+			'Removed: Ship each release from main after the checks pass.',
+			'Added: Ship each release from main once every check passes.',
+		]);
+		assert.deepEqual(text('del'), ['after the checks pass']);
+		assert.deepEqual(text('ins'), ['once every check passes', ' ', '--publish']);
+		assert.deepEqual(text('li'), ['Run the checks.', 'Removed: Tag the release.', 'Push the tag.']);
+		assert.deepEqual(
+			[...article.querySelectorAll('tr')].map((row) =>
+				[...row.children].map((cell) => cell.textContent),
+			),
+			[
+				['Name', 'Default'],
+				['retries', '3'],
+				['Added: timeout', '30s'],
+			],
+		);
+		assert.deepEqual(text('pre code'), ['Removed: pnpm dist\nAdded: pnpm dist --publish\n']);
+		assert.equal(markdownHeading(article, 'notes'), article.querySelector('h1'));
+	});
+});
+
+function diffed(unified: readonly string[]): { source: string; changes: MarkdownChanges } {
+	const before: string[] = [];
+	const after: string[] = [];
+	const rows = unified.map((line) => {
+		const text = line.slice(1);
+		if (line.startsWith('-')) return { before: before.push(text), after: null };
+		if (line.startsWith('+')) return { before: null, after: after.push(text) };
+		return { before: before.push(text), after: after.push(text) };
+	});
+	return { source: after.join('\n'), changes: { before: before.join('\n'), rows } };
+}
 
 function rendered(
 	source: string,

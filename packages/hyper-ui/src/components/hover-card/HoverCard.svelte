@@ -298,6 +298,7 @@
 				data-overlay-backdrop
 				data-overlay-owner={owner}
 				data-testid={backdropTestId}
+				use:overlaySurface={{ anchored: true }}
 				onpointerdown={closeFromBackdrop}
 				oncontextmenu={(event) => {
 					event.preventDefault();

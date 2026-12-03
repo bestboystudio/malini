@@ -8,7 +8,7 @@ import {
 	seedWorkstream,
 } from './harness';
 
-test('composer menus open on screen, move focus with the arrow keys, hand focus back to the prompt, and let an outside click land on its target', async () => {
+test('composer menus open on screen, move focus with the arrow keys, hand focus back to the prompt, and take an outside click only to close', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -68,8 +68,12 @@ test('composer menus open on screen, move focus with the arrow keys, hand focus 
 
 		await model.click();
 		await expect(models).toBeVisible();
-		await options.click();
+		const box = await options.boundingBox();
+		if (!box) throw new Error('Run options is not on screen');
+		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 		await expect(models).toBeHidden();
+		await expect(optionsMenu).toBeHidden();
+		await options.click();
 		await expect(optionsMenu).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(input).toBeFocused();

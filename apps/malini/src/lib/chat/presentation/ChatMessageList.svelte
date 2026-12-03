@@ -3,7 +3,7 @@
 	import { copyTextCommand } from '$lib/chat/application/commands/copy-text.command';
 	import { forkToNewChatCommand } from '$lib/chat/application/commands/fork-to-new-chat.command';
 	import { implementPlanCommand } from '$lib/chat/application/commands/implement-plan.command';
-	import { openAttachmentFileCommand } from '$lib/chat/application/commands/open-attachment-file.command';
+	import { openWorkstreamFileCommand } from '$lib/chat/application/commands/open-workstream-file.command';
 	import { redoCheckpointCommand } from '$lib/chat/application/commands/redo-checkpoint.command';
 	import { sendCommandPromptCommand } from '$lib/chat/application/commands/send-command-prompt.command';
 	import { shipInNewChatCommand } from '$lib/chat/application/commands/ship-in-new-chat.command';
@@ -55,7 +55,6 @@
 	import { runProjectionVersion } from './render-projector';
 	import type { RunPick } from './turn-result';
 	import { subagentItem, thoughtRowKey, type RunTimelineItem } from './run-timeline';
-	import ImageContextMenu from './ImageContextMenu.svelte';
 	import ImageGallery from './ImageGallery.svelte';
 	import {
 		isGalleryAttachment,
@@ -281,7 +280,7 @@
 
 	function openAttachment(attachment: StagedAgentAttachment): void {
 		if (isGalleryAttachment(attachment)) openImageGallery(attachment.relativePath);
-		else openAttachmentFileCommand(workstreamId, attachment);
+		else openWorkstreamFileCommand(workstreamId, attachment.relativePath, attachment.displayName);
 	}
 
 	function openFileMention(target: FileMentionTarget, mention: HTMLElement): void {
@@ -978,7 +977,6 @@
 			onclose={() => (gallery = null)}
 		/>
 	{/if}
-	<ImageContextMenu {workstreamId} />
 	<FileMentionChooser
 		open={fileMentionChooserOpen}
 		choice={fileMentionChoice}

@@ -35,6 +35,7 @@ describe('systemPromptAppend', () => {
 			'build the prototype in that same turn, even when the user only asked a question',
 		);
 		expect(prompt).toContain('Never end a turn offering to prototype');
+		expect(prompt).toContain('a WebVTT file beside it with the same name and `.vtt`');
 		expect(prompt).toContain("fill it with the user's real content, never lorem ipsum");
 		expect(prompt).toContain('only when you changed files outside `.context/`');
 		expect(prompt).toContain('Write both in the commit convention the repository states');

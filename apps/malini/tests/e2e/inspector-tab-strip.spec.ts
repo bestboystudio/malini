@@ -218,7 +218,7 @@ test('a click on the + opens a new browser tab, and its right-click menu offers 
 			  - /children: equal
 			  - text: Open panel
 			  - menuitem "Open Files"
-			  - menuitem "Media"
+			  - menuitem "Open Media"
 			  - menuitem "Browser"
 		`);
 		await page.mouse.move(0, 0);

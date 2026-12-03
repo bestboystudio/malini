@@ -9,6 +9,7 @@ import {
 	REPOSITORIES_WORKSTREAM_REMOVED_CHANNEL,
 	REPOSITORIES_WORKSTREAM_RENAMED_CHANNEL,
 } from '$contract/events';
+import { isVideoPath, videoChaptersPath } from '$contract/workstream-images';
 import type { StartedContainerInput } from '$contract/system';
 import { listWorkstreamSnapshotRefs } from '$lib/chat/chat.platform';
 import type { MainContext } from '$main/context';
@@ -102,6 +103,7 @@ import { GithubReachWatch } from './github-reach';
 import { listContextMedia } from './context-media';
 import { workstreamMedia } from './image-protocol';
 import { readImageAt, parseWorkstreamId } from './images';
+import { readVideoChapters } from './video-chapters';
 import { listProjects } from './projects.repository';
 import { continueOwnPullRequest, listOwnPullRequests } from './own-pull-requests.service';
 import {
@@ -616,6 +618,14 @@ export function registerRepositories(
 			throw new WorkstreamError('invalid-argument', 'image path must be a string');
 		}
 		return readImageAt(await media(workstreamId, args.path));
+	});
+
+	commands.define('repositories.read-video-chapters', async (args: ReadWorkstreamImageArgs) => {
+		const workstreamId = parseWorkstreamId(args?.workstreamId);
+		if (typeof args?.path !== 'string' || !isVideoPath(args.path)) {
+			throw new WorkstreamError('invalid-argument', 'chapters belong to a video path');
+		}
+		return readVideoChapters(await media(workstreamId, videoChaptersPath(args.path)));
 	});
 
 	commands.define('repositories.pick-folder', () => picker.pick(getMainWindow()));

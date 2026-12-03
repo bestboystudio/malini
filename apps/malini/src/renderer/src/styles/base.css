@@ -122,6 +122,12 @@
 	-webkit-app-region: no-drag;
 }
 
-:is([data-overlay-portal], [data-dropdown-portal], [data-submenu-portal], [data-hovercard-portal]) {
+:is(
+	[data-overlay-portal],
+	[data-dropdown-portal],
+	[data-submenu-portal],
+	[data-hovercard-portal],
+	[data-overlay-backdrop]
+) {
 	-webkit-app-region: no-drag;
 }

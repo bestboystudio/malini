@@ -20,9 +20,9 @@ A Cmd-click or a middle-click opens it behind the page, as in Chrome, and the ot
 A sign-in window, such as the one **Continue with Google** opens, becomes a tab too, still talks to the page that opened it, and closes its tab once it is done.
 While the agent acts on a page, a link it clicks opens in the same tab, so the agent sees where it went.
 A right-click on a page shows the menu Chrome shows there: Back, Forward and Reload, the link and image items, Cut, Copy and Paste, spelling suggestions, **Search Google** for the selection, and **Inspect Element**, which opens DevTools in a window of its own.
+While a Malini menu is open, the page shows as a still, and a click on it closes the menu.
 **Open in your browser** in the toolbar opens the page in your default browser, and a file from the worktree opens as the file itself, never one outside the worktree.
 The address field shows the page's host and path, and a click in it brings back the whole address, with the caret where you clicked, so a drag selects text and never drags the address out.
-Hover on the address field and the globe becomes **Reload**.
 
 | Tool                 | What it does                                                                                   |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
@@ -88,6 +88,9 @@ On a web site, the personal data in that text and markup is hidden from the agen
 On a web site, gray boxes cover the personal data in that screenshot, as in the agent's own screenshots.
 A page that asks for your microphone or camera asks you first, and Malini remembers your answer until it quits.
 A page can lock your cursor when you click it, as games do, and Escape unlocks it.
+Pinch the trackpad to zoom a page in, up to 3x, as in Safari or Chrome, and pinch out to go back.
+While a page is zoomed, a map in its top right corner shows the whole page at 100% with your view framed, and fades out when you stop.
+Drag in the map or scroll over it to move the view, and **Reset** or a double-click on it goes back to 100%.
 The agent's screenshots work while Malini is hidden, minimized, or behind other windows, so you can keep working elsewhere.
 The agent reads a copy at the page's own size in CSS pixels, at most 1,280 on its long edge, and the file it embeds in the chat keeps every pixel.
 

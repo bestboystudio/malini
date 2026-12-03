@@ -21,8 +21,8 @@
 		ARCHIVED_HEIGHT,
 		ARCHIVED_ROW_PX,
 		archivedOverflows,
-		archivedRowWindow,
 	} from '$lib/app/domain/sidebar-archived';
+	import { rowWindow } from '$shared/performance/row-window';
 	import { formatTimeAgo } from '$lib/stats/stats.api';
 
 	const LIST_ID = 'sidebar-recently-archived';
@@ -49,7 +49,9 @@
 
 	const height = $derived(dragHeight ?? storedHeight);
 	const overflows = $derived(archivedOverflows(archived.length, height));
-	const rows = $derived(archivedRowWindow(archived.length, scrollTop, renderedHeight || height));
+	const rows = $derived(
+		rowWindow(archived.length, scrollTop, renderedHeight || height, ARCHIVED_ROW_PX),
+	);
 	const shownRows = $derived(archived.slice(rows.start, rows.end));
 
 	$effect(() => {

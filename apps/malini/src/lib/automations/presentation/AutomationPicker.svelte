@@ -161,6 +161,7 @@
 	owner="chat-composer"
 	role={typedQuery === null ? 'menu' : null}
 	keyboardNavigation={typedQuery === null}
+	backdrop={typedQuery === null}
 	restoreFocusToAnchor={false}
 >
 	{#if typedQuery === null}

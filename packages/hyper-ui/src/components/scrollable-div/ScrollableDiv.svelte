@@ -13,6 +13,7 @@
 		fadeEdges?: boolean;
 		viewportRef?: HTMLDivElement | null;
 		onscroll?: (event: Event & { currentTarget: HTMLDivElement }) => void;
+		onscrollend?: (event: Event & { currentTarget: HTMLDivElement }) => void;
 		children: Snippet;
 		ariaLabel?: string;
 		testId?: string;
@@ -30,6 +31,7 @@
 		fadeEdges = false,
 		viewportRef = $bindable(null),
 		onscroll,
+		onscrollend,
 		children,
 		ariaLabel,
 		testId,
@@ -271,6 +273,7 @@
 		aria-label={ariaLabel}
 		data-testid={testId}
 		onscroll={handleScroll}
+		{onscrollend}
 	>
 		<div
 			bind:this={content}

@@ -70,15 +70,20 @@ The inspector sits next to the chat, closed until you ask for it.
 Closed, it is a short list: **Changes** with the lines the workstream added and removed, **Media** with the number of files agents saved in `.context`, **Browser**, then the workstream's tabs.
 **Changes** opens **Files** on the changed files only, and **Browser** opens a new tab with the address field waiting for a URL.
 Under the inspector, closed or open, each automation that runs, waits or asks you in the workstream gets a line that opens it, and your [widgets](/malini/docs/widgets.md) sit below.
-**Media** shows once an agent saves a screenshot, recording or prototype, and opens them as a grid sorted into images, videos, audio, pages and documents, newest first.
-Pictures and recordings open in the same gallery as a chat's images, audio plays in place, and pages and documents open in a browser tab.
+**Media** shows once an agent saves a screenshot, recording or prototype, and opens as a tab next to **Files**.
+It lists them newest first, with a filter for images, videos, audio, pages and documents.
+Each workstream keeps its own filter and scroll, so it is where you left it when you come back, after a restart too.
+Each row shows the file's kind, the length of a recording or a sound, and its age.
+Point at a recording to play it there.
+Pictures and recordings open in the same gallery as a chat's images, a sound plays in its row, pages and PDFs open in a browser tab, and other documents open in a file tab.
+Right-click a file to copy its path.
 An agent that opens a page opens the inspector for that page, and the inspector closes again when the agent closes the page, unless you opened it yourself.
 Malini keeps open or closed per workstream.
 
 The built-in **Repository** extension gives you **Files**: changed files with their diffs, the full tree, file tabs, and todos.
 Browser tabs sit there too.
 The **+** after the tabs opens a new browser tab, with the address field waiting.
-Right-click it, or press Shift+F10, for **Media**, **Browser** and the panels you closed.
+Right-click it, or press Shift+F10, for the panels you closed, **Media** among them, and **Browser**.
 Don't need the files?
 Right-click the **Files** tab and choose **Hide Files in every workstream**: it stays hidden everywhere, new workstreams included, until you choose **Show Files in every workstream** the same way.
 The **×** on a tab closes it in that workstream only.

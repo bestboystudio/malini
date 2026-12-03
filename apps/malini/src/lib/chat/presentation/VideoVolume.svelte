@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { Button } from '$hyper-ui/components/button';
-	import { VolumeSlider } from '$hyper-ui/components/volume-slider';
+	import { MediaTimeline } from '$hyper-ui/components/media-timeline';
 	import { Icon } from '$hyper-ui/icons';
+	import PlayerButton from './PlayerButton.svelte';
 
 	interface Props {
 		muted: boolean;
@@ -13,32 +13,33 @@
 
 	const level = $derived(muted ? 0 : volume);
 
-	function onInput(next: number): void {
-		onchange({ muted: next === 0, volume: next });
-	}
-
 	function toggleMute(): void {
 		onchange({ muted: !muted, volume: muted && volume === 0 ? 1 : volume });
 	}
 </script>
 
-<div class="group/volume relative flex">
-	<Button
-		variant="ghost"
-		size="auto"
-		ariaLabel={muted ? 'Unmute' : 'Mute'}
-		class="text-fg-tertiary hover:text-fg-secondary h-7 w-7 justify-center rounded-md px-0"
+<div class="group/volume flex shrink-0 items-center">
+	<PlayerButton
+		tooltip={muted ? 'Unmute' : 'Mute'}
+		label={muted ? 'Unmute' : 'Mute'}
+		keys="m"
 		onclick={toggleMute}
 	>
-		<Icon name={level === 0 ? 'volume-off' : 'volume'} size={14} />
-	</Button>
+		<Icon name={level === 0 ? 'volume-off' : 'volume'} size={16} />
+	</PlayerButton>
 	<div
-		class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 pb-1.5 opacity-0 transition-opacity duration-150 group-hover/volume:pointer-events-auto group-hover/volume:opacity-100 group-has-[:focus-visible]/volume:pointer-events-auto group-has-[:focus-visible]/volume:opacity-100"
+		class="w-0 overflow-hidden opacity-0 transition-[width,opacity] duration-150 ease-out group-hover/volume:w-18 group-hover/volume:opacity-100 group-has-[:focus-visible]/volume:w-18 group-has-[:focus-visible]/volume:opacity-100 motion-reduce:transition-none"
 	>
-		<div
-			class="border-surface-elevated-border bg-surface-elevated h-24 rounded-lg border-[0.5px] shadow-sm"
-		>
-			<VolumeSlider value={level} label="Volume" oninput={onInput} />
+		<div class="flex w-18 pr-2 pl-1.5">
+			<MediaTimeline
+				value={level}
+				max={1}
+				step={0.05}
+				label="Volume"
+				valueText="{Math.round(level * 100)}%"
+				thumb="always"
+				onseek={(next) => onchange({ muted: next === 0, volume: next })}
+			/>
 		</div>
 	</div>
 </div>
