@@ -96,16 +96,18 @@ The agent reads a copy at the page's own size in CSS pixels, at most 1,280 on it
 
 ### Pages side by side
 
-Drag a browser tab onto the right half of the page you see, and the two pages share one tab, side by side.
+Drag a browser tab onto the right half of the page you see: the page makes room, a dashed column shows where the dragged page lands, and the drop puts the two side by side in one tab.
 A tab that already shows pages side by side brings all of them.
 Without a drag, right-click the tab, or reach it with the arrow keys and press Shift+F10, and pick **Move beside** the page you see.
 Each page keeps its own address bar, and its close button closes only that page.
 Closing the shared tab closes every page in it.
 
 A page beside another one keeps its own cookies, so it can be signed in to the same site as another account.
-The first time a place beside a page opens, it copies the cookies of your other tabs, and starts signed in where they are.
-After that it keeps its own: sign it in as someone else, and your other tabs stay as they were.
-Its sign-ins stay after you close it or restart Malini, and the next page you drag into the same place gets them back.
+The drop gives it a copy of the cookies of your other tabs, so it starts signed in where they are.
+From then on it keeps its own: sign it in as someone else, or sign it out, and your other tabs stay as they were.
+No two pages beside others ever share cookies, in any workstream, and the copy stays after a restart.
+Closing the page drops its cookies; the next page you drag beside another gets a fresh copy.
+A copy is a copy of the cookies, not of the account: a site that ends your session on sign-out ends it in every tab that held that session, and you sign in again in the one that stays.
 It copies cookies only, so a site that keeps its sign-in elsewhere starts signed out there.
 The agent's browser tools work on a page beside another one as on any tab, and the agent never puts pages side by side itself.
 

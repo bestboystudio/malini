@@ -1,5 +1,6 @@
 import type { BrowserTabArgs } from '$contract/browser';
 
+import { isColumnProfile } from '../../domain/browser-split';
 import { browserTabKey } from '../../domain/browser-tab';
 import { browserStatesAggregate } from '../../infrastructure/aggregates/browser-states.aggregate.svelte';
 import { browserTabsAggregate } from '../../infrastructure/aggregates/browser-tabs.aggregate.svelte';
@@ -15,15 +16,19 @@ export { closeBrowserTabCommand };
 
 function closeBrowserTabCommand(tab: BrowserTabArgs): void {
 	loadBrowserTabsCommand(tab.workstreamId);
-	const remaining = browserTabsAggregate
-		.tabsOf(tab.workstreamId)
-		.filter(({ tabId }) => tabId !== tab.tabId);
+	const tabs = browserTabsAggregate.tabsOf(tab.workstreamId);
+	const closed = tabs.find(({ tabId }) => tabId === tab.tabId);
+	const remaining = tabs.filter(({ tabId }) => tabId !== tab.tabId);
 	browserTabsAggregate.set(tab.workstreamId, remaining);
 	saveBrowserTabs(tab.workstreamId, remaining);
+	const profile = closed?.profile ?? '';
+	const forgetsProfile =
+		isColumnProfile(profile) && !remaining.some((other) => other.profile === profile);
 	void (async () => {
 		await browserService.close(tab).catch(() => undefined);
 		forgetBrowserPage(tab);
 		browserStatesAggregate.forget(tab);
 		browserViewStore.forget(browserTabKey(tab));
+		if (forgetsProfile) await browserService.forgetProfile(profile).catch(() => undefined);
 	})();
 }

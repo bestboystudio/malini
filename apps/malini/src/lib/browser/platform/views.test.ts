@@ -182,6 +182,7 @@ class FakeContents implements PageContents {
 	}
 
 	isLoading(): boolean {
+		if (this.destroyed) throw new TypeError('Object has been destroyed');
 		return this.loading;
 	}
 
@@ -598,6 +599,19 @@ describe('BrowserViews', () => {
 		await browser.open(TAB, 'https://example.com/next');
 		expect(views).toHaveLength(2);
 		expect(opened).toEqual([OPENED, OPENED]);
+	});
+
+	it('ends a reload quietly when its tab closes while the page settles', async () => {
+		const { browser, viewAt } = setup();
+		await browser.open(TAB, 'https://example.com');
+		viewAt(0).contents.loading = true;
+
+		const reloading = browser.reload(TAB);
+		await expect.poll(() => viewAt(0).contents.reloads).toBe(1);
+		browser.destroy(TAB);
+		viewAt(0).contents.destroyed = true;
+
+		await expect(reloading).resolves.toEqual({ url: '', title: '' });
 	});
 
 	it('tells malini a tab closed even when it has no page for it', async () => {

@@ -7,7 +7,7 @@ import type { AddPagePick } from '../application/hooks/pick-element.hook';
 import { splitBrowserPanelCommand } from '../application/commands/split-browser-panel.command';
 import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
 import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
-import { browserColumns, browserPanels, splitBrowserTabs } from '../domain/browser-split';
+import { browserColumns, browserPanels, canSplitBrowserTabs } from '../domain/browser-split';
 import {
 	browserPanelOf,
 	browserTabKey,
@@ -49,7 +49,7 @@ export function browserTabActions(
 	const shown =
 		shownPanelId === null ? null : registrations.get(registrationKey(workstreamId, shownPanelId));
 	const tabs = browserTabsQuery.data(workstreamId);
-	if (moving === null || into === null || !shown || splitBrowserTabs(tabs, moving, into) === tabs)
+	if (moving === null || into === null || !shown || !canSplitBrowserTabs(tabs, moving, into))
 		return [];
 	return [
 		{

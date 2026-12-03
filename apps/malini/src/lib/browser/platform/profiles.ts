@@ -29,6 +29,16 @@ export function browserProfileInheritance(
 	};
 }
 
+export async function forgetBrowserProfile(
+	db: MaliniDatabase,
+	profile: string,
+	clear: () => Promise<void>,
+): Promise<void> {
+	if (profile === DEFAULT_BROWSER_PROFILE) return;
+	await clear();
+	run(db, 'DELETE FROM browser_profiles WHERE name = ?', profile);
+}
+
 export function copiedCookie(cookie: Cookie): CookiesSetDetails {
 	const host = (cookie.domain ?? '').replace(/^\./u, '');
 	const path = cookie.path ?? '/';

@@ -60,6 +60,10 @@ class BrowserService {
 		return invoke('browser.navigate', { ...tab, url, profile });
 	}
 
+	forgetProfile(profile: string): Promise<void> {
+		return invoke('browser.forget-profile', { profile });
+	}
+
 	goBack(tab: BrowserTabArgs): Promise<void> {
 		return invoke('browser.go-back', tab);
 	}

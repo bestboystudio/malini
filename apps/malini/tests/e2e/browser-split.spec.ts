@@ -22,6 +22,11 @@ async function feedServer(): Promise<{ server: Server; origin: string }> {
 			response.end();
 			return;
 		}
+		if (url.pathname === '/logout') {
+			response.writeHead(302, { location: '/feed', 'set-cookie': 'user=; Path=/; Max-Age=0' });
+			response.end();
+			return;
+		}
 		const user = /(?:^|; )user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
 		const page = url.searchParams.get('page') ?? 'Feed';
 		response.writeHead(200, { 'content-type': 'text/html' });
@@ -41,24 +46,38 @@ async function openTab(page: Page, url: string): Promise<void> {
 	await address.press('Enter');
 }
 
-async function dropBeside(tab: Locator, shown: Locator): Promise<void> {
+async function dropBeside(
+	page: Page,
+	tab: Locator,
+	shown: Locator,
+	whileOver: () => Promise<void> = async () => undefined,
+): Promise<void> {
+	const grip = await tab.boundingBox();
 	const box = await shown.boundingBox();
-	if (!box) throw new Error('the shown browser panel has no box');
-	await tab.dragTo(shown, { targetPosition: { x: box.width * 0.85, y: box.height / 2 } });
+	if (!grip || !box) throw new Error('the dragged tab or the shown browser panel has no box');
+	await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(grip.x + grip.width / 2 + 12, grip.y + grip.height / 2 + 12, { steps: 4 });
+	await page.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2, { steps: 8 });
+	await whileOver();
+	await page.mouse.up();
 }
 
-test('a browser tab dragged onto the right of the shown page opens beside it, signed in as the default first and kept apart after', async () => {
-	test.setTimeout(180_000);
+async function signIn(column: Locator, url: string): Promise<void> {
+	const address = column.getByRole('textbox', { name: 'Page address' });
+	await address.fill(url);
+	await address.press('Enter');
+}
+
+test('a browser tab dragged onto the right of the shown page previews the split, opens beside it as a fresh copy of the default sign-in, and never shares it', async () => {
+	test.setTimeout(300_000);
 	const { server, origin } = await feedServer();
 	const app = await launchMalini();
 	try {
 		const { page } = app;
-		const seeded = await seedWorkstream(
-			page,
-			await createSourceRepo(app.root),
-			'e2e-browser-split-ws',
-			'Browser split',
-		);
+		const repo = await createSourceRepo(app.root);
+		const seeded = await seedWorkstream(page, repo, 'e2e-browser-split-ws', 'Browser split');
+		const other = await seedWorkstream(page, repo, 'e2e-browser-split-other-ws', 'Other split');
 		await openWorkstream(page, seeded.workstreamId);
 		await showInspector(page);
 		const inspector = page.getByRole('region', { name: 'Inspector' });
@@ -73,7 +92,11 @@ test('a browser tab dragged onto the right of the shown page opens beside it, si
 		await expect(inspector.getByRole('region', { name: /of cats$/u })).toHaveCount(0);
 
 		await tab('Feed of cats').click();
-		await dropBeside(tab('News of cats'), shown);
+		await dropBeside(page, tab('News of cats'), shown, async () => {
+			await expect(shown.getByText('News of cats')).toBeVisible();
+			await expect(column('Feed of cats')).toBeVisible();
+			await captureFlow(app, 'browser-split-preview');
+		});
 		await expect(tab('Feed of cats | News of cats')).toHaveAttribute('aria-selected', 'true', {
 			timeout: 20_000,
 		});
@@ -81,28 +104,50 @@ test('a browser tab dragged onto the right of the shown page opens beside it, si
 		await expect(column('Feed of cats')).toBeVisible();
 		await expect(column('News of cats')).toBeVisible({ timeout: 20_000 });
 
-		const beside = column('News of cats').getByRole('textbox', { name: 'Page address' });
-		await beside.fill(`${origin}/login?as=dogs`);
-		await beside.press('Enter');
+		await signIn(column('News of cats'), `${origin}/login?as=dogs`);
 		await expect(column('Feed of dogs')).toBeVisible({ timeout: 20_000 });
 		await column('Feed of cats').getByRole('button', { name: 'Reload' }).click();
 		await expect(column('Feed of cats')).toBeVisible({ timeout: 20_000 });
 		await captureFlow(app, 'browser-split');
 
-		await column('Feed of dogs').getByRole('button', { name: 'Close Feed of dogs' }).click();
+		await signIn(column('Feed of dogs'), `${origin}/logout`);
+		await expect(column('Signed out')).toBeVisible({ timeout: 20_000 });
+		await column('Feed of cats').getByRole('button', { name: 'Reload' }).click();
+		await expect(column('Feed of cats')).toBeVisible({ timeout: 20_000 });
+
+		await column('Signed out').getByRole('button', { name: 'Close Signed out' }).click();
 		await expect(tab('Feed of cats')).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
 		await expect(inspector.getByRole('region', { name: /^Feed of/u })).toHaveCount(0);
 
 		await openTab(page, `${origin}/feed?page=Pics`);
 		await expect(tab('Pics of cats')).toBeVisible({ timeout: 20_000 });
 		await tab('Feed of cats').click();
-		await dropBeside(tab('Pics of cats'), shown);
-		await expect(column('Pics of dogs')).toBeVisible({ timeout: 20_000 });
+		await dropBeside(page, tab('Pics of cats'), shown);
+		await expect(column('Pics of cats')).toBeVisible({ timeout: 20_000 });
 		await expect(column('Feed of cats')).toBeVisible();
+		await signIn(column('Pics of cats'), `${origin}/login?as=dogs`);
+		await expect(column('Feed of dogs')).toBeVisible({ timeout: 20_000 });
 
-		await tab('Feed of cats | Pics of dogs').hover();
+		await openWorkstream(page, other.workstreamId);
+		await showInspector(page);
+		await openTab(page, `${origin}/feed?page=Home`);
+		await expect(tab('Home of cats')).toBeVisible({ timeout: 20_000 });
+		await openTab(page, `${origin}/feed?page=Other`);
+		await expect(tab('Other of cats')).toBeVisible({ timeout: 20_000 });
+		await tab('Home of cats').click();
+		await dropBeside(page, tab('Other of cats'), shown);
+		await expect(column('Other of cats')).toBeVisible({ timeout: 20_000 });
+		await signIn(column('Other of cats'), `${origin}/logout`);
+		await expect(column('Signed out')).toBeVisible({ timeout: 20_000 });
+
+		await openWorkstream(page, seeded.workstreamId);
+		await expect(tab('Feed of cats | Feed of dogs')).toBeVisible({ timeout: 20_000 });
+		await column('Feed of dogs').getByRole('button', { name: 'Reload' }).click();
+		await expect(column('Feed of dogs')).toBeVisible({ timeout: 20_000 });
+
+		await tab('Feed of cats | Feed of dogs').hover();
 		await page
-			.getByRole('button', { name: 'Close Feed of cats | Pics of dogs', exact: true })
+			.getByRole('button', { name: 'Close Feed of cats | Feed of dogs', exact: true })
 			.click();
 		await expect(inspector.getByRole('tab', { name: /of cats|of dogs/u })).toHaveCount(0, {
 			timeout: 20_000,
