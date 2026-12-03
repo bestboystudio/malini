@@ -495,7 +495,7 @@
 					/>
 				{/each}
 			</div>
-			<div class={['flex items-center', dense ? 'gap-2' : 'gap-2.5']} style:height={`${ROW}px`}>
+			<div class="flex items-center gap-2" style:height={`${ROW}px`}>
 				<div class="shrink-0" style:width={`${GUTTER}px`}></div>
 				<span class="grid size-5 shrink-0 place-items-center" aria-hidden="true">
 					<span
@@ -512,7 +512,7 @@
 					placeholder="Name an outcome"
 					maxlength={INITIATIVE_TITLE_MAX_LENGTH}
 					autocomplete="off"
-					class={['min-w-0 flex-1', dense ? 'ml-2' : 'ml-2.5']}
+					class="min-w-0 flex-1"
 					inputClass={dense ? 'text-xs' : 'text-[15px] font-medium'}
 					onkeydown={onAddKeydown}
 				/>

@@ -83,8 +83,7 @@
 
 <div
 	class={[
-		'group absolute inset-x-0 top-0 flex items-center rounded-md pr-1.5',
-		dense ? 'gap-2' : 'gap-2.5',
+		'group absolute inset-x-0 top-0 flex items-center gap-2 rounded-md pr-1.5',
 		lift === null ? 'hover:bg-surface-root-hover' : 'bg-surface-root z-10 shadow-md',
 		moving && 'glide',
 		(shift !== null || (lift !== null && settling)) && 'shift',
@@ -127,12 +126,12 @@
 		placeholder={draft ? placeholder : ''}
 		maxlength={INITIATIVE_TITLE_MAX_LENGTH}
 		autocomplete="off"
-		class={['min-w-0 flex-1', dense ? 'ml-2' : 'ml-2.5']}
+		class="min-w-0 flex-1"
 		inputClass={[
 			'truncate',
 			dense ? 'text-xs' : row.depth === 0 ? 'text-[15px]' : 'text-sm',
 			row.depth === 0 && 'font-medium',
-			row.done && 'line-through opacity-50',
+			row.done && 'opacity-50',
 		]}
 		onkeydown={(event) => onkeydown(event, value)}
 		onfocus={() => (editing = true)}
