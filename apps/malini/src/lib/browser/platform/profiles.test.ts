@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { browserProfileName } from '$contract/browser';
 import { openMigratedDatabase } from '$main/db/open';
-import { browserProfileInheritance, copiedCookie } from './profiles';
+import { browserProfileInheritance, copiedCookie, forgetBrowserProfile } from './profiles';
 
 describe('browser profiles', () => {
 	it('copies the default sign-ins into a new profile once, even when asked twice at once or after a restart', async () => {
@@ -18,6 +18,27 @@ describe('browser profiles', () => {
 		await inherit('column-2');
 
 		expect(copied).toEqual(['column-1', 'column-2']);
+	});
+
+	it('forgets a profile so the next split with its name copies again, and never clears the default', async () => {
+		const db = openMigratedDatabase(':memory:');
+		const copied: string[] = [];
+		const cleared: string[] = [];
+		const inherit = browserProfileInheritance(db, async (profile) => {
+			copied.push(profile);
+		});
+		const forget = (profile: string) =>
+			forgetBrowserProfile(db, profile, async () => {
+				cleared.push(profile);
+			});
+
+		await inherit('column-1');
+		await forget('column-1');
+		await forget('default');
+		await inherit('column-1');
+
+		expect(cleared).toEqual(['column-1']);
+		expect(copied).toEqual(['column-1', 'column-1']);
 	});
 
 	it('tries the copy again after it fails', async () => {

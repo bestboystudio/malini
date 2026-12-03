@@ -9,7 +9,7 @@ export { splitBrowserPanelCommand };
 
 function splitBrowserPanelCommand(workstreamId: string, from: string, into: string): void {
 	const tabs = browserTabsAggregate.tabsOf(workstreamId);
-	const next = splitBrowserTabs(tabs, from, into);
+	const next = splitBrowserTabs(tabs, from, into, columnProfile);
 	if (next === tabs) return;
 	browserTabsAggregate.set(workstreamId, next);
 	saveBrowserTabs(workstreamId, next);
@@ -19,4 +19,8 @@ function splitBrowserPanelCommand(workstreamId: string, from: string, into: stri
 		const url = browserStatesAggregate.byTab[browserTabKey(tab)]?.url ?? '';
 		if (url) navigateBrowserCommand(tab, url);
 	}
+}
+
+function columnProfile(): string {
+	return `column-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
 }

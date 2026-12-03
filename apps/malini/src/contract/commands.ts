@@ -40,6 +40,7 @@ import type {
 import type { WorkstreamReport } from './deliveries';
 import type {
 	BrowserNavigateArgs,
+	BrowserProfileArgs,
 	BrowserPick,
 	BrowserResizedArgs,
 	BrowserPageColorsArgs,
@@ -521,6 +522,7 @@ export interface ContractCommands {
 	'browser.hide': { args: BrowserTabArgs; result: void };
 	'browser.cover': { args: BrowserShowArgs; result: string | null };
 	'browser.navigate': { args: BrowserNavigateArgs; result: void };
+	'browser.forget-profile': { args: BrowserProfileArgs; result: void };
 	'browser.go-back': { args: BrowserTabArgs; result: void };
 	'browser.go-forward': { args: BrowserTabArgs; result: void };
 	'browser.reload': { args: BrowserTabArgs; result: void };
@@ -966,6 +968,7 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'browser.hide',
 	'browser.cover',
 	'browser.navigate',
+	'browser.forget-profile',
 	'browser.go-back',
 	'browser.go-forward',
 	'browser.reload',

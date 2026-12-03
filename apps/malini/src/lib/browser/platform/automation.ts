@@ -579,7 +579,9 @@ function timestamp(now: Date): string {
 }
 
 async function settled(contents: PageContents, deadline: number): Promise<void> {
-	while (contents.isLoading() && Date.now() < deadline) await delay(LOAD_POLL_MS);
+	while (!contents.isDestroyed() && contents.isLoading() && Date.now() < deadline) {
+		await delay(LOAD_POLL_MS);
+	}
 }
 
 async function locate(contents: PageContents, target: string, mode: LocateMode): Promise<Located> {

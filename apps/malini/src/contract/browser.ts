@@ -71,6 +71,8 @@ export type BrowserShowArgs = BrowserTabArgs & Readonly<{ bounds: BrowserBounds 
 
 export type BrowserNavigateArgs = BrowserTabArgs & Readonly<{ url: string; profile: string }>;
 
+export type BrowserProfileArgs = Readonly<{ profile: string }>;
+
 export type BrowserResizeRequest = BrowserTabArgs & Readonly<{ requestId: string; width: number }>;
 
 export type BrowserResizedArgs = Readonly<{ requestId: string }>;

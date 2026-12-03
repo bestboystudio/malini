@@ -950,7 +950,7 @@ function stateOf<W extends HostWindow>({
 
 async function settledPage(contents: PageContents): Promise<BrowserPageInfo> {
 	await settleAfterAction(contents);
-	return pageInfo(contents);
+	return contents.isDestroyed() ? { url: '', title: '' } : pageInfo(contents);
 }
 
 function plain({ type, message }: BrowserDialog): BrowserDialog {

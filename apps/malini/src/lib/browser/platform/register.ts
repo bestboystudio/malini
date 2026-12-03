@@ -46,7 +46,7 @@ import { focusHolder, focusThief, viewChanges } from './focus-holder';
 import type { PageView } from './page';
 import { pageStills } from './page-stills';
 import { hidesByDefault } from './personal-data';
-import { browserProfileInheritance } from './profiles';
+import { browserProfileInheritance, forgetBrowserProfile } from './profiles';
 import { siteChoice } from './site-choices';
 import { BrowserViews } from './views';
 import { outsideUrl, serveWorktreeFiles } from './worktree-files';
@@ -135,6 +135,10 @@ export function registerBrowser(context: MainContext, deps: BrowserDeps): Browse
 		const profile = readBrowserProfile(args);
 		await inherit(profile);
 		views.navigate(tab, url, profile);
+	});
+	commands.define('browser.forget-profile', (args) => {
+		const profile = readBrowserProfile(args);
+		return forgetBrowserProfile(db, profile, () => sessionFor(profile).clearData());
 	});
 	commands.define('browser.go-back', async (args) => {
 		await views.goBack(readTab(args));

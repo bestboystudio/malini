@@ -2,8 +2,10 @@
 	import { closeBrowserTabCommand } from '../application/commands/close-browser-tab.command';
 	import { splitBrowserPanelCommand } from '../application/commands/split-browser-panel.command';
 	import { browserDragQuery } from '../application/queries/browser-drag.query.svelte';
+	import { browserStateQuery } from '../application/queries/browser-state.query.svelte';
 	import { browserTabsQuery } from '../application/queries/browser-tabs.query.svelte';
 	import { browserColumns } from '../domain/browser-split';
+	import { browserTabKey, browserTabLabel } from '../domain/browser-tab';
 	import type { OfferedVariants } from '../domain/variant-pages';
 	import type { AddPagePick } from '../application/hooks/pick-element.hook';
 	import BrowserPanel from './BrowserPanel.svelte';
@@ -19,13 +21,21 @@
 
 	const tabs = $derived(browserTabsQuery.data(workstreamId));
 	const columns = $derived(browserColumns(tabs, panel));
-	const split = $derived(columns.length > 1);
 	const dragged = $derived(browserDragQuery.data);
 	const accepts = $derived(
 		dragged !== null && dragged !== panel && tabs.some((tab) => tab.panel === dragged),
 	);
 
 	let over = $state(false);
+
+	const split = $derived(columns.length > 1 || over);
+	const arriving = $derived(
+		dragged === null
+			? []
+			: browserColumns(tabs, dragged).map(({ tabId }) =>
+					browserTabLabel(browserStateQuery.data(browserTabKey({ workstreamId, tabId }))),
+				),
+	);
 
 	function ondragover(event: DragEvent): void {
 		if (!accepts) return;
@@ -55,20 +65,26 @@
 				: undefined}
 		/>
 	{/each}
+	{#if over}
+		{#each arriving as label, index (index)}
+			<div class="flex min-w-0 flex-1 basis-0 flex-col">
+				<div class="box-content h-7 shrink-0 pt-0.5 pb-2"></div>
+				<div
+					class="border-brand/50 bg-brand/10 text-fg-secondary flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed text-sm"
+				>
+					<span class="truncate px-4">{label}</span>
+				</div>
+			</div>
+		{/each}
+	{/if}
 	{#if accepts}
 		<div
-			class="absolute inset-y-0 right-0 w-1/2 p-2"
+			class="absolute inset-y-0 right-0 w-1/2"
 			role="presentation"
 			{@attach () => () => (over = false)}
 			{ondragover}
 			ondragleave={() => (over = false)}
 			{ondrop}
-		>
-			{#if over}
-				<div
-					class="border-brand/50 bg-brand/10 pointer-events-none size-full rounded-lg border"
-				></div>
-			{/if}
-		</div>
+		></div>
 	{/if}
 </div>
