@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	captureFlow,
 	createSourceRepo,
@@ -19,6 +19,33 @@ const COPY = 'Pricing copy is written';
 const CHECKOUT = 'Checkout takes a card';
 const COPY_RENAMED = 'Pricing copy is approved';
 const PLAN_REPOSITORY = 'e2e/hutch-malini-plan';
+
+function listed(initiatives: Locator): Promise<(string | null)[]> {
+	return initiatives
+		.getByRole('checkbox')
+		.evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')));
+}
+
+async function dragRow(
+	page: Page,
+	initiatives: Locator,
+	title: string,
+	target: string,
+	edge: 'above' | 'below',
+	held: (() => Promise<void>) | 'cancel' | null = null,
+): Promise<void> {
+	await initiatives.getByRole('textbox', { name: `Rename ${title}` }).hover();
+	const grip = await initiatives.getByRole('button', { name: `Move ${title}` }).boundingBox();
+	const row = await initiatives.getByRole('textbox', { name: `Rename ${target}` }).boundingBox();
+	if (!grip || !row) throw new Error(`expected ${title} and ${target} on screen`);
+	const x = grip.x + grip.width / 2;
+	await page.mouse.move(x, grip.y + grip.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, edge === 'above' ? row.y + 2 : row.y + row.height - 2, { steps: 8 });
+	if (held === 'cancel') await page.keyboard.press('Escape');
+	else if (held) await held();
+	await page.mouse.up();
+}
 
 test('an initiative shows only on its repository page, nests its dependencies with Tab, starts a workstream there and moves with the keyboard', async () => {
 	test.setTimeout(120_000);
@@ -192,6 +219,62 @@ test('the plan types like a list: Return adds the next row, the box ticks after 
 		await expect(second).toHaveCount(0);
 		await expect(initiatives.getByRole('textbox', { name: `Rename ${COPY}` })).toBeFocused();
 		await captureFlow(app, 'initiatives-todo');
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('the grip drags an outcome with its dependency past another, a dependency into another outcome, and Escape puts a row back', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const alpha = await createSourceRepo(app.root, 'alpha');
+		await seedWorkstream(page, alpha, 'e2e-plan-drag', 'Alpha work');
+		await page.reload();
+		const sidebar = page.getByRole('navigation', { name: 'Connected repositories' });
+		await sidebar.getByRole('link', { name: 'Open alpha' }).click({ timeout: 20_000 });
+
+		const initiatives = page.getByRole('region', { name: 'Initiatives' });
+		const field = initiatives.getByRole('textbox', { name: 'Name an outcome', exact: true });
+		await field.fill(OUTCOME);
+		await page.keyboard.press('Enter');
+		await expect(field).toBeFocused();
+		await page.keyboard.type(SECOND);
+		await page.keyboard.press('Enter');
+		await expect(field).toBeFocused();
+		await initiatives.getByRole('textbox', { name: `Rename ${OUTCOME}` }).click();
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Tab');
+		await expect(
+			initiatives.getByRole('textbox', { name: `New dependency of ${OUTCOME}` }),
+		).toBeFocused();
+		await page.keyboard.type(COPY);
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Escape');
+		await expect.poll(() => listed(initiatives)).toEqual([OUTCOME, COPY, SECOND]);
+
+		await dragRow(page, initiatives, SECOND, OUTCOME, 'above');
+		await expect.poll(() => listed(initiatives)).toEqual([SECOND, OUTCOME, COPY]);
+
+		await dragRow(page, initiatives, COPY, OUTCOME, 'above');
+		await expect.poll(() => listed(initiatives)).toEqual([SECOND, COPY, OUTCOME]);
+
+		await dragRow(page, initiatives, OUTCOME, SECOND, 'above', 'cancel');
+		await page.waitForTimeout(500);
+		expect(await listed(initiatives)).toEqual([SECOND, COPY, OUTCOME]);
+
+		await dragRow(page, initiatives, SECOND, OUTCOME, 'below', () =>
+			captureFlow(app, 'initiatives-dragging'),
+		);
+		await expect.poll(() => listed(initiatives)).toEqual([OUTCOME, SECOND, COPY]);
+		await captureFlow(app, 'initiatives-dragged');
+
+		await page.reload();
+		await expect
+			.poll(() => listed(initiatives), { timeout: 20_000 })
+			.toEqual([OUTCOME, SECOND, COPY]);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Initiative, InitiativeDependency } from '$contract/initiatives';
 import {
 	checklistRows,
+	dragBlocks,
+	dropLine,
 	dropTarget,
 	foldAt,
 	siblingIndex,
@@ -85,6 +87,27 @@ describe('checklistRows', () => {
 		expect(ids(withDraft(rows, { parentId: 'launch', after: undefined }))[6]).toBe('draft');
 		expect(ids(withDraft(rows, { parentId: null, after: undefined })).at(-1)).toBe('draft');
 		expect(withDraft(rows, null)).toEqual(rows);
+	});
+});
+
+describe('dragBlocks', () => {
+	const rows = checklistRows(plan, standingOf);
+
+	it('gives an outcome the open subtrees, a step every open row after the first outcome, and a done row nothing', () => {
+		expect(dragBlocks(rows, 'pricing')).toEqual([
+			{ at: 2, span: 4 },
+			{ at: 6, span: 1 },
+		]);
+		expect(dragBlocks(rows, 'demo').map(({ at }) => at)).toEqual([3, 4, 5, 6]);
+		expect(dragBlocks(rows, 'shipped')).toEqual([]);
+	});
+
+	it('lands a block before the one it passed going up and after the one it passed going down', () => {
+		const blocks = dragBlocks(rows, 'pricing');
+		expect(dropLine(blocks, 1, 0)).toBe(2);
+		expect(dropLine(blocks, 0, 1)).toBe(7);
+		expect(dropLine(blocks, 1, 1)).toBeNull();
+		expect(dropLine(dragBlocks(rows, 'demo'), 1, 3)).toBe(7);
 	});
 });
 

@@ -18,6 +18,8 @@ export type DropTarget =
 	| Readonly<{ kind: 'outcome'; index: number; line: number }>
 	| Readonly<{ kind: 'dependency'; initiativeId: string; index: number; line: number }>;
 
+export type Block = Readonly<{ at: number; span: number }>;
+
 export const DRAFT_ID = 'draft';
 
 export function checklistRows(
@@ -100,6 +102,23 @@ export function siblingIndex(rows: readonly ChecklistRow[], id: string): number 
 	return rows
 		.slice(0, index)
 		.filter((other) => other.depth === 1 && other.initiativeId === row.initiativeId).length;
+}
+
+export function dragBlocks(rows: readonly ChecklistRow[], id: string): Block[] {
+	const row = rows.find((other) => other.id === id);
+	if (!row || row.done) return [];
+	const span = (at: number): number => (row.depth === 0 ? subtreeSpan(rows, at) : 1);
+	const blocks: Block[] = [];
+	for (let at = foldAt(rows) + row.depth; at < rows.length; at += span(at)) {
+		blocks.push({ at, span: span(at) });
+	}
+	return blocks;
+}
+
+export function dropLine(blocks: readonly Block[], from: number, to: number): number | null {
+	const block = blocks[to];
+	if (!block || to === from) return null;
+	return to < from ? block.at : block.at + block.span;
 }
 
 export function dropTarget(

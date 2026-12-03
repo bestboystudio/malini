@@ -19,20 +19,28 @@
 	import {
 		DRAFT_ID,
 		checklistRows,
+		dragBlocks,
+		dropLine,
 		dropTarget,
 		foldAt,
 		siblingIndex,
 		subtreeSpan,
 		withDraft,
+		type Block,
 		type ChecklistRow as Row,
 		type Draft,
-		type DropTarget,
 	} from '$lib/initiatives/domain/checklist';
 	import type {
 		Initiative,
 		InitiativeDependency,
 		StandingOf,
 	} from '$lib/initiatives/domain/initiative';
+	import {
+		reorderIndex,
+		reorderShift,
+		settledOffset,
+		type ReorderSlot,
+	} from '$shared/shell/reorder';
 	import ChecklistRow from './ChecklistRow.svelte';
 
 	interface Props {
@@ -46,10 +54,12 @@
 
 	type Drag = Readonly<{
 		id: string;
-		startY: number;
+		blocks: readonly Block[];
+		slots: readonly ReorderSlot[];
+		from: number;
+		to: number;
 		offset: number;
-		target: DropTarget | null;
-		dropped: boolean;
+		phase: 'lifted' | 'settling' | 'dropped';
 	}>;
 
 	let {
@@ -64,14 +74,15 @@
 	const OVERSCAN = 8;
 	const PATIENCE_MS = 700;
 	const GLIDE_MS = 340;
+	const SETTLE_MS = 150;
+	const DRAG_THRESHOLD_PX = 4;
+	const INDENT = 16;
 
 	const ROW = $derived(dense ? 28 : 32);
 	const FADE = $derived(dense ? 32 : 48);
-	const INDENT = $derived(dense ? 20 : 26);
 	const GUTTER = $derived(dense ? 24 : 32);
 
 	let viewport: HTMLDivElement | null = $state(null);
-	let lane: HTMLDivElement | null = $state(null);
 	let scrollTop = $state(0);
 	let height = $state(0);
 	let draft: Draft | null = $state(null);
@@ -90,11 +101,6 @@
 	const rows = $derived(withDraft(checklistRows(initiatives, standingOf), draft));
 	const fold = $derived(foldAt(rows));
 	const folded = $derived(fold * ROW);
-	const dragIndex = $derived.by(() => {
-		const lifted = drag;
-		return lifted ? rows.findIndex((row) => row.id === lifted.id) : -1;
-	});
-	const dragSpan = $derived(dragIndex === -1 ? 0 : subtreeSpan(rows, dragIndex));
 	const pinned = $derived.by(() => {
 		const ids = [...fresh, ...moving, drag?.id, focusId, DRAFT_ID];
 		return new Set(ids.filter((id): id is string => typeof id === 'string'));
@@ -136,7 +142,7 @@
 	$effect(() => {
 		const next = new Map(rows.map((row, index) => [row.id, index]));
 		untrack(() => {
-			if (drag?.dropped) drag = null;
+			if (drag?.phase === 'dropped') drag = null;
 			const lifted = drag?.id ?? null;
 			if (!motionOff()) {
 				for (const [id, index] of next) {
@@ -170,9 +176,18 @@
 		return parent ? `New dependency of ${parent.title}` : 'New outcome';
 	}
 
+	function blockOf(index: number): number {
+		return drag?.blocks.findIndex(({ at, span }) => index >= at && index < at + span) ?? -1;
+	}
+
 	function liftOf(index: number): number | null {
-		if (!drag || dragIndex === -1) return null;
-		return index >= dragIndex && index < dragIndex + dragSpan ? drag.offset : null;
+		return drag && blockOf(index) === drag.from ? drag.offset : null;
+	}
+
+	function shiftOf(index: number): number | null {
+		const block = blockOf(index);
+		if (!drag || block === -1 || block === drag.from) return null;
+		return reorderShift(drag.slots, drag.from, drag.to, block);
 	}
 
 	function tick(row: Row): void {
@@ -345,37 +360,86 @@
 		else rename(row, value);
 	}
 
-	function onGrip(row: Row, event: PointerEvent): void {
-		if (event.button !== 0 || drag) return;
-		event.preventDefault();
-		drag = { id: row.id, startY: event.clientY, offset: 0, target: null, dropped: false };
-	}
-
-	function onDragMove(event: PointerEvent): void {
-		if (!drag || drag.dropped || !lane) return;
-		const line = Math.round((event.clientY - lane.getBoundingClientRect().top) / ROW);
-		drag = {
-			...drag,
-			offset: event.clientY - drag.startY,
-			target: dropTarget(rows, drag.id, Math.max(0, Math.min(rows.length, line))),
+	function lift(row: Row): Drag | null {
+		const blocks = dragBlocks(rows, row.id);
+		const at = rows.findIndex(({ id }) => id === row.id);
+		const from = blocks.findIndex((block) => block.at === at);
+		if (from === -1 || blocks.length < 2) return null;
+		return {
+			id: row.id,
+			blocks,
+			slots: blocks.map(({ at: start, span }) => ({
+				start: start * ROW,
+				end: (start + span) * ROW,
+			})),
+			from,
+			to: from,
+			offset: 0,
+			phase: 'lifted',
 		};
 	}
 
-	function onDrop(): void {
-		if (!drag || drag.dropped) return;
-		const { id, target } = drag;
-		if (!target) {
+	function onGrip(row: Row, event: PointerEvent): void {
+		if (event.button !== 0 || drag || row.id === DRAFT_ID) return;
+		event.preventDefault();
+		const { pointerId, clientY: startY } = event;
+		const track = (move: PointerEvent): void => {
+			if (move.pointerId !== pointerId) return;
+			const offset = move.clientY - startY;
+			if (!drag) {
+				if (Math.abs(offset) < DRAG_THRESHOLD_PX) return;
+				const lifted = lift(row);
+				if (!lifted) return disarm();
+				drag = lifted;
+			}
+			if (drag.phase !== 'lifted') return;
+			drag = { ...drag, offset, to: reorderIndex(drag.slots, drag.from, offset) };
+		};
+		const release = (end: PointerEvent): void => {
+			if (end.pointerId !== pointerId) return;
+			disarm();
+			settleDrag(end.type === 'pointerup');
+		};
+		const cancel = (key: KeyboardEvent): void => {
+			if (key.key !== 'Escape' || !drag) return;
+			key.preventDefault();
+			key.stopPropagation();
+			settleDrag(false);
+		};
+		function disarm(): void {
+			window.removeEventListener('pointermove', track);
+			window.removeEventListener('pointerup', release);
+			window.removeEventListener('pointercancel', release);
+			window.removeEventListener('keydown', cancel, true);
+		}
+		window.addEventListener('pointermove', track);
+		window.addEventListener('pointerup', release);
+		window.addEventListener('pointercancel', release);
+		window.addEventListener('keydown', cancel, true);
+	}
+
+	function settleDrag(commit: boolean): void {
+		const current = drag;
+		if (!current || current.phase !== 'lifted') return;
+		const to = commit ? current.to : current.from;
+		const offset = settledOffset(current.slots, current.from, to);
+		drag = { ...current, to, offset, phase: 'settling' };
+		setTimeout(
+			() => void drop(current.id, dropLine(current.blocks, current.from, to)),
+			motionOff() ? 0 : SETTLE_MS,
+		);
+	}
+
+	async function drop(id: string, line: number | null): Promise<void> {
+		const target = line === null ? null : dropTarget(rows, id, line);
+		if (!drag || !target) {
 			drag = null;
-			moving.add(id);
-			setTimeout(() => moving.delete(id), GLIDE_MS);
 			return;
 		}
-		drag = { ...drag, dropped: true };
-		void (async () => {
-			if (target.kind === 'outcome') await moveInitiativeCommand(id, target.index);
-			else await moveInitiativeDependencyCommand(id, target.initiativeId, target.index);
-			drag = null;
-		})();
+		drag = { ...drag, phase: 'dropped' };
+		if (target.kind === 'outcome') await moveInitiativeCommand(id, target.index);
+		else await moveInitiativeDependencyCommand(id, target.initiativeId, target.index);
+		drag = null;
 	}
 
 	function onAddKeydown(event: KeyboardEvent): void {
@@ -389,13 +453,7 @@
 	}
 </script>
 
-<svelte:window
-	onpointermove={drag && !drag.dropped ? onDragMove : undefined}
-	onpointerup={drag && !drag.dropped ? onDrop : undefined}
-	onpointercancel={drag && !drag.dropped ? () => (drag = null) : undefined}
-	onkeydown={drag ? (event) => event.key === 'Escape' && (drag = null) : undefined}
-	onpagehide={flush}
-/>
+<svelte:window onpagehide={flush} />
 
 <div class={['fade h-full min-h-0', className]} style:--fade={`${FADE}px`}>
 	<ScrollableDiv
@@ -409,8 +467,7 @@
 			style:min-height={`${folded + height}px`}
 		>
 			<div
-				bind:this={lane}
-				class={['relative', drag && 'select-none']}
+				class={['relative', drag && 'cursor-grabbing select-none']}
 				style:height={`${rows.length * ROW}px`}
 			>
 				{#each shown as { row, index } (row.id === DRAFT_ID ? `${DRAFT_ID}:${draftKey}` : row.id)}
@@ -424,6 +481,8 @@
 						fresh={fresh.has(row.id)}
 						moving={moving.has(row.id)}
 						lift={liftOf(index)}
+						shift={shiftOf(index)}
+						settling={drag !== null && drag.phase !== 'lifted'}
 						focused={focusId === row.id}
 						label={labelOf(row)}
 						placeholder={row.depth === 0 ? 'Name an outcome' : 'Name a dependency'}
@@ -435,17 +494,6 @@
 						onstart={startOf(row)}
 					/>
 				{/each}
-				{#if drag?.target}
-					<div
-						class="bg-brand pointer-events-none absolute right-1.5 z-20 h-0.5 rounded-full"
-						style:top={`${drag.target.line * ROW - 1}px`}
-						style:left={`${GUTTER + (drag.target.kind === 'dependency' ? INDENT : 0)}px`}
-					>
-						<span
-							class="bg-brand absolute top-1/2 -left-1 size-2 -translate-y-1/2 rounded-full"
-						></span>
-					</div>
-				{/if}
 			</div>
 			<div class={['flex items-center', dense ? 'gap-2' : 'gap-2.5']} style:height={`${ROW}px`}>
 				<div class="shrink-0" style:width={`${GUTTER}px`}></div>

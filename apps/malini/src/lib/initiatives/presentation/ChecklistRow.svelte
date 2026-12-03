@@ -19,6 +19,8 @@
 		fresh: boolean;
 		moving: boolean;
 		lift: number | null;
+		shift: number | null;
+		settling: boolean;
 		focused: boolean;
 		label: string;
 		placeholder: string;
@@ -40,6 +42,8 @@
 		fresh,
 		moving,
 		lift,
+		shift,
+		settling,
 		focused,
 		label,
 		placeholder,
@@ -81,11 +85,12 @@
 	class={[
 		'group absolute inset-x-0 top-0 flex items-center rounded-md pr-1.5',
 		dense ? 'gap-2' : 'gap-2.5',
-		lift === null ? 'hover:bg-surface-root-hover' : 'bg-surface-100 z-10 shadow-lg',
+		lift === null ? 'hover:bg-surface-root-hover' : 'bg-surface-root z-10 shadow-md',
 		moving && 'glide',
+		(shift !== null || (lift !== null && settling)) && 'shift',
 	]}
 	style:height={`${rowHeight}px`}
-	style:transform={`translateY(${index * rowHeight + (lift ?? 0)}px)`}
+	style:transform={`translateY(${index * rowHeight + (lift ?? shift ?? 0)}px)`}
 	style:padding-left={`${row.depth * indent}px`}
 >
 	<div class="grid shrink-0 place-items-center" style:width={`${gutter}px`}>
@@ -153,5 +158,15 @@
 <style>
 	.glide {
 		transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.shift {
+		transition: transform 150ms ease-out;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.shift {
+			transition: none;
+		}
 	}
 </style>

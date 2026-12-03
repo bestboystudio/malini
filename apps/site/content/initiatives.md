@@ -34,7 +34,7 @@ The list edits like text.
 - Tab nests the row you type under the outcome above it, and Shift+Tab lifts a dependency out as an outcome.
 - Backspace on an empty row deletes it.
 - ↑ and ↓ move between rows, ⌥↑ and ⌥↓ move a row among its siblings, and ⌘Return ticks it.
-- The grip at the left of a row drags it: an outcome moves with its dependencies, and a dependency can move into another outcome.
+- The grip at the left of a row drags it, and the other rows make way as in the sidebar: an outcome moves with its dependencies, and a dependency can move into another outcome.
 
 Done rows sit above the top edge, under a fade.
 Scroll up to read them.
