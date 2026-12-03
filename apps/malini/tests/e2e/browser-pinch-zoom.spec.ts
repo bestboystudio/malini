@@ -346,6 +346,7 @@ test('a zoomed page shows a map of the page at 100% in its top right corner that
 				),
 			)
 			.toBe(true);
+		await expect.poll(() => inMap(electronApp, 'document.getAnimations().length')).toBe(0);
 		await captureWithMap(electronApp, origin, 'browser-minimap');
 
 		const thumb = (await inMap(

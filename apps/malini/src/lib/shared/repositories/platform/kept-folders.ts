@@ -3,7 +3,6 @@ import type { Stats } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { promises as originalFs } from 'original-fs';
 import { isErrnoException } from '$main/errors';
-import { cloneFile } from '$main/fs/copy-on-write';
 import {
 	AGENT_ATTACHMENTS_PATH,
 	AGENT_CONTEXT_PATH,
@@ -12,7 +11,7 @@ import {
 	workstreamsRoot,
 } from '$main/git/paths';
 
-const { lstat, mkdir, open, readdir, rename, rm, rmdir, writeFile } = originalFs;
+const { copyFile, lstat, mkdir, open, readdir, rename, rm, rmdir, writeFile } = originalFs;
 
 // ponytail: an archived workstream keeps its attachments, the text notes in its context folder and every file its chats showed until it is deleted; age them out if they pile up
 const KEPT_FOLDERS = [AGENT_CONTEXT_PATH, AGENT_ATTACHMENTS_PATH] as const;
@@ -82,7 +81,7 @@ export async function keepShownFile(
 	const partial = `${kept}.${randomUUID()}.partial`;
 	await mkdir(dirname(kept), { recursive: true });
 	try {
-		await cloneFile(file, partial);
+		await copyFile(file, partial);
 		await rename(partial, kept);
 	} catch (error) {
 		await rm(partial, { force: true });

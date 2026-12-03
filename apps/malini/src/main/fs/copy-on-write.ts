@@ -9,7 +9,3 @@ export async function cloneInto(sources: readonly string[], directory: string): 
 	if (sources.length === 0) return;
 	await execFileAsync('/bin/cp', [...CLONE_FLAGS, '-R', '--', ...sources, directory]);
 }
-
-export async function cloneFile(source: string, target: string): Promise<void> {
-	await execFileAsync('/bin/cp', [...CLONE_FLAGS, '--', source, target]);
-}
