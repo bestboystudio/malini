@@ -93,7 +93,7 @@
 	let surface = $state<HTMLButtonElement | null>(null);
 	let scrubber = $state<HTMLInputElement>();
 	let paused = $state(true);
-	let time = $state(0);
+	let time = $state(untrack(() => start?.at ?? marker ?? 0));
 	let duration = $state(0);
 	let ranges = $state<{ start: number; end: number }[]>([]);
 	let heard = $state(untrack(() => audible));

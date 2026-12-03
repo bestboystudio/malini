@@ -70,7 +70,7 @@ export function followChatRouteHook(): () => void {
 				streamingStore.clearRun(sessionId);
 				chatSessionStore.sessionId = null;
 				chatSessionStore.emptySessionMode = 'fresh';
-				chatModelStore.show(readNewChatSetup(workstreamId));
+				chatModelStore.show(readNewChatSetup());
 				sessionActivation.commitSessionlessPresentation(workstreamId);
 				chatSessionStore.bootError = null;
 				return;

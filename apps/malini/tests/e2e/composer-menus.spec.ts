@@ -3,6 +3,7 @@ import {
 	createSourceRepo,
 	expectCleanConsole,
 	launchMalini,
+	openSettingsFromMenu,
 	openWorkstream,
 	seedWorkstream,
 } from './harness';
@@ -116,6 +117,43 @@ test('an @ typed into an empty prompt opens the context picker, and closing it k
 		await expect(picker).toBeHidden();
 		await page.keyboard.type('next', { delay: 10 });
 		await expect(input).toHaveText('@nosc next');
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('an access picked in one chat is what a new workstream starts with, and Settings shows the same pick', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const first = await seedWorkstream(page, source, 'e2e-access-first-ws', 'First workstream');
+		const second = await seedWorkstream(page, source, 'e2e-access-second-ws', 'Second workstream');
+		await openWorkstream(page, first.workstreamId);
+		const input = page.locator('[data-testid="chat-composer-input"][aria-disabled="false"]');
+		await expect(input).toBeVisible({ timeout: 20_000 });
+		const chip = page.getByRole('button', { name: 'Agent access: Full access' });
+		await expect(chip).toBeHidden();
+
+		await page.getByRole('button', { name: 'Run options' }).click();
+		await page
+			.getByRole('menu', { name: 'Run options' })
+			.getByRole('menuitemradio', { name: /^Full access/u })
+			.click();
+		await expect(chip).toBeVisible();
+
+		await openWorkstream(page, second.workstreamId);
+		await expect(input).toBeVisible({ timeout: 20_000 });
+		await expect(chip).toBeVisible();
+
+		await openSettingsFromMenu(page);
+		await page
+			.getByRole('navigation', { name: 'Settings' })
+			.getByRole('link', { name: 'Agent access', exact: true })
+			.click();
+		await expect(page.getByRole('combobox', { name: 'Default agent access' })).toHaveValue('full');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

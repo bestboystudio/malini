@@ -71,7 +71,7 @@ async function implementPlan(input: PlanHandoff): Promise<void> {
 		originalRequest: sourceUser?.text ?? null,
 	});
 	const setup = { selection, profile: implementationProfile };
-	rememberNewChatSetup(workstreamId, setup);
+	rememberNewChatSetup(setup);
 	const sessionId = await sessionActivation.mint({
 		workstreamId,
 		setup,

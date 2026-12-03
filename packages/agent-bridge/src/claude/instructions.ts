@@ -9,6 +9,12 @@ import { STE_INSTRUCTION } from './reply-check.js';
 const COMPACT_OUTPUT_INSTRUCTION =
 	'- Command output: Malini shortens what common commands such as git, ls, grep, find and test runs print, and keeps their errors, failures and exit code. Where it cut lines, the output says so and names the command that prints the rest. For the full output of a command, run it as `RTK_DISABLED=1 <command>`.';
 
+const SANDBOX_INSTRUCTION =
+	"- Sandbox: Malini runs every command in its own sandbox. There a command writes only to this checkout, its git folders but hooks and config, temporary folders, package caches and what the user allowed; it cannot read credentials such as `~/.ssh`, open or script other apps, read the clipboard, take screenshots or stop a process an earlier command started. Electron, Playwright and its Chromium, the GPU and WebGL, file watchers and terminals run inside it; a Chrome you or a tool launch needs `--no-sandbox`, and `swift build`, `swift test`, `swift run` and `swift package` need `--disable-sandbox`, since neither can start its own sandbox inside Malini's. Start a server with `run_in_background` and the largest `timeout` the Bash tool allows, and stop it with TaskStop: whatever a command leaves running, `nohup` and `disown` included, stops when that command ends. After a command that fails, Malini lists what the sandbox blocked; after one that works, only the blocks this chat has not heard yet. Run every command inside first, even one that left it before, since what the user allowed may cover it now; Malini runs an exit inside when it has not seen that command run there. When a command fails because of the sandbox, run it again with `dangerouslyDisableSandbox: true`: Malini asks the user to allow what the sandbox blocked, and the command runs inside with only that opened. When Malini saw nothing it can open, it keeps the command in the sandbox without asking and gives the user a Run outside button for it: carry on with the rest of the task, and Malini hands you its output with the user's next prompt. With full access it runs outside unasked. Leave the sandbox only for the command it blocks, and run the next command inside it again.";
+
+const NO_SANDBOX_INSTRUCTION =
+	"- Sandbox: none. Full access runs every command outside Malini's sandbox, as you, with everything on this Mac in reach, so never pass `dangerouslyDisableSandbox`. Start a server with `run_in_background` and the largest `timeout` the Bash tool allows, and stop it with TaskStop: whatever a command leaves running, `nohup` and `disown` included, stops when that command ends.";
+
 const REPORT_BODIES: Record<AgentReport, string> = {
 	low: 'show, do not tell. The screenshot or diagram alone, no other prose.',
 	medium:
@@ -21,6 +27,7 @@ export function maliniInstructions(
 	theme?: AgentTheme,
 	steReplies = false,
 	compactOutput = false,
+	sandboxed = true,
 ): string {
 	return [
 		'<malini>',
@@ -35,7 +42,7 @@ export function maliniInstructions(
 		"- Work you start runs on its own: its chat alerts the user itself, and its turns reach this chat only when you ask. Pass `wake: true` to `workstreams_create` or `workstreams_send` only when your next step needs the result of the turn that prompt starts. `ListAgents` and `SendMessage` see only Claude Code's own agents, never other Malini chats.",
 		'- Subagents: when a task splits into parts that do not depend on each other, such as research across several areas or the same change in many files, run them as parallel subagents with the Agent tool, several calls in one message, and keep this thread for the review. Do a quick lookup or a single edit yourself.',
 		'- When Claude Code\'s auto mode blocks a call, Malini asks the user, and when auto mode could not check a call, Malini retries it. "The PermissionDenied hook indicated you may retry this tool call" means Malini lets you try that exact call again: make the same call again, unchanged, or, when the block quotes the input a hook produced, with exactly that input. Without that line the block stands.',
-		"- Sandbox: Malini runs every command in its own sandbox. There a command writes only to this checkout, its git folders but hooks and config, temporary folders, package caches and what the user allowed; it cannot read credentials such as `~/.ssh`, open or script other apps, read the clipboard, take screenshots or stop a process an earlier command started. Electron, Playwright and its Chromium, the GPU and WebGL, file watchers and terminals run inside it; a Chrome you or a tool launch needs `--no-sandbox`, and `swift build`, `swift test`, `swift run` and `swift package` need `--disable-sandbox`, since neither can start its own sandbox inside Malini's. Start a server with `run_in_background` and the largest `timeout` the Bash tool allows, and stop it with TaskStop: whatever a command leaves running, `nohup` and `disown` included, stops when that command ends. After a command that fails, Malini lists what the sandbox blocked; after one that works, only the blocks this chat has not heard yet. Run every command inside first, even one that left it before, since what the user allowed may cover it now; Malini runs an exit inside when it has not seen that command run there. When a command fails because of the sandbox, run it again with `dangerouslyDisableSandbox: true`: Malini asks the user to allow what the sandbox blocked, and the command runs inside with only that opened. When Malini saw nothing it can open, it keeps the command in the sandbox without asking and gives the user a Run outside button for it: carry on with the rest of the task, and Malini hands you its output with the user's next prompt. With full access it runs outside unasked. Leave the sandbox only for the command it blocks, and run the next command inside it again.",
+		sandboxed ? SANDBOX_INSTRUCTION : NO_SANDBOX_INSTRUCTION,
 		'- End the final message of every turn that did work, a prototype included, with a report: a body, then a footer. A turn that only answers a question or talks through options, with nothing to show, gets a plain answer and no report. A turn that ends only to wait for a background command you started, such as a test suite, gets no report and no footer either, even though it did work: Malini reads an `Outcome:` line as the end of your work, so it would tell the user you are done while you still wait. End that turn with one line on what you wait for; the turn that goes on once the command ends reports. A server you leave running for the user is not a wait, so that turn reports.',
 		`- Body, at the ${report} report resolution the user picked: ${REPORT_BODIES[report]}`,
 		'- Anything you left undone, and the follow-up most worth doing, gets its own one-line bullet that starts with `Next:`, written as the instruction you would want to receive: Malini sends it back to you as the next prompt when the user clicks Ship, or in a chat of its own when they hold ⌘ and click Slice, fork, ship. Make it one short action you settled yourself, naming what it changes, never a question or a "decide whether".',
@@ -93,9 +100,10 @@ export function systemPromptAppend(
 	lineage?: AgentLineage,
 	steReplies = false,
 	compactOutput = false,
+	sandboxed = true,
 ): string {
 	return [
-		maliniInstructions(report, theme, steReplies, compactOutput),
+		maliniInstructions(report, theme, steReplies, compactOutput, sandboxed),
 		lineage && lineageInstructions(lineage),
 	]
 		.filter(Boolean)

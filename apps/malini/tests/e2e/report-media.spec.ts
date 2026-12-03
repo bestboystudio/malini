@@ -231,6 +231,7 @@ test('a before and after recording plays side by side in the one player, starts 
 
 		await pickSpeed(page, controls, '0.5×');
 		const pausedSrc = (await playbackOf(after)).src;
+		expect(pausedSrc).toMatch(/\?v=0$/u);
 		copyFileSync(join(MEDIA, 'after.mp4'), join(worktree, '.context', 'after.mp4'));
 		await expect
 			.poll(async () => (await playbackOf(after)).src, { timeout: 20_000 })

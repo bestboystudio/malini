@@ -25,7 +25,7 @@
 	<div class="min-w-0">
 		<h3 class="text-fg-default text-sm font-medium">Default access</h3>
 		<p class="text-fg-tertiary text-xs">
-			{AGENT_ACCESS_DETAILS[access].description} Each workstream can change it from the composer.
+			{AGENT_ACCESS_DETAILS[access].description} New chats start here. A pick in any composer moves it.
 		</p>
 	</div>
 	<Select

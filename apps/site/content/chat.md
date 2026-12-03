@@ -136,7 +136,7 @@ An earlier version you pick runs like the newest one, and stays in the list righ
 Picking a preset sets both its model and its effort in the chat, and you can still change the effort afterwards.
 Hover a preset and click the **×** at the end of its row to remove it.
 Every chat keeps its own model, effort, access and report, so what you pick in one chat never changes another.
-A new chat starts with the model, effort, plan mode and report you picked last, in any chat, and with the access you last picked in its workstream.
+A new chat starts with the model, effort, plan mode, access and report you picked last, in any chat.
 Picking another model in a chat that already ran sends your next prompt to a new chat with that model.
 Turning plan mode on or off picks the planning or implementation model from **Settings → Models**, and **Implement plan** starts with the implementation model.
 An automation's chat shows the model, effort and plan mode its automation ran with, so a reply you send there runs the same way unless you change it.
@@ -189,9 +189,10 @@ Until then, pointing at the chat's gauge names the account it last ran on.
 
 - **Auto**, the default, uses Claude Code's auto mode.
 - **Sandboxed** edits the workstream and runs commands without asking, and asks for anything else.
-- **Full access** never asks.
+- **Full access** never asks, and runs every command outside [the sandbox](#the-sandbox), where it can read and change anything on your Mac.
 
-Whatever the access, every command runs in [the sandbox](#the-sandbox).
+An access you pick in a chat is what every new chat starts with, in every workstream, and **Settings > Agent access > Default access** shows and changes the same pick.
+With **Auto** or **Sandboxed**, every command runs in the sandbox.
 
 When the agent asks, the chat shows what it wants to do, with a **Permission request** strip under it: deny it, or approve once, or always for the chat, the workstream, or everywhere.
 The request stays in the chat, and its strip then says what you picked.
@@ -230,6 +231,7 @@ A request takes the composer slot right away, even over a draft, which waits und
 ### The sandbox
 
 Every command an agent runs, in a chat or an automation, runs in a macOS sandbox Malini writes for it, and so does the install Malini runs when it sets up a workstream.
+A chat at **Full access** is the one exception: its commands run outside, as you.
 A package that turns out to be malicious gets the sandbox, not your Mac.
 
 In the sandbox, a command:
@@ -264,7 +266,6 @@ When Malini sees nothing it can open, it keeps the command in the sandbox withou
 Under the turn's report, **Kept in the sandbox** lists each such command with **Run outside**.
 It runs the command in the workstream outside the sandbox, where it can read and change anything on your Mac, shows its output there, and the agent reads that output with your next prompt.
 A chat you let out before with **Allow for this chat** runs every command outside without asking until you revoke it in Settings, Agent access.
-**Full access** runs it outside without asking.
 A command inside the sandbox cannot let itself out.
 
 ## Reports

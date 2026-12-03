@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { cloneFile } from '$main/fs/copy-on-write';
+import { cloneInto } from '$main/fs/copy-on-write';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MaliniDatabase } from '$main/db/driver';
 import { openMigratedDatabase } from '$main/db/open';
@@ -257,7 +257,7 @@ describe('createWorkstreamWatchers', () => {
 		writeFileSync(join(path, '.context', 'take.mp4'), 'take\n');
 		await waitFor(() => emitted.length === 1);
 		await sleep(SETTLE_MS);
-		await cloneFile(join(path, '.context', 'take.mp4'), join(root, 'kept-take.mp4'));
+		await cloneInto([join(path, '.context', 'take.mp4')], root);
 		await sleep(SETTLE_MS);
 		expect(emitted).toHaveLength(1);
 		writeFileSync(join(path, '.context', 'take.mp4'), 'retake\n');

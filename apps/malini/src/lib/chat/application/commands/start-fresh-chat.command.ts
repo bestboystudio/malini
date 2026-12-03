@@ -14,7 +14,7 @@ async function startFreshChatCommand(): Promise<void> {
 	try {
 		const sessionId = await sessionActivation.mint({
 			workstreamId,
-			setup: readNewChatSetup(workstreamId),
+			setup: readNewChatSetup(),
 			activate: false,
 		});
 		if (chatRoute.isCurrentWorkstream(workstreamId)) {

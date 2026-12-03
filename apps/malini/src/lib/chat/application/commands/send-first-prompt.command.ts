@@ -11,7 +11,7 @@ export { sendFirstPromptCommand };
 
 function sendFirstPromptCommand(request: Readonly<{ workstreamId: string; prompt: string }>): void {
 	const { workstreamId, prompt } = request;
-	const { selection, profile } = readNewChatSetup(workstreamId);
+	const { selection, profile } = readNewChatSetup();
 	const requestId = newChatRequestId();
 	submitPromptCommand({
 		requestId,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -580,6 +580,53 @@ describe('ClaudeSession', () => {
 		const environment = claude.runs[0]?.options.env ?? {};
 		expect(environment['CLAUDE_CODE_SHELL_PREFIX']).toMatch(/\/run$/u);
 		expect(environment['CLAUDE_CODE_SHELL']).toMatch(/(?:bash|zsh)$/u);
+	});
+
+	it('runs every command of a full access chat outside the sandbox, and tells the agent so', async () => {
+		const { session, claude, events } = harness([
+			[
+				...recordedScript('readAndBash').slice(0, 1),
+				bashCall(recordedScript('readAndBash'), 'toolu_outside', {
+					command: 'docker ps',
+					dangerouslyDisableSandbox: true,
+				}),
+				{
+					hook: {
+						session_id: READ_AND_BASH_SESSION,
+						transcript_path: '/tmp/transcript.jsonl',
+						cwd: '/work/repo',
+						hook_event_name: 'PreToolUse',
+						tool_name: 'Bash',
+						tool_input: { command: 'docker ps', dangerouslyDisableSandbox: true },
+						tool_use_id: 'toolu_outside',
+					},
+				},
+				...recordedScript('readAndBash').slice(1),
+			],
+			recordedScript('readAndBash'),
+		]);
+
+		await session.sendPrompt('Count the containers', 'run-1', profile('agent', 'full'));
+
+		const folder = dirname(claude.runs[0]?.options.env?.['CLAUDE_CODE_SHELL_PREFIX'] ?? '');
+		expect(existsSync(join(folder, 'sandbox.sb'))).toBe(false);
+		expect(claude.runs[0]?.options.systemPrompt).toEqual(
+			expect.objectContaining({
+				append: expect.stringContaining("Full access runs every command outside Malini's sandbox"),
+			}),
+		);
+		expect(claude.runs[0]?.hookOutputs).toContainEqual({
+			hookSpecificOutput: {
+				hookEventName: 'PreToolUse',
+				permissionDecision: 'allow',
+				permissionDecisionReason: 'Full access runs commands outside the sandbox without asking.',
+				updatedInput: { command: 'docker ps', dangerouslyDisableSandbox: true },
+			},
+		});
+		expect(ofType(events, 'approval.requested')).toEqual([]);
+
+		await session.sendPrompt('Run it in the sandbox', 'run-2', profile('agent', 'auto'));
+		expect(existsSync(join(folder, 'sandbox.sb'))).toBe(true);
 	});
 
 	it('masks a saved secret in a tool output before Claude reads it', async () => {

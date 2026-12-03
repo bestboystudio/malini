@@ -7,6 +7,7 @@ import {
 	isValidAgentRunProfile,
 	modelDefaultsQuery,
 	roleForAgentMode,
+	saveAgentAccessDefaultCommand,
 	selectionForRole,
 	type AgentRunProfile,
 } from '$shared/providers/providers.api';
@@ -15,8 +16,7 @@ export { selectRunProfileCommand };
 
 function selectRunProfileCommand(nextProfile: AgentRunProfile): void {
 	if (!isValidAgentRunProfile(nextProfile)) return;
-	const workstreamId = chatRoute.workstreamId;
-	if (!workstreamId) return;
+	if (!chatRoute.workstreamId) return;
 	const sessionId =
 		chatModelStore.adoptPreview(chatRoute.requestedSessionId) ?? chatSessionStore.sessionId;
 	const role = roleForAgentMode(nextProfile.mode);
@@ -26,7 +26,8 @@ function selectRunProfileCommand(nextProfile: AgentRunProfile): void {
 			: selectionForRole(modelDefaultsQuery.data, role);
 	chatModelStore.noteUserChoice();
 	chatModelStore.show({ selection, profile: nextProfile });
-	rememberChatPick(workstreamId, sessionId, chatModelStore.setup());
+	rememberChatPick(sessionId, chatModelStore.setup());
+	saveAgentAccessDefaultCommand(nextProfile.access);
 	chatSessionStore.createFreshSessionOnNextPrompt = chatOccupancy.freshSessionRequired(
 		sessionId,
 		role,

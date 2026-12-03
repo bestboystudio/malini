@@ -3,13 +3,11 @@ import {
 	DEFAULT_MODEL_PREFERENCES,
 	agentAccessDefaultQuery,
 	cloneModelSelection,
-	isValidAgentAccess,
 	isValidModelSelection,
 	modelDefaultsQuery,
 	normalizeAgentRunProfile,
 	normalizeModelSelection,
 	roleForAgentMode,
-	type AgentAccess,
 	type ChatModelSnapshot,
 	type ChatSetup,
 } from '$shared/providers/providers.api';
@@ -19,16 +17,14 @@ type ModelPreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export const NEW_CHAT_SETUP_KEY = 'malini.chat.new-chat-setup:v1';
 const CHAT_SETUP_PREFIX = 'malini.chat.setup:v1:';
 const CHAT_SNAPSHOT_PREFIX = 'malini.chat.chat-model:v1:';
-const WORKSTREAM_PROFILE_PREFIX = 'malini.chat.profile:';
 const LEGACY_MODEL_MEMORY_KEY = 'malini.chat.model-memory:v2';
 const LEGACY_EFFORT_KEY = 'malini.chat.last-effort:v1';
 const LEGACY_REPORT_KEY = 'malini.chat.last-report:v1';
 
 export function readNewChatSetup(
-	workstreamId: string,
 	storage: ModelPreferenceStorage | null = browserStorage(),
 ): ChatSetup {
-	const access = workstreamAccess(workstreamId, storage);
+	const access = agentAccessDefaultQuery.data;
 	const last = readJson(NEW_CHAT_SETUP_KEY, storage);
 	const lastProfile = isRecord(last)
 		? last.profile
@@ -51,26 +47,19 @@ export function readNewChatSetup(
 }
 
 export function rememberNewChatSetup(
-	workstreamId: string,
 	setup: ChatSetup,
 	storage: ModelPreferenceStorage | null = browserStorage(),
 ): void {
 	writeJson(NEW_CHAT_SETUP_KEY, setup, storage);
-	writeJson(
-		`${WORKSTREAM_PROFILE_PREFIX}${workstreamId}`,
-		{ access: setup.profile.access },
-		storage,
-	);
 }
 
 export function rememberChatPick(
-	workstreamId: string,
 	sessionId: string | null,
 	setup: ChatSetup,
 	storage: ModelPreferenceStorage | null = browserStorage(),
 ): void {
 	if (sessionId) writeChatSetup(sessionId, setup, storage);
-	rememberNewChatSetup(workstreamId, setup, storage);
+	rememberNewChatSetup(setup, storage);
 }
 
 export function readChatSetup(
@@ -122,16 +111,6 @@ export function writeChatModelSnapshot(
 	};
 	writeJson(chatModelSnapshotKey(sessionId), normalized, storage);
 	return normalized;
-}
-
-function workstreamAccess(
-	workstreamId: string,
-	storage: ModelPreferenceStorage | null,
-): AgentAccess {
-	const stored = readJson(`${WORKSTREAM_PROFILE_PREFIX}${workstreamId}`, storage);
-	return isRecord(stored) && isValidAgentAccess(stored.access)
-		? stored.access
-		: agentAccessDefaultQuery.data;
 }
 
 function readJson(key: string, storage: ModelPreferenceStorage | null): unknown {

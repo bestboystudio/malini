@@ -1,6 +1,6 @@
 # 0152 - Every chat keeps its own setup, and a new chat starts from your last pick
 
-Status: accepted
+Status: superseded by 0338
 
 ## Context
 
