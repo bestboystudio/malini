@@ -3,7 +3,7 @@ import {
 	createSourceRepo,
 	expectCleanConsole,
 	launchMalini,
-	openSettingsFromMenu,
+	openSettingsSection,
 	openWorkstream,
 	seedWorkstream,
 } from './harness';
@@ -148,11 +148,7 @@ test('an access picked in one chat is what a new workstream starts with, and Set
 		await expect(input).toBeVisible({ timeout: 20_000 });
 		await expect(chip).toBeVisible();
 
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Agent access', exact: true })
-			.click();
+		await openSettingsSection(page, 'Agents');
 		await expect(page.getByRole('combobox', { name: 'Default agent access' })).toHaveValue('full');
 		expectCleanConsole(app);
 	} finally {

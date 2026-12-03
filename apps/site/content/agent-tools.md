@@ -113,7 +113,7 @@ The agent's browser tools work on a page beside another one as on any tab, and t
 
 ### Screenshots in your theme
 
-Screenshots come out in the theme you see Malini in: **Settings > Appearance > Theme**, or your system's when that is set to System.
+Screenshots come out in the theme you see Malini in: **Settings > Look & sound > Theme**, or your system's when that is set to System.
 Pages in the browser follow it through `prefers-color-scheme`.
 The agent is told the theme too, so it switches anything else it captures, such as your app's window or a simulator, before it takes the shot.
 Commands the agent runs see it as `MALINI_THEME`, `light` or `dark`.
@@ -133,7 +133,7 @@ A page inside an iframe stays light, and a site with unusual styles can come out
 
 ### Forms that fill themselves
 
-Save your details once in **Settings > Autofill**: your name, email, phone, company, job title, address, website, LinkedIn and GitHub.
+Save your details once in **Tools > Autofill**: your name, email, phone, company, job title, address, website, LinkedIn and GitHub.
 Malini seals them with your Mac's keychain and keeps them on this Mac.
 Click an empty field that asks for one of them, or press the Down arrow in it, and **Fill in my details** shows under it, with the fields it fills.
 Pick it, and Malini fills every empty field of that form it knows.
@@ -142,7 +142,7 @@ Right-click a field for **Fill In My Details** in the page menu too.
 
 When you send a form on an https site with details that differ from the saved ones, a bar above the page asks **Save these details?**, each value partly hidden.
 **Save** keeps them, **Not now** keeps nothing, and **Never on this site** stops asking there.
-**Settings > Autofill** lists those sites, and **Ask again** undoes it.
+**Tools > Autofill** lists those sites, and **Ask again** undoes it.
 Malini does not ask on a local address, a plain http page, or a form with a password, card or code field, and it keeps only what you typed yourself.
 
 The agent never fills a form with your details and never teaches Malini new ones, and it reads them as `[your details hidden]` on every page.
@@ -184,7 +184,7 @@ It never sees the value, and you never deal with a file or a path.
 - Every output the agent sees, a failing or background command's included, shows the value as `[secret]`, and so does the transcript.
   A value shorter than eight characters is set but not masked.
 - **Dismiss** closes the card without saving anything.
-- Settings, Secrets lists the names you saved, by repository, with **Replace** and **Delete**.
+- Tools, Secrets lists the names you saved, by repository, with **Replace** and **Delete**.
   Values never show.
 - Commands get the secrets through Claude Code's shell prefix, after permissions are checked, so your **Always allow** rules and auto mode see each command as the agent wrote it.
 - Masking catches a value as it is, not an encoded one, so an agent that sets out to leak a secret can; what stops that is what it may run without asking.
@@ -363,7 +363,7 @@ Merge still waits for checks, fixes what fails and resolves conflicts first, and
 - Every other Malini tool asks in the chat the first time: **Deny**, **Allow once**, or **Always allow** for this chat, this workstream, or everywhere.
 - **Always allow** remembers one action: cloning repositories, hiding them, archiving workstreams, adding MCP servers, saving automations, or running one automation.
   Always allowing **Release notes** to run never lets the agent run any other automation.
-- **Settings > Agent access > Always allowed** lists everything you always allow, and **Revoke** takes it back.
+- **Settings > Agents > Always allowed** lists everything you always allow, and **Revoke** takes it back.
 - A trigger the agent adds starts **Off**: the automation never runs on its own until you turn it on from the [Automations page](/malini/docs/automations.md).
 
 ## See what the agent did

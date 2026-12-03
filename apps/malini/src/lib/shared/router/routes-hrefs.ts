@@ -14,25 +14,37 @@ export const AUTOMATIONS_EXPLORER_HREF = '/automations/explorer';
 
 export const BRAIN_HREF = '/brain';
 
+export const BRAIN_SETTINGS_HREF = '/brain/settings';
+
+export const AUTOMATION_SETTINGS_HREF = '/automations/settings';
+
+export const TOOLS_HREF = '/tools';
+
+export const MCP_SERVERS_HREF = '/tools/mcp-servers';
+
+export const MARKETPLACE_HREF = '/tools/marketplace';
+
+export const SECRETS_HREF = '/tools/secrets';
+
+export const AUTOFILL_HREF = '/tools/autofill';
+
+export const PROFILE_HREF = '/profile';
+
 export const SETTINGS_HREF = '/settings';
 
 export const ACCOUNT_SETTINGS_HREF = '/settings/accounts';
 
-export const PROVIDER_SETTINGS_HREF = '/settings/providers';
+export const AGENT_SETTINGS_HREF = '/settings/agents';
 
-export const MODEL_SETTINGS_HREF = '/settings/models';
+export const LOOK_SETTINGS_HREF = '/settings/look-and-sound';
 
-export const SKILL_SETTINGS_HREF = '/settings/skills';
+export const MAC_SETTINGS_HREF = '/settings/this-mac';
 
-export const MCP_SETTINGS_HREF = '/settings/mcp-servers';
-
-export const EXTENSION_SETTINGS_HREF = '/settings/extensions';
-
-export const PROFILE_SETTINGS_HREF = '/settings/profile';
-
-export const BRAIN_SETTINGS_HREF = '/settings/brain';
-
-export const SOUND_SETTINGS_HREF = '/settings/sounds';
+export function mcpServersHref(workstreamId: string | null): string {
+	return workstreamId
+		? `${MCP_SERVERS_HREF}?workstream=${encodeURIComponent(workstreamId)}`
+		: MCP_SERVERS_HREF;
+}
 
 export function brainHref(path: string): string {
 	return `${BRAIN_HREF}/${encodeURIComponent(path)}`;

@@ -4,8 +4,9 @@
 	import { Badge } from '$hyper-ui/components/badge';
 	import { Button } from '$hyper-ui/components/button';
 	import { Switch } from '$hyper-ui/components/switch';
+	import { PageSection } from '$hyper-ui/components/page-section';
 	import { Well } from '$hyper-ui/components/well';
-	import { AUTOMATIONS_HREF, BRAIN_HREF, automationHref } from '$shared/router/routes-hrefs';
+	import { AUTOMATIONS_HREF, automationHref } from '$shared/router/routes-hrefs';
 	import { revealWorkstreamInFinderCommand } from '$shared/repositories/repositories.api';
 	import { applyAutomationDefaultsCommand } from '$lib/app/application/commands/apply-automation-defaults.command';
 	import { automationDefaultsQuery } from '$lib/app/application/queries/automation-defaults.query.svelte';
@@ -21,7 +22,6 @@
 	} from '$lib/brain/application/commands/set-brain-sync.command';
 	import { watchBrainHook } from '$lib/brain/application/hooks/watch-brain.hook';
 	import { brainQuery } from '$lib/brain/application/queries/brain.query.svelte';
-	import SettingsSection from './SettingsSection.svelte';
 
 	const brain = $derived(brainQuery.data);
 	const status = $derived(brain.status);
@@ -64,15 +64,11 @@
 	}
 </script>
 
-<SettingsSection title="Brain" description="Notes on what your chats taught you.">
-	{#snippet actions()}
-		{#if status?.set}
-			<Button variant="secondary" size="md" radius="full" bordered href={BRAIN_HREF}>
-				Open the brain
-			</Button>
-		{/if}
-	{/snippet}
-
+<PageSection
+	title="Settings"
+	description="Notes on what your chats taught you."
+	testId="brain-settings"
+>
 	{#if status?.problem}
 		<div
 			class="border-surface-50-border bg-surface-50 flex items-center gap-3 rounded-xl border-[0.5px] px-4 py-3"
@@ -191,4 +187,4 @@
 			</p>
 		</Well>
 	{/if}
-</SettingsSection>
+</PageSection>

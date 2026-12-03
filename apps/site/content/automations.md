@@ -34,6 +34,7 @@ The Automations page swaps the sidebar for its own sections, and **Workstreams**
   Each reaction Malini chose shows as an **Event** row, which opens to what Malini saw and what it could have done.
 - **Explorer**: a [map of Malini](#explorer) and a timeline, to replay the last hour or day and follow what caused what.
 - **Recipes**: ready-made automations to start from.
+- **Settings**: the [defaults](#defaults), how many automations run at once, how many fix attempts come before Malini asks you, and **Sign contributions**.
 
 Click an automation to open its own page: what it sees and reaches, its When and how it runs, where it runs, its Then, its recent runs, and its instructions, model, effort and skills.
 **Run** asks Malini to run it, **Delete** removes one of yours, and **Reset** brings back a built-in automation's original.
@@ -161,7 +162,7 @@ A **chain** is everything that traces back to one thing you did, such as a promp
   Its row says how often it was asked, such as **Asked 3 times**, and its context gathers every ask.
 - The fourth run of the same automation for the same workstream in one chain waits for you [where it runs](#run-an-automation): "It already ran 3 times in one chain of events, so Malini asks before it runs again."
   Retries are fine, so Malini stops a loop without forbidding them.
-  The Shipping rule's automations stay out of that count: **Fix attempts before asking you** in Settings bounds them.
+  The Shipping rule's automations stay out of that count: **Fix attempts before asking you** in Automations, Settings bounds them.
 
 ## What an automation sees and reaches
 
@@ -233,7 +234,7 @@ A run that asks you first before it has a chat, such as the first run of a sched
 
 A question never goes stale: it goes away with its workstream, and a newer question about the same automation, or a newer run of that automation that finishes, replaces it.
 Archiving a workstream also cancels its automations that have not finished.
-Settings decides how many automations run at once.
+Automations, Settings decides how many automations run at once.
 
 ## Reconciler
 
@@ -344,7 +345,7 @@ The ones that run without an agent also keep their instructions, model, effort, 
 ## Defaults
 
 Five built-in automations decide what Malini does without asking you.
-Settings, Automations keeps their switches above its limits.
+Automations, Settings keeps their switches above its limits.
 
 | Default                          | On                                                                                                                                  | Off                                                  |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -357,7 +358,7 @@ Settings, Automations keeps their switches above its limits.
 **Recommended** turns the first four on and sets Update from main to **Touches my files**.
 A new install starts the same, with the second brain off.
 Malini stores no defaults: each switch is its automation's trigger, so a switch and the automation's page always agree.
-Settings shows **Recommended** while every trigger matches it, and **Custom** once one does not, including **Ask me first** or a When you wrote yourself; press **Recommended** to put them back.
+Automations, Settings shows **Recommended** while every trigger matches it, and **Custom** once one does not, including **Ask me first** or a When you wrote yourself; press **Recommended** to put them back.
 An install from before these existed keeps every trigger as it was.
 
 ## Improve Name chats and Name services

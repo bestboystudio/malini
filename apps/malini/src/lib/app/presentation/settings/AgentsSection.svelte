@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Well } from '$hyper-ui/components/well';
 	import { onMount } from 'svelte';
+	import { PermissionGrants } from '$lib/chat/chat.api';
 	import {
+		AgentAccessSettings,
 		ModelDefaultsSettings,
 		loadModelDefaultsCommand,
 		modelDefaultsQuery,
@@ -16,13 +18,19 @@
 </script>
 
 <SettingsSection
-	title="Models"
-	description="Plan mode and Implement plan start with these models. Every chat keeps the model and effort you pick in it, and a new chat starts with the ones you picked last."
+	title="Agents"
+	description="The models they run, how they reply, and what they may do without asking. Every chat keeps what you pick in it."
 >
-	<Well title="Models" headed={false}>
+	<Well title="Models">
 		<ModelDefaultsSettings models={modelDefaultsQuery.data} onchange={saveModelDefaultsCommand} />
 		<ContextWindowSettings />
 		<SteRepliesSettings />
 		<CompactOutputSettings />
+	</Well>
+	<Well title="Access">
+		<AgentAccessSettings />
+	</Well>
+	<Well title="Always allowed">
+		<PermissionGrants />
 	</Well>
 </SettingsSection>

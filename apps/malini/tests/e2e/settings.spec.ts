@@ -14,6 +14,7 @@ import {
 	expectCleanConsole,
 	invoke,
 	launchMalini,
+	openAutomations,
 	openWorkstream,
 	seedWorkstream,
 	sendPrompt,
@@ -24,6 +25,12 @@ import { brainOnGithub, FAKE_BRAIN } from './fake-brain';
 function settingsSection(page: Page, name: string) {
 	return page
 		.getByRole('navigation', { name: 'Settings' })
+		.getByRole('link', { name, exact: true });
+}
+
+function automationsSection(page: Page, name: string) {
+	return page
+		.getByRole('navigation', { name: 'Automations' })
 		.getByRole('link', { name, exact: true });
 }
 
@@ -78,12 +85,51 @@ test('Settings open over the current page, take focus, and close on Escape', asy
 	}
 });
 
+test('Settings keep four sections and open Tools, Automations, Brain and Profile on their own pages', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		await seedWorkstream(
+			page,
+			await createSourceRepo(app.root),
+			'e2e-settings-own-pages',
+			'Own pages',
+		);
+		await page.reload();
+		await expect(page.getByRole('heading', { name: 'Repositories' })).toBeVisible({
+			timeout: 20_000,
+		});
+		const dialog = page.getByRole('dialog', { name: 'Settings' });
+		const owners = [
+			['Tools', page.getByTestId('tools-page').getByRole('heading', { level: 1, name: 'Skills' })],
+			['Automations', page.getByTestId('automations-settings')],
+			['Brain', page.getByTestId('brain-settings')],
+			['Profile', page.getByTestId('profile-page')],
+		] as const;
+
+		await openSettingsFromMenu(page);
+		await expect(dialog.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(
+			['Accounts', 'Agents', 'Look & sound', 'This Mac', ...owners.map(([label]) => label)],
+		);
+		for (const [label, owner] of owners) {
+			if (!(await dialog.isVisible())) await openSettingsFromMenu(page);
+			await settingsSection(page, label).click();
+			await expect(dialog).toHaveCount(0);
+			await expect(owner).toBeVisible({ timeout: 20_000 });
+		}
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
 test('Settings opened while the app still loads its first page stay open', async () => {
 	const app = await launchMalini();
 	try {
 		const { page } = app;
 		await page.evaluate(() => {
-			location.hash = '#/settings/privacy';
+			location.hash = '#/settings/this-mac';
 		});
 		await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 		await expect(page.getByRole('group', { name: 'Streamer mode' })).toBeVisible();
@@ -134,7 +180,7 @@ test('Settings opened while a workstream still loads open over that workstream',
 	}
 });
 
-test('Settings → Privacy shows the numbers usage data sends about yesterday, and hides them once sharing is off', async () => {
+test('Settings → This Mac shows the numbers usage data sends about yesterday, and hides them once sharing is off', async () => {
 	test.setTimeout(120_000);
 	const first = await launchMalini();
 	try {
@@ -174,7 +220,7 @@ test('Settings → Privacy shows the numbers usage data sends about yesterday, a
 	const app = await launchMalini({ profile: first.root });
 	try {
 		const { page } = app;
-		await openSettings(page, '#/settings/privacy');
+		await openSettings(page, '#/settings/this-mac');
 		const share = page.getByRole('switch', { name: 'Share usage stats' });
 		await expect(share).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
 		const numbers = page.getByRole('button', { name: "Yesterday's numbers" });
@@ -190,7 +236,7 @@ test('Settings → Privacy shows the numbers usage data sends about yesterday, a
 			'Using Malini for',
 		]);
 		await expect(page.getByRole('definition')).toHaveText(['2', '1', '1', '1', '1', '60', 'a day']);
-		await captureFlow(app, 'settings-privacy-usage-numbers');
+		await captureFlow(app, 'settings-this-mac-usage-numbers');
 
 		await share.click();
 		await expect(share).toHaveAttribute('aria-checked', 'false');
@@ -203,12 +249,12 @@ test('Settings → Privacy shows the numbers usage data sends about yesterday, a
 	}
 });
 
-test('Settings → Privacy shows usage data off while the login shell sets DO_NOT_TRACK', async () => {
+test('Settings → This Mac shows usage data off while the login shell sets DO_NOT_TRACK', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini({ shellProfile: 'DO_NOT_TRACK=1\nexport DO_NOT_TRACK\n' });
 	try {
 		const { page } = app;
-		await openSettings(page, '#/settings/privacy');
+		await openSettings(page, '#/settings/this-mac');
 		await expect(page.getByText('is set in your shell, so Malini sends nothing.')).toBeVisible({
 			timeout: 20_000,
 		});
@@ -223,24 +269,22 @@ test('Settings → Privacy shows usage data off while the login shell sets DO_NO
 	}
 });
 
-test('Settings → Automations shows the defaults, clamps a value out of range, keeps a cleared one, and saves', async () => {
+test('Automations → Settings shows the defaults, clamps a value out of range, keeps a cleared one, and saves', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
 		const { page } = app;
 		await invoke(page, 'app.set-setting', { key: MERGE_QUEUE_FIX_ATTEMPTS_SETTING, value: '7' });
-		await openSettings(page, '#/settings/automations');
+		await openAutomations(page, '#/automations/settings');
 
 		const running = page.getByRole('spinbutton', { name: 'Automations running at once' });
 		const attempts = page.getByRole('spinbutton', { name: 'Fix attempts before asking you' });
-		await expect(settingsSection(page, 'Automations')).toHaveAttribute('aria-current', 'page', {
-			timeout: 20_000,
-		});
+		await expect(automationsSection(page, 'Settings')).toHaveAttribute('aria-current', 'page');
 		await expect(running).toHaveValue('3');
 		await expect(attempts).toHaveValue('7');
 		await expect(page.getByRole('switch', { name: 'Reconcile events' })).toHaveCount(0);
 		await expect(page.getByRole('combobox', { name: 'Update from main' })).toHaveCount(0);
-		await captureFlow(app, 'settings-automations');
+		await captureFlow(app, 'automations-settings');
 
 		await running.fill('5');
 		await running.press('Enter');
@@ -269,7 +313,7 @@ test('Settings → Automations shows the defaults, clamps a value out of range, 
 		await running.press('Enter');
 		await expect(running).toHaveValue('10');
 
-		await openSettings(page, '#/settings/automations');
+		await openAutomations(page, '#/automations/settings');
 		await expect(running).toHaveValue('10', { timeout: 20_000 });
 		await expect(attempts).toHaveValue('1');
 		expectCleanConsole(app);
@@ -278,13 +322,13 @@ test('Settings → Automations shows the defaults, clamps a value out of range, 
 	}
 });
 
-test('Settings → Automations reads Recommended or Custom from the live automations, and Recommended puts every default back', async () => {
+test('Automations → Settings reads Recommended or Custom from the live automations, and Recommended puts every default back', async () => {
 	test.setTimeout(180_000);
 	const app = await launchMalini();
 	try {
 		const { page } = app;
 		await brainOnGithub(app, 'missing');
-		await openSettings(page, '#/settings/automations');
+		await openAutomations(page, '#/automations/settings');
 		const choice = page.getByRole('group', { name: 'Defaults' });
 		const recommended = choice.getByRole('button', { name: 'Recommended' });
 		const custom = choice.getByRole('button', { name: 'Custom' });
@@ -299,7 +343,7 @@ test('Settings → Automations reads Recommended or Custom from the live automat
 		await expect(brain).toHaveAttribute('aria-checked', 'true');
 		await expect(recommended).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
 		await expect(brain).toBeEnabled();
-		await captureFlow(app, 'settings-automations-defaults');
+		await captureFlow(app, 'automations-settings-defaults');
 
 		await review.click();
 		await expect(review).toHaveAttribute('aria-checked', 'false');
@@ -323,10 +367,11 @@ test('Settings → Automations reads Recommended or Custom from the live automat
 		await expect(recommended).toHaveAttribute('aria-pressed', 'true');
 		await expect.poll(async () => await builtinMode(page, 'address-review')).toBe('auto');
 
-		await openSettings(page, '#/settings/brain');
-		await expect(settingsSection(page, 'Brain')).toHaveAttribute('aria-current', 'page', {
-			timeout: 20_000,
-		});
+		await openSettings(page, '#/brain/settings');
+		await expect(
+			page.getByTestId('brain-nav').getByRole('link', { name: 'Settings', exact: true }),
+		).toHaveAttribute('aria-current', 'page', { timeout: 20_000 });
+		await expect(page.getByTestId('brain-settings')).toBeVisible();
 		await expect(page.getByRole('switch', { name: 'Second brain' })).toHaveAttribute(
 			'aria-checked',
 			'true',
@@ -338,21 +383,21 @@ test('Settings → Automations reads Recommended or Custom from the live automat
 		await expect(page.getByText(`Pushes to main in ${FAKE_BRAIN}`)).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Edit Write the notes' })).toBeVisible();
 		await expect(page.getByText('Sunday at 18:00. Reads the log')).toBeVisible();
-		await captureFlow(app, 'settings-brain');
+		await captureFlow(app, 'brain-settings');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
 	}
 });
 
-test('Settings → Models picks the model new chats start with for each mode, and keeps it', async () => {
+test('Settings → Agents picks the model new chats start with for each mode, and keeps it', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
 		const { page } = app;
-		await openSettings(page, '#/settings/models');
+		await openSettings(page, '#/settings/agents');
 
-		await expect(settingsSection(page, 'Models')).toHaveAttribute('aria-current', 'page', {
+		await expect(settingsSection(page, 'Agents')).toHaveAttribute('aria-current', 'page', {
 			timeout: 20_000,
 		});
 		const planning = page.getByRole('combobox', { name: 'Planning model' });
@@ -367,7 +412,7 @@ test('Settings → Models picks the model new chats start with for each mode, an
 		await planning.selectOption(other);
 		await expect(planning).toHaveValue(other);
 
-		await openSettings(page, '#/settings/models');
+		await openSettings(page, '#/settings/agents');
 		await expect(page.getByRole('combobox', { name: 'Planning model' })).toHaveValue(other, {
 			timeout: 20_000,
 		});
@@ -377,7 +422,7 @@ test('Settings → Models picks the model new chats start with for each mode, an
 	}
 });
 
-test('Settings → Models turns off Plain English, on by default, for the next prompt of every chat', async () => {
+test('Settings → Agents turns off Plain English, on by default, for the next prompt of every chat', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -394,7 +439,7 @@ test('Settings → Models turns off Plain English, on by default, for the next p
 		await expect(page.getByText('Replies in STE')).toBeVisible({ timeout: 30_000 });
 
 		await openSettingsFromMenu(page);
-		await settingsSection(page, 'Models').click();
+		await settingsSection(page, 'Agents').click();
 		const ste = page.getByRole('switch', { name: 'Plain English' });
 		await expect(ste).toBeChecked();
 		await captureFlow(app, 'settings-ste-replies');
@@ -412,7 +457,7 @@ test('Settings → Models turns off Plain English, on by default, for the next p
 	}
 });
 
-test('Settings → Models trims command output until the user turns it off, and the next prompt of every chat gets it as printed', async () => {
+test('Settings → Agents trims command output until the user turns it off, and the next prompt of every chat gets it as printed', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -429,7 +474,7 @@ test('Settings → Models trims command output until the user turns it off, and 
 		await expect(page.getByText('Command output compact')).toBeVisible({ timeout: 30_000 });
 
 		await openSettingsFromMenu(page);
-		await settingsSection(page, 'Models').click();
+		await settingsSection(page, 'Agents').click();
 		const trim = page.getByRole('switch', { name: 'Trim command output' });
 		await expect(trim).toBeChecked();
 		await trim.click();
@@ -441,7 +486,7 @@ test('Settings → Models trims command output until the user turns it off, and 
 		await page.reload();
 		await expect(page.getByText('Command output compact')).toBeVisible({ timeout: 20_000 });
 		await openSettingsFromMenu(page);
-		await settingsSection(page, 'Models').click();
+		await settingsSection(page, 'Agents').click();
 		await expect(page.getByRole('switch', { name: 'Trim command output' })).not.toBeChecked();
 		await captureFlow(app, 'settings-compact-output');
 		await page.keyboard.press('Escape');
@@ -455,7 +500,7 @@ test('Settings → Models trims command output until the user turns it off, and 
 	}
 });
 
-test('Settings → Models sets the window every chat compacts at, 280K until the user moves it', async () => {
+test('Settings → Agents sets the window every chat compacts at, 280K until the user moves it', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -472,7 +517,7 @@ test('Settings → Models sets the window every chat compacts at, 280K until the
 		await expect(page.getByText('Compacts at 280000')).toBeVisible({ timeout: 30_000 });
 
 		await openSettingsFromMenu(page);
-		await settingsSection(page, 'Models').click();
+		await settingsSection(page, 'Agents').click();
 		const slider = page.getByRole('slider', { name: 'Context window' });
 		await expect(slider).toHaveValue('280000');
 		await expect(slider).toHaveAttribute('aria-valuetext', '280K');

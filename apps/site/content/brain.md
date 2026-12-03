@@ -27,7 +27,7 @@ The layout says nothing about what you work on.
 ## Set it up
 
 It starts off.
-Turn it on under Settings, Brain, **Second brain**, or Settings, Automations, or press **Set up the brain** on the Brain page.
+Turn it on under Brain, Settings, **Second brain**, or Automations, Settings, or press **Set up the brain** on the Brain page.
 
 Signed in to GitHub, Malini creates the private repository `<you>/brain` through the GitHub CLI, the way **New repository** does, or uses yours when it already exists and is private.
 It refuses a `brain` repository that is public.
@@ -45,7 +45,7 @@ Deleting a workstream captures nothing.
 It appends what you typed in each chat and each turn's `Outcome:` line, under the chat's name and its repository.
 A chat you had at Home or in an organization, which Malini archived when those chats went away, lands under its organization, or Home.
 It never copies what the agent wrote, tool results or code.
-Before anything is written, it takes out secrets: the values you saved in Settings, Secrets, and anything shaped like a token, a password in a URL, an email address or a home folder path.
+Before anything is written, it takes out secrets: the values you saved in Tools, Secrets, and anything shaped like a token, a password in a URL, an email address or a home folder path.
 A saved secret shorter than four characters stays, since it would mask ordinary words.
 
 Malini remembers the last part of each chat it captured, so a chat lands once and a second capture adds nothing.
@@ -67,17 +67,17 @@ A GTM engineer might ask for accounts, campaigns and objections instead.
 Malini commits each capture and each rewrite itself, and pushes them straight to `main` of your private repository, with no pull request.
 Before every push it checks again that the repository is private, and pushes nothing to a public one.
 Offline, the commits wait on this Mac, and Malini tries again every five minutes.
-When GitHub has changes this Mac lacks, Malini rebases onto them and pushes again, at most twice; if that fails, the Brain page and Settings, Brain say so, with **Retry**.
+When GitHub has changes this Mac lacks, Malini rebases onto them and pushes again, at most twice; if that fails, the Brain page and its Settings say so, with **Retry**.
 Two Macs that capture to the same log day both keep their lines.
 A push GitHub denies names the account and the repository, as a pull request does.
 
-Turn off **Sync with GitHub** under Settings, Brain to keep new commits on this Mac; turning it back on pushes what waits.
+Turn off **Sync with GitHub** under Brain, Settings to keep new commits on this Mac; turning it back on pushes what waits.
 Your private repository is the only place the brain goes.
 Malini sends no chat anywhere else, and the brain reaches GitHub through the GitHub CLI, so Malini makes no new outbound call.
 
 ## The Brain page
 
-**Brain** in your profile menu, at the bottom of the sidebar, opens it, and so does **Open the brain** in Settings, Brain.
-Its sidebar lists the notes by topic and the log by day, and **Workstreams** takes you back.
+**Brain** in your profile menu, at the bottom of the sidebar, opens it.
+Its sidebar lists the notes by topic, the log by day and **Settings**, and **Workstreams** takes you back.
 A note shows when it was last rewritten, its links to log days open them, and **Linked from** lists the notes that link to the page you read.
 The line on top says where the brain is: synced to your repository and when, waiting to push, or on this Mac.

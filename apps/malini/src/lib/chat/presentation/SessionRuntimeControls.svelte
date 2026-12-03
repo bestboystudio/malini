@@ -38,7 +38,7 @@
 		type ProviderGroup,
 	} from '$shared/providers/providers.api';
 	import { goto } from '$shared/router/navigation';
-	import { PROVIDER_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { ACCOUNT_SETTINGS_HREF } from '$shared/router/routes-hrefs';
 	import {
 		contextBreakdown,
 		contextPressure,
@@ -517,7 +517,7 @@
 								size="xs"
 								ariaLabel="Manage providers"
 								class="text-fg-tertiary"
-								onclick={() => void goto(PROVIDER_SETTINGS_HREF)}
+								onclick={() => void goto(ACCOUNT_SETTINGS_HREF)}
 							>
 								<Icon name="settings" size={14} />
 							</IconButton>

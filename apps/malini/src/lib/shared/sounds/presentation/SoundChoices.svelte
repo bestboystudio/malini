@@ -131,7 +131,7 @@
 					<Icon name={row.icon} size={14} />
 				</span>
 				<span class="flex min-w-0 flex-col">
-					<span class="text-fg-default text-[15px] font-medium">{row.title}</span>
+					<span class="text-fg-default text-sm font-medium">{row.title}</span>
 					<span class="text-fg-tertiary text-xs leading-5">{row.detail}</span>
 				</span>
 				<span class="ml-auto flex items-center gap-1.5">

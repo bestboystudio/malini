@@ -94,11 +94,11 @@ function runLaunchAgent(tools: string): void {
 	execFileSync(program, args, { encoding: 'utf8' });
 }
 
-async function openPowerSettings(page: Page) {
+async function openThisMacSettings(page: Page) {
 	await openSettingsFromMenu(page);
 	await page
 		.getByRole('navigation', { name: 'Settings' })
-		.getByRole('link', { name: 'Power' })
+		.getByRole('link', { name: 'This Mac' })
 		.click();
 	return page.getByRole('dialog', { name: 'Settings' });
 }
@@ -113,7 +113,7 @@ test('with the lid switch on, the Mac stays awake while an agent works and sleep
 		const { page } = app;
 		const source = await createSourceRepo(app.root);
 		const { workstreamId } = await seedWorkstream(page, source, 'e2e-lid-ws', 'Lid workstream');
-		const settings = await openPowerSettings(page);
+		const settings = await openThisMacSettings(page);
 		const lid = settings.getByRole('switch', { name: 'Keep working with the lid closed' });
 		await expect(lid).not.toBeChecked();
 		await expect(settings.getByRole('link', { name: 'Krish Kalaria' })).toHaveAttribute(

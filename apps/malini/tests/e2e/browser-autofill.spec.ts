@@ -4,7 +4,7 @@ import {
 	createSourceRepo,
 	expectCleanConsole,
 	launchMalini,
-	openSettingsFromMenu,
+	openTools,
 	openWorkstream,
 	seedWorkstream,
 	showInspector,
@@ -221,19 +221,6 @@ async function go(page: Page, url: string, title: string): Promise<void> {
 	).toBeVisible({ timeout: 20_000 });
 }
 
-async function openAutofillSettings(page: Page): Promise<void> {
-	await openSettingsFromMenu(page);
-	await page
-		.getByRole('navigation', { name: 'Settings' })
-		.getByRole('link', { name: 'Autofill' })
-		.click();
-}
-
-async function closeSettings(page: Page): Promise<void> {
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
-}
-
 test('the browser fills your saved details into forms you pick it for, asks before it saves what you submit, and never touches a password', async () => {
 	test.setTimeout(240_000);
 	const origin = `https://${SITE}`;
@@ -244,16 +231,15 @@ test('the browser fills your saved details into forms you pick it for, asks befo
 		const source = await createSourceRepo(app.root);
 		const { workstreamId } = await seedWorkstream(page, source, 'e2e-autofill-ws', 'Job hunt');
 		await openWorkstream(page, workstreamId);
-		await showInspector(page);
 
-		await openAutofillSettings(page);
-		const settings = page.getByRole('dialog', { name: 'Settings' });
+		const autofill = await openTools(page, 'Autofill');
 		for (const [label, value] of Object.entries(DETAILS)) {
-			await settings.getByRole('textbox', { name: label, exact: true }).fill(value);
+			await autofill.getByRole('textbox', { name: label, exact: true }).fill(value);
 		}
-		await settings.getByRole('button', { name: 'Save details' }).click();
-		await expect(settings.getByRole('button', { name: 'Save details' })).toBeDisabled();
-		await closeSettings(page);
+		await autofill.getByRole('button', { name: 'Save details' }).click();
+		await expect(autofill.getByRole('button', { name: 'Save details' })).toBeDisabled();
+		await page.getByTestId('tools-sidebar').getByRole('link', { name: 'Workstreams' }).click();
+		await showInspector(page);
 
 		await page.getByRole('button', { name: 'New browser tab' }).click();
 		const tokens = `${origin}/tokens`;
@@ -341,17 +327,16 @@ test('the browser fills your saved details into forms you pick it for, asks befo
 		await offer.getByRole('button', { name: 'Not now' }).click();
 		await expect(offer).toBeHidden();
 
-		await openAutofillSettings(page);
-		await expect(settings.getByRole('textbox', { name: 'Email', exact: true })).toHaveValue(
+		await openTools(page, 'Autofill');
+		await expect(autofill.getByRole('textbox', { name: 'Email', exact: true })).toHaveValue(
 			'ada@lovelace.example',
 		);
-		await expect(settings.getByRole('textbox', { name: 'Phone', exact: true })).toHaveValue(
+		await expect(autofill.getByRole('textbox', { name: 'Phone', exact: true })).toHaveValue(
 			'+44 20 7946 0018',
 		);
-		await expect(settings.getByRole('textbox', { name: 'First name', exact: true })).toHaveValue(
+		await expect(autofill.getByRole('textbox', { name: 'First name', exact: true })).toHaveValue(
 			'Ada',
 		);
-		await closeSettings(page);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

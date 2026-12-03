@@ -323,20 +323,20 @@ Malini is the other way.
 Your code leaves your Mac only through your own Claude Code, to Anthropic or the provider you pick, and through the GitHub CLI, to GitHub.
 Malini makes twelve calls of its own.
 
-| Malini calls              | When                                                     | For                                                  |
-| ------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
-| GitHub Releases           | In a release build                                       | Update checks                                        |
-| Logdash, stored in the EU | Until you turn off **Share usage stats**                 | Counts and error names, never code, prompts or paths |
-| GitHub                    | This Mac lacks a working GitHub CLI                      | The GitHub CLI, checked against its checksum         |
-| Anthropic                 | This Mac lacks Claude Code                               | Claude Code, checked against its checksum            |
-| models.dev                | At launch, and as you open the model picker              | The model lists of DeepSeek and OpenCode             |
-| opencode.ai               | You save an OpenCode key                                 | One-token messages that tell which plan the key runs |
-| opencode.ai               | You use an OpenCode Go key                               | That key's usage                                     |
-| DeepSeek or OpenCode      | You run a chat on their key                              | The chat, passed on with your key                    |
-| bestboy.dev               | Extensions or Profile is open, or something is installed | The extension marketplace                            |
-| bestboy.dev               | You turn on **Publish my stats**                         | The numbers on your profile                          |
-| bestboy.dev               | You turn on a project in Settings, Profile               | Its link, its runs per day and its changelog         |
-| OpenAI                    | You sign in with ChatGPT                                 | The GPT models your plan runs                        |
+| Malini calls              | When                                                             | For                                                  |
+| ------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
+| GitHub Releases           | In a release build                                               | Update checks                                        |
+| Logdash, stored in the EU | Until you turn off **Share usage stats**                         | Counts and error names, never code, prompts or paths |
+| GitHub                    | This Mac lacks a working GitHub CLI                              | The GitHub CLI, checked against its checksum         |
+| Anthropic                 | This Mac lacks Claude Code                                       | Claude Code, checked against its checksum            |
+| models.dev                | At launch, and as you open the model picker                      | The model lists of DeepSeek and OpenCode             |
+| opencode.ai               | You save an OpenCode key                                         | One-token messages that tell which plan the key runs |
+| opencode.ai               | You use an OpenCode Go key                                       | That key's usage                                     |
+| DeepSeek or OpenCode      | You run a chat on their key                                      | The chat, passed on with your key                    |
+| bestboy.dev               | Tools, Marketplace or Profile is open, or something is installed | The extension marketplace                            |
+| bestboy.dev               | You turn on **Publish my stats**                                 | The numbers on your profile                          |
+| bestboy.dev               | You turn on a project in Profile                                 | Its link, its runs per day and its changelog         |
+| OpenAI                    | You sign in with ChatGPT                                         | The GPT models your plan runs                        |
 
 While you are signed in to Bestboy, each usage count carries your account, as a hash made on your Mac.
 Signed out, it carries a random ID made for this install, and turning stats off deletes it.

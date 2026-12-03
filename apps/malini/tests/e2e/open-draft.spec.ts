@@ -11,7 +11,7 @@ import {
 	launchMalini,
 	openWorkstream,
 	sendPrompt,
-	openSettingsFromMenu,
+	openSettingsSection,
 	showInspector,
 } from './harness';
 import {
@@ -121,7 +121,7 @@ test('Open draft puts your noreply address on a commit you made in a terminal wi
 	}
 });
 
-test('With Sign contributions off in Settings, Open draft pushes commits without Malini and a body without the footer', async () => {
+test('With Sign contributions off in Automations settings, Open draft pushes commits without Malini and a body without the footer', async () => {
 	test.setTimeout(180_000);
 	const app = await launchMalini();
 	try {
@@ -131,19 +131,20 @@ test('With Sign contributions off in Settings, Open draft pushes commits without
 			null,
 		);
 		await openWorkstream(page, 'e2e-draft-unsigned');
-		await openSettingsFromMenu(page);
-		const settings = page.getByRole('dialog', { name: 'Settings' });
-		await settings
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'Privacy', exact: true })
-			.click();
-		const sign = settings.getByRole('switch', { name: 'Sign contributions' });
+		const settings = await openSettingsSection(page, 'Automations');
+		await expect(settings).toHaveCount(0);
+		const automations = page.getByTestId('automations-settings');
+		await expect(automations.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible({
+			timeout: 20_000,
+		});
+		const sign = automations
+			.getByRole('region', { name: 'Pull requests' })
+			.getByRole('switch', { name: 'Sign contributions' });
 		await expect(sign).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
 		await captureFlow(app, 'settings-sign-contributions');
 		await sign.click();
 		await expect(sign).toHaveAttribute('aria-checked', 'false');
-		await page.keyboard.press('Escape');
-		await expect(settings).toHaveCount(0);
+		await openWorkstream(page, 'e2e-draft-unsigned');
 
 		await sendPrompt(page, 'EDIT:alpha.txt COMMIT=feat: add alpha');
 		await expectAssistantReply(page);

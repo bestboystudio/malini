@@ -8,7 +8,7 @@ import {
 	expectCleanConsole,
 	type LaunchedApp,
 	launchMalini,
-	openSettingsFromMenu,
+	openTools,
 	openWorkstream,
 	seedWorkstream,
 	sendPrompt,
@@ -71,13 +71,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
-async function openMcpSettings(page: LaunchedApp['page']): Promise<Locator> {
-	await openSettingsFromMenu(page);
-	await page
-		.getByRole('navigation', { name: 'Settings' })
-		.getByRole('link', { name: 'MCP servers' })
-		.click();
+async function openMcpServers(page: LaunchedApp['page']): Promise<Locator> {
+	await openTools(page, 'MCP servers');
 	return page.getByRole('region', { name: 'MCP servers' });
+}
+
+async function backToWorkstream(page: LaunchedApp['page']): Promise<void> {
+	await page.getByTestId('tools-sidebar').getByRole('link', { name: 'Workstreams' }).click();
+	await expect(page.getByTestId('transcript-pane')).toBeVisible({ timeout: 20_000 });
 }
 
 test('the MCP panel groups servers by their fix, and Fix walks them one after another', async () => {
@@ -151,7 +152,7 @@ test('the MCP panel groups servers by their fix, and Fix walks them one after an
 	}
 });
 
-test('browser MCP servers show as hidden from agents, in the panel and in Settings, with nothing to fix', async () => {
+test('browser MCP servers show as hidden from agents, in the panel and on the MCP servers page, with nothing to fix', async () => {
 	test.setTimeout(180_000);
 	const { root } = claudeHome();
 	const hidden = "Hidden from agents. Malini's browser does this";
@@ -191,11 +192,19 @@ test('browser MCP servers show as hidden from agents, in the panel and in Settin
 		await expect(panel.getByRole('button', { name: /^(Fix|Retry|Sign in)/u })).toHaveCount(0);
 		await captureFlow(app, 'mcp-panel-browsers');
 
-		const settings = await openMcpSettings(page);
+		await panel.getByRole('button', { name: 'Manage MCP servers' }).click();
+		await expect(page.getByTestId('tools-page').getByRole('heading', { level: 1 })).toHaveText(
+			'MCP servers',
+		);
+		await expect(page).toHaveURL(
+			(url) => url.hash === `#/tools/mcp-servers?workstream=${workstreamId}`,
+		);
+		const servers = page.getByRole('region', { name: 'MCP servers' });
+		await expect(servers).toContainText('What a chat in this workstream connects.');
 		for (const name of ['playwright', 'chrome-devtools']) {
-			await expect(settings.locator(`[data-mcp-server-id="${name}"]`)).toContainText(hidden);
+			await expect(servers.locator(`[data-mcp-server-id="${name}"]`)).toContainText(hidden);
 		}
-		await expect(settings.getByRole('button', { name: /^(Fix|Retry|Sign in)/u })).toHaveCount(0);
+		await expect(servers.getByRole('button', { name: /^(Fix|Retry|Sign in)/u })).toHaveCount(0);
 		await captureFlow(app, 'mcp-settings-browsers');
 
 		expectCleanConsole(app);
@@ -204,7 +213,7 @@ test('browser MCP servers show as hidden from agents, in the panel and in Settin
 	}
 });
 
-test('Settings lists MCP servers by where they come from, signs in, and turns one off', async () => {
+test('Tools lists MCP servers by where they come from, signs in, and turns one off', async () => {
 	test.setTimeout(180_000);
 	const { root, settingsFile } = claudeHome();
 	const app = await launchMalini({
@@ -217,43 +226,34 @@ test('Settings lists MCP servers by where they come from, signs in, and turns on
 		const source = await createSourceRepo(app.root);
 		const { workstreamId } = await seedWorkstream(page, source, 'e2e-mcp-settings', 'MCP');
 		await openWorkstream(page, workstreamId);
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'MCP servers' })
-			.click();
-		const settings = page.getByRole('region', { name: 'MCP servers' });
-		await expect(settings.getByRole('region')).toHaveText([
+		const servers = await openMcpServers(page);
+		await expect(servers.getByRole('region')).toHaveText([
 			/^claude\.ai connectors/u,
 			/^Plugin · productivity/u,
 			/^Your servers/u,
 		]);
-		await expect(settings.getByRole('button', { name: 'Fix 3 MCP servers' })).toBeVisible();
+		await expect(servers.getByRole('button', { name: 'Fix 3 MCP servers' })).toBeVisible();
 		await captureFlow(app, 'mcp-settings');
 
-		await settings.getByRole('button', { name: 'Sign in to Linear' }).click();
+		await servers.getByRole('button', { name: 'Sign in to Linear' }).click();
 		await expect.poll(openedUrls).toEqual(['https://auth.example.test/plugin:productivity:linear']);
-		const linear = settings.locator('[data-mcp-server-id="plugin:productivity:linear"]');
+		const linear = servers.locator('[data-mcp-server-id="plugin:productivity:linear"]');
 		await expect(linear).toHaveAttribute('data-mcp-status', 'connected');
 		await expect(linear).toContainText('2 tools');
 
-		await settings.getByRole('switch', { name: 'MCP server Datadog' }).click();
+		await servers.getByRole('switch', { name: 'MCP server Datadog' }).click();
 		await expect
 			.poll(() => deniedServers(settingsFile))
 			.toEqual([{ serverName: 'plugin:productivity:datadog' }]);
-		await settings.getByRole('button', { name: /^Off/u }).click();
-		await expect(settings.getByRole('heading', { level: 4 })).toHaveText(['Datadog']);
+		await servers.getByRole('button', { name: /^Off/u }).click();
+		await expect(servers.getByRole('heading', { level: 4 })).toHaveText(['Datadog']);
 
-		await page.getByRole('button', { name: 'Close settings' }).click();
-		await openSettingsFromMenu(page);
-		await page
-			.getByRole('navigation', { name: 'Settings' })
-			.getByRole('link', { name: 'MCP servers' })
-			.click();
+		await backToWorkstream(page);
+		await openMcpServers(page);
 		await expect(
-			settings.locator('[data-mcp-server-id="plugin:productivity:datadog"]'),
+			servers.locator('[data-mcp-server-id="plugin:productivity:datadog"]'),
 		).toHaveAttribute('data-mcp-status', 'off');
-		await settings.getByRole('switch', { name: 'MCP server Datadog' }).click();
+		await servers.getByRole('switch', { name: 'MCP server Datadog' }).click();
 		await expect.poll(() => deniedServers(settingsFile)).toEqual([]);
 
 		expectCleanConsole(app);
@@ -362,18 +362,18 @@ test('a switch reaches the Claude Code of an open chat at once and is undone whe
 		await openWorkstream(page, workstreamId);
 		await sendPrompt(page, 'Check the servers');
 		await expectAssistantReply(page);
-		const settings = await openMcpSettings(page);
-		const memory = settings.getByRole('switch', { name: 'MCP server Codebase Memory' });
+		const servers = await openMcpServers(page);
+		const memory = servers.getByRole('switch', { name: 'MCP server Codebase Memory' });
 
 		await memory.click();
 		await expect
 			.poll(() => liveSwitches(commandLog))
 			.toEqual([{ serverName: 'codebase-memory-mcp', on: false, folders: [] }]);
-		await expect(settings.locator('[data-mcp-server-id="codebase-memory-mcp"]')).toHaveAttribute(
+		await expect(servers.locator('[data-mcp-server-id="codebase-memory-mcp"]')).toHaveAttribute(
 			'data-mcp-status',
 			'off',
 		);
-		await expect(settings.getByRole('region', { name: 'Your servers' })).toContainText(
+		await expect(servers.getByRole('region', { name: 'Your servers' })).toContainText(
 			'Codebase Memory',
 		);
 
@@ -388,7 +388,7 @@ test('a switch reaches the Claude Code of an open chat at once and is undone whe
 					folders: [expect.stringContaining(workstreamId)],
 				},
 			]);
-		await page.getByRole('button', { name: 'Close settings' }).click();
+		await backToWorkstream(page);
 		await page.getByRole('button', { name: 'View MCP server status' }).hover();
 		await expect(
 			page
@@ -402,7 +402,7 @@ test('a switch reaches the Claude Code of an open chat at once and is undone whe
 	}
 });
 
-test('Settings shows the MCP servers it saw last time at once after a relaunch', async () => {
+test('Tools shows the MCP servers it saw last time at once after a relaunch', async () => {
 	test.setTimeout(180_000);
 	const { root } = claudeHome();
 	const first = await launchMalini({
@@ -415,8 +415,8 @@ test('Settings shows the MCP servers it saw last time at once after a relaunch',
 		const source = await createSourceRepo(first.root);
 		({ workstreamId } = await seedWorkstream(page, source, 'e2e-mcp-cache-ws', 'MCP cache'));
 		await openWorkstream(page, workstreamId);
-		const settings = await openMcpSettings(page);
-		await expect(settings.locator('[data-mcp-server-id]')).toHaveCount(SERVERS.length);
+		const servers = await openMcpServers(page);
+		await expect(servers.locator('[data-mcp-server-id]')).toHaveCount(SERVERS.length);
 		expectCleanConsole(first);
 		await first.quit();
 	} catch (error) {
@@ -434,14 +434,14 @@ test('Settings shows the MCP servers it saw last time at once after a relaunch',
 	try {
 		const { page } = app;
 		await openWorkstream(page, workstreamId);
-		const settings = await openMcpSettings(page);
+		const servers = await openMcpServers(page);
 
-		await expect(settings.locator('[data-mcp-server-id]')).toHaveCount(SERVERS.length);
-		await expect(settings.locator('[data-mcp-server-id="codebase-memory-mcp"]')).toHaveAttribute(
+		await expect(servers.locator('[data-mcp-server-id]')).toHaveCount(SERVERS.length);
+		await expect(servers.locator('[data-mcp-server-id="codebase-memory-mcp"]')).toHaveAttribute(
 			'data-mcp-status',
 			'connected',
 		);
-		await expect(settings.getByRole('button', { name: 'Check MCP servers again' })).toBeDisabled();
+		await expect(servers.getByRole('button', { name: 'Check MCP servers again' })).toBeDisabled();
 		await captureFlow(app, 'mcp-settings-cached');
 
 		expectCleanConsole(app);

@@ -31,7 +31,7 @@ import {
 import { brainSetting, latestEventSeq, saveBrainSetting } from './brain-store.repository';
 import { logDay } from './capture-log';
 
-export const SET_UP_FIRST = 'Set up the brain first in Settings, Brain.';
+export const SET_UP_FIRST = 'Set up the brain first in Brain, Settings.';
 
 export const MAC_ONLY_BRAIN =
 	'This brain lives on this Mac only. It has no GitHub repository to sync with.';

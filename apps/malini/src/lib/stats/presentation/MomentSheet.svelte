@@ -5,7 +5,7 @@
 	import { Modal } from '$hyper-ui/components/modal';
 	import { Skeleton } from '$hyper-ui/components/skeleton';
 	import { goto } from '$shared/router/navigation';
-	import { PROFILE_SETTINGS_HREF } from '$shared/router/routes-hrefs';
+	import { PROFILE_HREF } from '$shared/router/routes-hrefs';
 	import { publishedProfileUrl } from '$lib/stats/domain/published-profile';
 	import { copyProfileLinkCommand } from '$lib/stats/application/commands/copy-profile-link.command';
 	import { copyShareCardCommand } from '$lib/stats/application/commands/copy-share-card.command';
@@ -49,7 +49,7 @@
 	function onClaim(): void {
 		onclose();
 		turnOnPublishingCommand();
-		void goto(PROFILE_SETTINGS_HREF);
+		void goto(PROFILE_HREF);
 	}
 </script>
 

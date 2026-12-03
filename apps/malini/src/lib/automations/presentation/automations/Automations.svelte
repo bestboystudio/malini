@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import {
 		isOneShotAutomationBuiltin,
 		type AutomationDefinitionRecord,
@@ -28,9 +28,10 @@
 		view: AutomationsView;
 		selectedAutomationId: string | null;
 		improving: boolean;
+		settings: Snippet;
 	}
 
-	let { view, selectedAutomationId, improving }: Props = $props();
+	let { view, selectedAutomationId, improving, settings }: Props = $props();
 
 	const load = $derived(automationsLoadQuery.data);
 	const builtins = $derived(builtinAutomationDefinitionsQuery.data);
@@ -76,6 +77,8 @@
 		<AutomationsExplorer {automations} />
 	{:else if view === 'recipes'}
 		<AutomationsRecipes />
+	{:else if view === 'settings'}
+		{@render settings()}
 	{:else}
 		<AutomationsOverview {automations} />
 	{/if}
