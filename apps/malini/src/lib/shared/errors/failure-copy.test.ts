@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { classifyFailure, describeFailure, sanitizeFailureDetail } from './failure-copy';
+import {
+	classifyFailure,
+	describeFailure,
+	failureLine,
+	sanitizeFailureDetail,
+} from './failure-copy';
 
 describe('classifyFailure', () => {
 	it('calls a refused request refused, not unreachable', () => {
@@ -132,5 +137,17 @@ describe('describeFailure', () => {
 			expect(copy.detail.trim().length).toBeGreaterThan(0);
 			expect(copy.remedy.trim().length).toBeGreaterThan(0);
 		}
+	});
+});
+
+describe('failureLine', () => {
+	it('ends with one period when the detail already ends with one', () => {
+		expect(failureLine('"Docs" not ticked', new Error('Download Malini to do this.'))).toBe(
+			'"Docs" not ticked · Download Malini to do this.',
+		);
+		expect(failureLine('"Docs" not ticked', new Error('disk full'))).toBe(
+			'"Docs" not ticked · disk full.',
+		);
+		expect(failureLine('"Docs" not ticked', 'not an error')).toBe('"Docs" not ticked.');
 	});
 });

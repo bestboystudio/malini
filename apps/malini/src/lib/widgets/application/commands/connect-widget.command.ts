@@ -1,6 +1,6 @@
 import { toast } from '$hyper-ui/components/toast';
 import { widgetsService } from '$lib/widgets/infrastructure/services/widgets.service';
-import { sanitizeFailureDetail } from '$shared/errors/failure-copy';
+import { failureLine } from '$shared/errors/failure-copy';
 
 export { cancelWidgetConnectCommand, connectWidgetCommand };
 
@@ -8,8 +8,7 @@ async function connectWidgetCommand(workstreamId: string, widgetId: string): Pro
 	try {
 		await widgetsService.connect({ workstreamId, widgetId });
 	} catch (error) {
-		const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
-		toast.error(`Not connected${detail ? ` · ${detail}` : ''}.`);
+		toast.error(failureLine(`Not connected`, error));
 	}
 }
 

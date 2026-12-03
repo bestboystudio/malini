@@ -60,6 +60,10 @@
 
 	const draft = $derived(row.id === DRAFT_ID);
 	const reveal = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
+	const type = $derived([
+		dense ? 'text-xs' : row.depth === 0 ? 'text-[15px]' : 'text-sm',
+		row.depth === 0 && 'font-medium',
+	]);
 
 	$effect.pre(() => {
 		const title = row.title;
@@ -119,25 +123,36 @@
 		small={dense || row.depth === 1}
 		onchange={ontick}
 	/>
-	<TextInput
-		bind:value
-		bare
-		ariaLabel={label}
-		placeholder={draft ? placeholder : ''}
-		maxlength={INITIATIVE_TITLE_MAX_LENGTH}
-		autocomplete="off"
-		class="min-w-0 flex-1"
-		inputClass={[
-			'truncate',
-			dense ? 'text-xs' : row.depth === 0 ? 'text-[15px]' : 'text-sm',
-			row.depth === 0 && 'font-medium',
-			row.done && 'opacity-50',
-		]}
-		onkeydown={(event) => onkeydown(event, value)}
-		onfocus={() => (editing = true)}
-		onblur={leave}
-		{@attach focused ? grab : undefined}
-	/>
+	<div class="relative flex min-w-0 flex-1 items-center">
+		<TextInput
+			bind:value
+			bare
+			ariaLabel={label}
+			placeholder={draft ? placeholder : ''}
+			maxlength={INITIATIVE_TITLE_MAX_LENGTH}
+			autocomplete="off"
+			class="min-w-0 flex-1"
+			inputClass={['truncate', type, (row.done || fresh) && 'opacity-50']}
+			onkeydown={(event) => onkeydown(event, value)}
+			onfocus={() => (editing = true)}
+			onblur={leave}
+			{@attach focused ? grab : undefined}
+		/>
+		{#if row.done || fresh}
+			<span
+				aria-hidden="true"
+				class={[
+					'strike pointer-events-none absolute inset-y-0 left-0 flex max-w-full items-center select-none',
+					type,
+				]}
+				data-fresh={fresh ? 'true' : undefined}
+			>
+				<span class="truncate">
+					{value}
+				</span>
+			</span>
+		{/if}
+	</div>
 	{#if onstart}
 		<IconButton
 			bare
@@ -163,9 +178,32 @@
 		transition: transform 150ms ease-out;
 	}
 
+	.strike > span {
+		-webkit-text-fill-color: transparent;
+		text-decoration: line-through 1px color-mix(in oklab, var(--color-fg-default) 40%, transparent);
+	}
+
+	.strike[data-fresh] {
+		animation: draw 460ms cubic-bezier(0.32, 0.72, 0, 1) 80ms both;
+	}
+
+	@keyframes draw {
+		from {
+			clip-path: inset(0 100% 0 0);
+		}
+
+		to {
+			clip-path: inset(0);
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.shift {
 			transition: none;
+		}
+
+		.strike[data-fresh] {
+			animation: none;
 		}
 	}
 </style>

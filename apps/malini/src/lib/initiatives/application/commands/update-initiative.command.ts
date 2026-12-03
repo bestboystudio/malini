@@ -2,7 +2,7 @@ import type { UpdateInitiativeArgs } from '$contract/initiatives';
 import { toast } from '$hyper-ui/components/toast';
 import { initiativesAggregate } from '$lib/initiatives/infrastructure/aggregates/initiatives.aggregate.svelte';
 import { initiativesService } from '$lib/initiatives/infrastructure/services/initiatives.service';
-import { sanitizeFailureDetail } from '$shared/errors/failure-copy';
+import { failureLine } from '$shared/errors/failure-copy';
 
 export { updateInitiativeCommand };
 
@@ -15,7 +15,6 @@ function updateInitiativeCommand(
 		try {
 			initiativesAggregate.set(await initiativesService.update({ ...change, id }));
 		} catch (error) {
-			const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
 			const what =
 				change.title !== undefined
 					? `"${change.title}" not saved`
@@ -24,7 +23,7 @@ function updateInitiativeCommand(
 						: change.done !== undefined
 							? `"${title}" not ${change.done ? 'ticked' : 'unticked'}`
 							: `"${title}" not moved`;
-			toast.error(`${what}${detail ? ` · ${detail}` : ''}.`);
+			toast.error(failureLine(`${what}`, error));
 		}
 	})();
 }

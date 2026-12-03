@@ -58,7 +58,7 @@ An initiative is finished once all of its dependencies are done, and ticking it 
 Tick the box beside an initiative to finish it yourself, and tick it again to undo it.
 An initiative with some dependencies done shows a dash, and one finished by merges alone shows a box no tick undoes.
 A tick waits a moment, so a second click takes it back, and then the row glides up into the done rows above the top edge.
-A finished row dims and its box fills, and the words stay readable.
+A finished row dims, its box fills, and a thin line crosses its words.
 
 ## Share internally
 

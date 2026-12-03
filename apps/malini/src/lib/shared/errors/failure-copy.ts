@@ -43,6 +43,11 @@ export function sanitizeFailureDetail(raw: string | null | undefined): string {
 	return `${collapsed.slice(0, MAX_TECHNICAL_LENGTH - 1).trimEnd()}…`;
 }
 
+export function failureLine(what: string, error: unknown): string {
+	const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
+	return `${what}${detail ? ` · ${detail.replace(/\.+$/u, '')}` : ''}.`;
+}
+
 export function classifyFailure(raw: string | null | undefined): FailureKind {
 	const message = typeof raw === 'string' ? raw : '';
 	if (OFFLINE_PATTERN.test(message)) return 'offline';

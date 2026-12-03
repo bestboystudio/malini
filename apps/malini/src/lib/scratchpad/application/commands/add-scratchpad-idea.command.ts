@@ -3,7 +3,7 @@ import { saveScratchpadCommand } from '$lib/scratchpad/application/commands/save
 import { appendScratchpadIdea } from '$lib/scratchpad/domain/scratchpad-idea';
 import { scratchpadsAggregate } from '$lib/scratchpad/infrastructure/aggregates/scratchpads.aggregate.svelte';
 import { scratchpadService } from '$lib/scratchpad/infrastructure/services/scratchpad.service';
-import { sanitizeFailureDetail } from '$shared/errors/failure-copy';
+import { failureLine } from '$shared/errors/failure-copy';
 
 export { addScratchpadIdeaCommand };
 
@@ -19,10 +19,7 @@ function addScratchpadIdeaCommand(repositoryFullName: string, idea: string): voi
 			const pad = scratchpadsAggregate.stateOf(repositoryFullName);
 			addIdea(repositoryFullName, pad?.status === 'ready' ? pad.content : stored, idea);
 		} catch (error) {
-			const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
-			toast.error(
-				`Could not open the scratchpad for ${repositoryFullName}${detail ? ` · ${detail}` : ''}.`,
-			);
+			toast.error(failureLine(`Could not open the scratchpad for ${repositoryFullName}`, error));
 		}
 	})();
 }

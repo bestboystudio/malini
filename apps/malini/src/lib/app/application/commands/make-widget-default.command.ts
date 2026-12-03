@@ -2,7 +2,7 @@ import type { WidgetDefinition } from '$contract/widgets';
 import { toast } from '$hyper-ui/components/toast';
 import { shipPromptCommand } from '$lib/chat/application/commands/ship-prompt.command';
 import { shareWidgetCommand } from '$lib/widgets/application/commands/share-widget.command';
-import { sanitizeFailureDetail } from '$shared/errors/failure-copy';
+import { failureLine } from '$shared/errors/failure-copy';
 
 export { makeWidgetDefaultCommand };
 
@@ -15,8 +15,7 @@ function makeWidgetDefaultCommand(
 		try {
 			await shareWidgetCommand(workstreamId, widget.id);
 		} catch (error) {
-			const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
-			toast.error(`Widget not shared${detail ? ` · ${detail}` : ''}.`);
+			toast.error(failureLine(`Widget not shared`, error));
 			return;
 		}
 		shipPromptCommand({

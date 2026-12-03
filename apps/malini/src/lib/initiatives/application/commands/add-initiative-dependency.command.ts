@@ -1,7 +1,7 @@
 import { toast } from '$hyper-ui/components/toast';
 import { initiativesAggregate } from '$lib/initiatives/infrastructure/aggregates/initiatives.aggregate.svelte';
 import { initiativesService } from '$lib/initiatives/infrastructure/services/initiatives.service';
-import { sanitizeFailureDetail } from '$shared/errors/failure-copy';
+import { failureLine } from '$shared/errors/failure-copy';
 
 export { addInitiativeDependencyCommand };
 
@@ -22,8 +22,7 @@ async function addInitiativeDependencyCommand(
 				.find((dependency) => !known.has(dependency.id))?.id ?? null
 		);
 	} catch (error) {
-		const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
-		toast.error(`"${title}" not added${detail ? ` · ${detail}` : ''}. It is still in the field.`);
+		toast.error(`${failureLine(`"${title}" not added`, error)} It is still in the field.`);
 		return null;
 	}
 }

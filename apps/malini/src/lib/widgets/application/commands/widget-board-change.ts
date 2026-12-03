@@ -1,7 +1,7 @@
 import type { WidgetBoard } from '$contract/widgets';
 import { toast } from '$hyper-ui/components/toast';
 import { widgetBoardsAggregate } from '$lib/widgets/infrastructure/aggregates/widget-boards.aggregate.svelte';
-import { sanitizeFailureDetail } from '$shared/errors/failure-copy';
+import { failureLine } from '$shared/errors/failure-copy';
 import { loadWidgetBoardCommand } from './load-widget-board.command';
 
 export { changeWidgetBoard };
@@ -18,8 +18,7 @@ function changeWidgetBoard(
 			widgetBoardsAggregate.settle(workstreamId, await change());
 		} catch (error) {
 			if (widgetBoardsAggregate.settle(workstreamId, null)) loadWidgetBoardCommand(workstreamId);
-			const detail = sanitizeFailureDetail(error instanceof Error ? error.message : null);
-			toast.error(`${failure}${detail ? ` · ${detail}` : ''}.`);
+			toast.error(failureLine(`${failure}`, error));
 		}
 	})();
 }
