@@ -180,7 +180,9 @@
 
 	.strike > span {
 		-webkit-text-fill-color: transparent;
-		text-decoration: line-through 1px color-mix(in oklab, var(--color-fg-default) 40%, transparent);
+		text-decoration: underline 1px color-mix(in oklab, var(--color-fg-default) 40%, transparent);
+		text-decoration-skip-ink: none;
+		text-underline-offset: -0.5ex;
 	}
 
 	.strike[data-fresh] {
