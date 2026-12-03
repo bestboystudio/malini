@@ -6,7 +6,7 @@
 
 <SettingsSection
 	title="Sounds"
-	description="What you hear when an agent finishes, and when it needs you."
+	description="What you hear when an agent finishes, needs you, or lands a pull request."
 >
 	<Well title="Sounds" headed={false}>
 		<SoundChoices class="bg-surface-50 rounded-xl" />

@@ -375,11 +375,11 @@ It comes from [Close My Lid](https://github.com/krishkalaria12/close-my-lid) by 
 
 ## Sounds
 
-Malini plays one sound when an agent finishes and another when it needs you: a question, an approval, or a failed run.
+Malini plays one sound when an agent finishes, another when it needs you: a question, an approval, or a failed run, and a third when Malini merges a workstream's pull request.
 **Settings → Sounds** picks each one from the same list: the Malini chime and 16 more that ship with Malini, the same on every Mac.
 Play one before you pick it, and the menu stays open while you try others.
 **Record a sound…** records up to 3 seconds from your microphone, after macOS asks you to allow it, and **Choose a file…** adds a sound file of up to 5 MB.
-Your own sounds join both lists, and **No sound** turns one off.
+Your own sounds join every list, and **No sound** turns one off.
 The trash button beside one of yours removes it once you click **Remove**, and a moment that played it goes back to its default.
 
 ## Context

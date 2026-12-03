@@ -10,6 +10,8 @@
 	import { openProblemReportCommand } from '$lib/app/application/commands/open-problem-report.command';
 	import { runtimeInfoQuery } from '$lib/app/application/queries/runtime-info.query.svelte';
 
+	const CHANGELOG_URL = 'https://bestboy.dev/malini/changelog';
+
 	let open: boolean = $state(false);
 	const version = $derived(runtimeInfoQuery.data?.app);
 
@@ -51,6 +53,14 @@
 				<p class="text-fg-tertiary text-xs">Ships about five times a day</p>
 			</div>
 			<div class="border-border-subtle mx-1 my-1 border-t-[0.5px]" role="separator"></div>
+			<DropdownItem
+				role="menuitem"
+				class="items-start gap-2.5 py-1.5"
+				onSelect={() => openExternalUrlCommand(CHANGELOG_URL)}
+			>
+				<Icon name="gift" size={15} class="mt-0.5 shrink-0" />
+				{@render lines('Changelog', 'Every release, newest first')}
+			</DropdownItem>
 			<DropdownItem
 				role="menuitem"
 				class="items-start gap-2.5 py-1.5"

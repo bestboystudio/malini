@@ -11,6 +11,7 @@ on:
       - .github/readme/**
       - .github/workflows/site.yml
       - pnpm-lock.yaml
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}
@@ -22,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

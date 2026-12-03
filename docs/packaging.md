@@ -60,6 +60,7 @@ The hardened runtime gets `build/entitlements.mac.plist`: electron-builder's def
 It then opens the signed build once with `scripts/packaged-smoke.mjs` and waits for it to boot to Repositories.
 The `update` job runs `pnpm --filter malini test:update` on its own runner at the same time, when a file the test covers changed since the last release (ADR 0081).
 Once the release passes and no check or test of the push failed, the `publish` job runs `gh release create` with the dmg, the zip and `latest-mac.yml`.
+It then starts `site.yml`, so the site's changelog, prerendered from GitHub Releases, lists the new release (ADR 0342).
 They need the repository secrets `CSC_LINK` (the base64 `.p12`), `CSC_KEY_PASSWORD`, `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD`.
 The bundle takes the product name from `productName` in `apps/malini/package.json`, `Malini`, while every file a release publishes keeps the lowercase identifier: `electron-builder.yml` spells out `artifactName` for both targets (ADR 0033).
 The dmg is named `malini-arm64.dmg`, without a version, so `releases/latest/download/malini-arm64.dmg` always serves the newest release; the README's download button links there.

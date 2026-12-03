@@ -40,6 +40,12 @@
 				title: 'Needs you',
 				detail: 'A question, an approval or a failed run',
 			},
+			{
+				signal: 'merged',
+				icon: 'pr-merged',
+				title: 'Merged',
+				detail: 'Shipped. Agents take a bow',
+			},
 		];
 	const NO_SOUND_OPTION: SoundOption = { id: NO_SOUND, label: 'No sound', custom: false };
 	const MENU_LIST_HEIGHT = 'max-h-[244px]';
@@ -50,10 +56,15 @@
 	const builtIn = $derived(options.filter((option) => !option.custom));
 	const yours = $derived(options.filter((option) => option.custom));
 
-	let open = $state<Record<SoundSignal, boolean>>({ finished: false, 'needs-you': false });
+	let open = $state<Record<SoundSignal, boolean>>({
+		finished: false,
+		'needs-you': false,
+		merged: false,
+	});
 	let lists = $state<Record<SoundSignal, HTMLDivElement | null>>({
 		finished: null,
 		'needs-you': null,
+		merged: null,
 	});
 	let armed = $state<string | null>(null);
 

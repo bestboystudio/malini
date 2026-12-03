@@ -342,7 +342,11 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 		sizeBytes: 0,
 		rotated: false,
 	}),
-	'app.list-settings': () => ({ 'sounds.finished': 'none', 'sounds.needs-you': 'none' }),
+	'app.list-settings': () => ({
+		'sounds.finished': 'none',
+		'sounds.needs-you': 'none',
+		'sounds.merged': 'none',
+	}),
 	'app.count-usage-step': () => undefined,
 	'app.report-focus-loss': () => null,
 	'app.set-setting': () => undefined,

@@ -96,7 +96,7 @@ test('the first agent that finishes says what its sound means once, Play again p
 	}
 });
 
-test('Settings → Sounds adds a sound file you choose to both lists, refuses one it cannot play, and removes yours after you confirm', async () => {
+test('Settings → Sounds adds a sound file you choose to every list, refuses one it cannot play, and removes yours after you confirm', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini({ allowedDiagnostics: [/Malini can’t play Not a sound\.mp3/u] });
 	try {
@@ -134,6 +134,19 @@ test('Settings → Sounds adds a sound file you choose to both lists, refuses on
 		await captureFlow(app, 'sounds-settings-your-sound');
 		await page.keyboard.press('Escape');
 
+		const merged = page.getByRole('button', { name: /^Merged sound:/u });
+		await expect(merged).toHaveAccessibleName('Merged sound: Service login');
+		await merged.click();
+		await page
+			.getByRole('menu', { name: 'Merged sound' })
+			.getByRole('menuitemradio', { name: 'Doorbell' })
+			.click();
+		await expect(merged).toHaveAccessibleName('Merged sound: Doorbell');
+		await expect
+			.poll(async () => (await storedSettings(page))['sounds.merged'])
+			.toBe(sounds[0]?.id);
+		await page.keyboard.press('Escape');
+
 		await page.reload();
 		await expect(finished).toHaveAccessibleName('Finished sound: Doorbell');
 
@@ -149,8 +162,12 @@ test('Settings → Sounds adds a sound file you choose to both lists, refuses on
 		await expect(menu).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(finished).toHaveAccessibleName('Finished sound: Malini chime');
+		await expect(merged).toHaveAccessibleName('Merged sound: Service login');
 		await expect.poll(() => invoke<CustomSound[]>(page, 'sounds.list', undefined)).toEqual([]);
 		await expect.poll(async () => (await storedSettings(page))['sounds.finished']).toBe('chime');
+		await expect
+			.poll(async () => (await storedSettings(page))['sounds.merged'])
+			.toBe('service-login');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

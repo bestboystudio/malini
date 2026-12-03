@@ -22,6 +22,7 @@ describe('your own sounds', () => {
 		expect(playableSound('custom-1', 'finished', [doorbell])).toBe('custom-1');
 		expect(playableSound('custom-1', 'finished', [])).toBe('chime');
 		expect(playableSound('custom-1', 'needs-you', [])).toBe('tethys');
+		expect(playableSound('custom-1', 'merged', [])).toBe('service-login');
 		expect(playableSound('none', 'needs-you', [doorbell])).toBeNull();
 	});
 });
