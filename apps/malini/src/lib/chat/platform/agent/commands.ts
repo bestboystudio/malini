@@ -870,21 +870,19 @@ async function sendAgentPromptLeased(
 		throw new LifecycleError('db', errorMessage);
 	}
 	lease.release();
-	const secrets = await valuesForRun(
-		'secrets',
-		() => hooks.secrets?.(workstreamId),
-		workstreamId,
-		log,
-	);
-	const environment = await valuesForRun(
-		'environment',
-		() => hooks.environment?.(workstreamId, worktree),
-		workstreamId,
-		log,
-	);
+	const [secrets, environment, settings] = await Promise.all([
+		valuesForRun('secrets', () => hooks.secrets?.(workstreamId), workstreamId, log),
+		valuesForRun(
+			'environment',
+			() => hooks.environment?.(workstreamId, worktree),
+			workstreamId,
+			log,
+		),
+		hooks.turnSettings?.(),
+	]);
 	const sandboxGrants = sandboxGrantsFor(db, workstreamId, sessionId);
 	const outsideAllowed = outsideAllowedFor(db, workstreamId, sessionId);
-	const { compactWindow, steReplies, compactOutput } = (await hooks.turnSettings?.()) ?? {
+	const { compactWindow, steReplies, compactOutput } = settings ?? {
 		compactWindow: null,
 		steReplies: false,
 		compactOutput: true,

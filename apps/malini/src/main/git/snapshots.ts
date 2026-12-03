@@ -2,8 +2,10 @@ import { isAbsolute, normalize } from 'node:path';
 import {
 	parseSnapshotNumstat,
 	retryingVanishedFileRace,
+	seedIndexFromCheckout,
 	withTemporaryIndex,
 	type SnapshotChangedFile,
+	type TemporaryGitIndex,
 } from './diff';
 import { ensureStagingPrecondition } from './excludes';
 import { isAppManagedGitPath, REPORTING_PATHSPECS, WORKTREE_CONTENT_PATHSPEC } from './paths';
@@ -90,15 +92,6 @@ function identityEnv(identity: SnapshotIdentity): GitEnv {
 	};
 }
 
-async function withSnapshotIndex<T>(
-	worktreePath: string,
-	identity: SnapshotIdentity,
-	body: (env: GitEnv) => Promise<T>,
-): Promise<T> {
-	await ensureStagingPrecondition(worktreePath);
-	return withTemporaryIndex((index) => body({ ...index.env(), ...identityEnv(identity) }));
-}
-
 async function headCommit(worktree: string): Promise<string | null> {
 	try {
 		return (await runGit(['-C', worktree, 'rev-parse', '--verify', '-q', 'HEAD^{commit}'])).trim();
@@ -107,9 +100,10 @@ async function headCommit(worktree: string): Promise<string | null> {
 	}
 }
 
-function stageWorktreeContent(worktree: string, env: GitEnv, head: string | null): Promise<string> {
+function stageWorktreeContent(worktree: string, index: TemporaryGitIndex): Promise<string> {
 	return retryingVanishedFileRace(async () => {
-		await runGit(['-C', worktree, 'read-tree', head ?? '--empty'], env);
+		await seedIndexFromCheckout(worktree, index);
+		const env = index.env();
 		await runGit(['-C', worktree, 'add', '-A', '--', WORKTREE_CONTENT_PATHSPEC], env);
 		return (await runGit(['-C', worktree, 'write-tree'], env)).trim();
 	});
@@ -121,28 +115,27 @@ async function createPrivateWorktreeSnapshot(
 	snapshotId: string,
 	messagePrefix: string,
 	identity: SnapshotIdentity,
+	tree: string | null,
 ): Promise<string> {
-	return withSnapshotIndex(worktreePath, identity, async (env) => {
-		const head = await headCommit(worktreePath);
-		const tree = await stageWorktreeContent(worktreePath, env, head);
-		const parent = head === null ? [] : ['-p', head];
-		const commit = (
-			await runGit(
-				[
-					'-C',
-					worktreePath,
-					'commit-tree',
-					tree,
-					...parent,
-					'-m',
-					`${messagePrefix} ${snapshotId}`,
-				],
-				env,
-			)
-		).trim();
-		await runGit(['-C', worktreePath, 'update-ref', refName, commit]);
-		return commit;
-	});
+	const staged = tree ?? (await worktreeSnapshotTree(worktreePath));
+	const head = await headCommit(worktreePath);
+	const parent = head === null ? [] : ['-p', head];
+	const commit = (
+		await runGit(
+			[
+				'-C',
+				worktreePath,
+				'commit-tree',
+				staged,
+				...parent,
+				'-m',
+				`${messagePrefix} ${snapshotId}`,
+			],
+			identityEnv(identity),
+		)
+	).trim();
+	await runGit(['-C', worktreePath, 'update-ref', refName, commit]);
+	return commit;
 }
 
 export async function createSalvageSnapshot(
@@ -157,6 +150,7 @@ export async function createSalvageSnapshot(
 		workstreamId,
 		'malini salvage',
 		CHECKPOINT_IDENTITY,
+		null,
 	);
 }
 
@@ -168,6 +162,7 @@ export async function createCheckpointSnapshot(
 	worktreePath: string,
 	refName: string,
 	checkpointId: string,
+	tree: string | null = null,
 ): Promise<string> {
 	validatePrivateSnapshotRef(refName, CHECKPOINT_REF_NAMESPACE);
 	return createPrivateWorktreeSnapshot(
@@ -176,6 +171,7 @@ export async function createCheckpointSnapshot(
 		checkpointId,
 		'malini checkpoint',
 		CHECKPOINT_IDENTITY,
+		tree,
 	);
 }
 
@@ -191,6 +187,7 @@ export async function createRunChangeSnapshot(
 		snapshotId,
 		'malini run snapshot',
 		CHECKPOINT_IDENTITY,
+		null,
 	);
 }
 
@@ -198,6 +195,7 @@ export async function createUserBaselineSnapshot(
 	worktreePath: string,
 	refName: string,
 	baselineId: string,
+	tree: string | null = null,
 ): Promise<string> {
 	validatePrivateSnapshotRef(refName, USER_BASELINE_REF_NAMESPACE);
 	return createPrivateWorktreeSnapshot(
@@ -206,14 +204,13 @@ export async function createUserBaselineSnapshot(
 		baselineId,
 		'malini user baseline',
 		USER_BASELINE_IDENTITY,
+		tree,
 	);
 }
 
 export async function worktreeSnapshotTree(worktreePath: string): Promise<string> {
-	const head = await headCommit(worktreePath);
-	return withSnapshotIndex(worktreePath, CHECKPOINT_IDENTITY, (env) =>
-		stageWorktreeContent(worktreePath, env, head),
-	);
+	await ensureStagingPrecondition(worktreePath);
+	return withTemporaryIndex((index) => stageWorktreeContent(worktreePath, index));
 }
 
 export async function snapshotCommitTree(worktreePath: string, commit: string): Promise<string> {

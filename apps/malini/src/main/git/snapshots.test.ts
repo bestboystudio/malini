@@ -3,10 +3,12 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+	initConflictingBranches,
 	initRealRepo,
 	realGit,
 	removeDir,
 	tempDir,
+	tryRealGit,
 	writeAttachmentFixture,
 } from './fixtures.test-support';
 import {
@@ -263,6 +265,60 @@ describe('private snapshots', () => {
 			expect(composed.runIdsByPath.get('store/file-0.txt')).toEqual(['r-1', 'r-2', 'r-3']);
 		},
 	);
+
+	it('records the worktree, not the index, when the two disagree', async () => {
+		const dir = await tempDir();
+		cleanups.push(() => removeDir(dir));
+		const repo = join(dir, 'repo');
+		const trunk = await initConflictingBranches(repo);
+		expect(await tryRealGit(repo, ['merge', '-q', 'theirs'])).toBe(false);
+		await writeFile(join(repo, 'seed.txt'), 'staged\n');
+		await realGit(repo, ['add', 'seed.txt']);
+		await writeFile(join(repo, 'seed.txt'), 'worktree\n');
+		await writeFile(join(repo, 'dropped.txt'), 'kept on disk\n');
+		await realGit(repo, ['add', 'dropped.txt']);
+		await realGit(repo, ['rm', '-q', '--cached', 'dropped.txt']);
+		const indexBefore = await realGit(repo, ['ls-files', '--stage']);
+
+		const commit = await createCheckpointSnapshot(repo, 'refs/malini/checkpoints/cp-1', 'cp-1');
+
+		expect((await realGit(repo, ['show', `${commit}:seed.txt`])).toString()).toBe('worktree\n');
+		expect((await realGit(repo, ['show', `${commit}:dropped.txt`])).toString()).toBe(
+			'kept on disk\n',
+		);
+		expect(await realGit(repo, ['show', `${commit}:shared.txt`])).toContain('<<<<<<<');
+		expect((await realGit(repo, ['log', '-1', '--format=%P', commit])).trim()).toBe(
+			(await realGit(repo, ['rev-parse', trunk])).trim(),
+		);
+		expect(await realGit(repo, ['ls-files', '--stage'])).toBe(indexBefore);
+	});
+
+	it('commits a tree it was handed instead of staging again', async () => {
+		const dir = await tempDir();
+		cleanups.push(() => removeDir(dir));
+		const repo = join(dir, 'repo');
+		await initRealRepo(repo);
+		await writeFile(join(repo, 'probe.txt'), 'probe\n');
+		const tree = await worktreeSnapshotTree(repo);
+		await writeFile(join(repo, 'later.txt'), 'later\n');
+
+		const checkpoint = await createCheckpointSnapshot(
+			repo,
+			'refs/malini/checkpoints/cp-1',
+			'cp-1',
+			tree,
+		);
+		const baseline = await createUserBaselineSnapshot(
+			repo,
+			'refs/malini/user-baselines/ub-1',
+			'ub-1',
+			tree,
+		);
+
+		expect(await snapshotCommitTree(repo, checkpoint)).toBe(tree);
+		expect(await snapshotCommitTree(repo, baseline)).toBe(tree);
+		expect(await worktreeSnapshotTree(repo)).not.toBe(tree);
+	});
 
 	it('captures a checkpoint in a repository that has no commit yet', async () => {
 		const dir = await tempDir();
