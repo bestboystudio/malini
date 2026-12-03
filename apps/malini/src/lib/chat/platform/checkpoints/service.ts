@@ -198,11 +198,12 @@ export function captureUserBaselineForRun(
 	workstreamId: string,
 	sessionId: string,
 	runId: string,
+	worktreeTree: string | null = null,
 ): Promise<AgentUserBaseline | null> {
 	return checkpointed(async () => {
 		const { db } = context;
 		const worktree = await resolveCheckout(context, workstreamId);
-		const probeTree = await worktreeSnapshotTree(worktree);
+		const probeTree = worktreeTree ?? (await worktreeSnapshotTree(worktree));
 
 		const previous = latestWorkstreamRunChangeCommit(db, workstreamId);
 		const reference =
@@ -211,7 +212,7 @@ export function captureUserBaselineForRun(
 
 		const id = userBaselineId(context);
 		const gitRef = `${USER_BASELINE_REF_NAMESPACE}${workstreamId}/${id}`;
-		const gitCommit = await createUserBaselineSnapshot(worktree, gitRef, id);
+		const gitCommit = await createUserBaselineSnapshot(worktree, gitRef, id, probeTree);
 		const baseline: AgentUserBaseline = {
 			id,
 			workstreamId,
@@ -236,12 +237,13 @@ export function captureCheckpointForRun(
 	workstreamId: string,
 	sessionId: string,
 	runId: string,
+	worktreeTree: string | null = null,
 ): Promise<AgentCheckpoint> {
 	return checkpointed(async () => {
 		const id = checkpointId(context);
 		const gitRef = `${CHECKPOINT_REF_NAMESPACE}${workstreamId}/${id}`;
 		const worktree = await resolveCheckout(context, workstreamId);
-		const gitCommit = await createCheckpointSnapshot(worktree, gitRef, id);
+		const gitCommit = await createCheckpointSnapshot(worktree, gitRef, id, worktreeTree);
 		const checkpoint: AgentCheckpoint = {
 			id,
 			workstreamId,
@@ -620,8 +622,10 @@ export async function captureRunStart(
 	context: CheckpointContext,
 	run: RunIdentity,
 ): Promise<string> {
+	let tree: string | null = null;
 	try {
-		await captureUserBaselineForRun(context, run.workstreamId, run.sessionId, run.runId);
+		tree = await worktreeSnapshotTree(await resolveCheckout(context, run.workstreamId));
+		await captureUserBaselineForRun(context, run.workstreamId, run.sessionId, run.runId, tree);
 	} catch (error) {
 		console.error(
 			`agent: user baseline capture failed for workstream \`${run.workstreamId}\`: ${describe(error)}`,
@@ -632,6 +636,7 @@ export async function captureRunStart(
 		run.workstreamId,
 		run.sessionId,
 		run.runId,
+		tree,
 	);
 	return checkpoint.id;
 }

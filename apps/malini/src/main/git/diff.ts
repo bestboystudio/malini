@@ -170,23 +170,28 @@ export async function diffAll(worktreePath: string): Promise<string> {
 	return retryingVanishedFileRace(() => diffAgainstIndex(worktreePath));
 }
 
+export async function seedIndexFromCheckout(
+	worktreePath: string,
+	index: TemporaryGitIndex,
+): Promise<void> {
+	const reported = (await runGit(['-C', worktreePath, 'rev-parse', '--git-path', 'index'])).trim();
+	if (reported.length === 0) {
+		throw GitError.git('git returned an empty path for the worktree index');
+	}
+	const realIndex = isAbsolute(reported) ? reported : join(worktreePath, reported);
+	if (await isFile(realIndex)) {
+		await copyFile(realIndex, index.path).catch((error: unknown) => {
+			throw GitError.fromNodeError(error);
+		});
+	} else {
+		await runGit(['-C', worktreePath, 'read-tree', '--empty'], index.env());
+	}
+}
+
 function diffAgainstIndex(worktreePath: string): Promise<string> {
 	return withTemporaryIndex(async (index) => {
 		const env = index.env();
-		const reported = (
-			await runGit(['-C', worktreePath, 'rev-parse', '--git-path', 'index'])
-		).trim();
-		if (reported.length === 0) {
-			throw GitError.git('git returned an empty path for the worktree index');
-		}
-		const realIndex = isAbsolute(reported) ? reported : join(worktreePath, reported);
-		if (await isFile(realIndex)) {
-			await copyFile(realIndex, index.path).catch((error: unknown) => {
-				throw GitError.fromNodeError(error);
-			});
-		} else {
-			await runGit(['-C', worktreePath, 'read-tree', '--empty'], env);
-		}
+		await seedIndexFromCheckout(worktreePath, index);
 		await runGit(
 			['-C', worktreePath, 'add', '-N', '--', ...(await worktreeContentPathspecs(worktreePath))],
 			env,
