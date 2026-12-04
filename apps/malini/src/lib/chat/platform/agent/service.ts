@@ -146,7 +146,6 @@ export interface BrowserAutomation {
 		paths: readonly string[],
 	): Promise<BrowserPageInfo>;
 	answerDialog(tab: BrowserTabArgs, accept: boolean): Promise<BrowserDialogAnswer>;
-	readText(tab: BrowserTabArgs, selector: string): Promise<string>;
 	close(tab: BrowserTabArgs): Promise<boolean>;
 }
 
@@ -176,7 +175,6 @@ export interface BrowserRequestDeps {
 	readonly db: MaliniDatabase;
 	readonly checkoutsRoot: string;
 	readonly browser: BrowserAutomation | undefined;
-	readonly secrets?: Pick<SecretsPlatform, 'keep'>;
 }
 
 export async function answerBrowserRequest(
@@ -307,20 +305,6 @@ export async function answerBrowserRequest(
 				return {
 					ok: true,
 					text: `${describeDialogAnswer(answer)} The page is now ${describePage(answer.page)}.`,
-				};
-			}
-			case 'keep-secret': {
-				const { selector, name } = request;
-				const { secrets } = deps;
-				if (!secrets) return { ok: false, error: 'Malini cannot keep secrets right now.' };
-				const value = await browser.readText(tab, selector);
-				const repository = await workstreamRepositoryName(deps.db, workstreamId);
-				const kept = secrets.keep(repository, name, value);
-				const where = kept.repository === null ? 'everywhere' : `for ${kept.repository}`;
-				const held = kept.created ? 'Saved' : 'Already saved as';
-				return {
-					ok: true,
-					text: `${held} $${kept.name} ${where}, read from \`${selector}\`. Use $${kept.name} in commands; the value stays in the keychain.`,
 				};
 			}
 			case 'close':
@@ -562,7 +546,6 @@ export async function startAgentService(
 						db,
 						checkoutsRoot: context.checkoutsRoot,
 						browser: deps.browser,
-						...(deps.secrets ? { secrets: deps.secrets } : {}),
 					}),
 				);
 		}

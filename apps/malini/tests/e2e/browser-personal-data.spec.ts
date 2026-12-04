@@ -2,12 +2,13 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import {
-	agentBrowserAnswer as agentAnswer,
 	captureFlow,
 	createSourceRepo,
+	currentSessionId,
 	expectAssistantReply,
 	expectCleanConsole,
 	launchMalini,
+	listEvents,
 	openWorkstream,
 	seedWorkstream,
 	sendPrompt,
@@ -33,6 +34,37 @@ interface Box {
 	readonly width: number;
 	readonly height: number;
 	readonly page: number;
+}
+
+async function browserAnswers(page: Page): Promise<string[]> {
+	const sessionId = currentSessionId(page);
+	if (sessionId === null) throw new Error('no chat is open');
+	return (await listEvents(page, sessionId)).flatMap(({ event }) => {
+		const summary = event.type === 'run.completed' ? event.summary : null;
+		return typeof summary === 'string' && summary.startsWith('browser:')
+			? [summary.slice('browser:'.length)]
+			: [];
+	});
+}
+
+async function agentAnswer(
+	page: Page,
+	request: { readonly action: string } & Record<string, unknown>,
+): Promise<string> {
+	const before = (await browserAnswers(page)).length;
+	const encoded = Buffer.from(JSON.stringify(request)).toString('base64url');
+	await sendPrompt(page, `Browser ${request.action} BROWSER_REQUEST:${encoded}`);
+	let answer = '';
+	await expect
+		.poll(
+			async () => {
+				answer = (await browserAnswers(page))[before] ?? '';
+				return answer;
+			},
+			{ timeout: 20_000 },
+		)
+		.not.toBe('');
+	return answer;
 }
 
 async function openForAgent(page: Page, url: string): Promise<void> {

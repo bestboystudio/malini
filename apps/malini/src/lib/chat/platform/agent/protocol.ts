@@ -504,7 +504,6 @@ export type BrowserRequestAction =
 	| { action: 'resize'; width: number; height?: number }
 	| { action: 'upload'; selector: string; paths: string[] }
 	| { action: 'dialog'; accept: boolean }
-	| { action: 'keep-secret'; selector: string; name: string }
 	| { action: 'close' };
 
 export type BridgeBrowserRequest = {
@@ -1325,11 +1324,6 @@ function decodeBrowserRequest(
 		}
 		case 'dialog':
 			return { ok: true, value: { ...base, action, accept: f.boolean('accept') } };
-		case 'keep-secret':
-			return {
-				ok: true,
-				value: { ...base, action, selector: f.string('selector'), name: f.string('name') },
-			};
 		case 'type':
 			return {
 				ok: true,

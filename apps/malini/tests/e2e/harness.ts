@@ -621,37 +621,6 @@ export async function listEvents(page: Page, sessionId: string): Promise<MaliniE
 	});
 }
 
-export async function browserAnswers(page: Page): Promise<string[]> {
-	const sessionId = currentSessionId(page);
-	if (sessionId === null) throw new Error('no chat is open');
-	return (await listEvents(page, sessionId)).flatMap(({ event }) => {
-		const summary = event.type === 'run.completed' ? event.summary : null;
-		return typeof summary === 'string' && summary.startsWith('browser:')
-			? [summary.slice('browser:'.length)]
-			: [];
-	});
-}
-
-export async function agentBrowserAnswer(
-	page: Page,
-	request: { readonly action: string } & Record<string, unknown>,
-): Promise<string> {
-	const before = (await browserAnswers(page)).length;
-	const encoded = Buffer.from(JSON.stringify(request)).toString('base64url');
-	await sendPrompt(page, `Browser ${request.action} BROWSER_REQUEST:${encoded}`);
-	let answer = '';
-	await expect
-		.poll(
-			async () => {
-				answer = (await browserAnswers(page))[before] ?? '';
-				return answer;
-			},
-			{ timeout: 20_000 },
-		)
-		.not.toBe('');
-	return answer;
-}
-
 export async function promptsOf(page: Page, sessionId: string): Promise<Record<string, unknown>[]> {
 	const events = await listEvents(page, sessionId);
 	return events.flatMap(({ event }) => (event['type'] === 'user.message' ? [event] : []));

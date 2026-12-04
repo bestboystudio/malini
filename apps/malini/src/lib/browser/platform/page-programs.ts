@@ -166,17 +166,6 @@ export const TYPE_PROGRAM = String.raw`(target, text, submit) => {
 	return { done: true };
 }`;
 
-export const READ_PROGRAM = String.raw`(target) => {
-	const find = ${FIND};
-	const found = find(target);
-	if (found.problem) return { problem: found.problem };
-	const element = found.element;
-	if (!element) return { problem: 'missing' };
-	const field = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
-	const text = (field ? element.value : (element.innerText ?? element.textContent ?? '')).trim();
-	return text ? { text } : { problem: 'empty' };
-}`;
-
 export const PRESENCE_PROGRAM = String.raw`(target, text) => {
 	const find = ${FIND};
 	const squash = (value) => (value ?? '').replace(/\s+/g, ' ').trim();

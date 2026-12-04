@@ -201,17 +201,6 @@ describe('malini MCP server', () => {
 							required: ['accept'],
 						},
 					},
-					{
-						name: 'browser_keep_secret',
-						inputSchema: {
-							type: 'object',
-							properties: {
-								selector: { type: 'string' },
-								name: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*$' },
-							},
-							required: ['selector', 'name'],
-						},
-					},
 					{ name: 'browser_close', inputSchema: { type: 'object', properties: {} } },
 					{ name: 'automations_list' },
 					{ name: 'automations_save' },
@@ -310,24 +299,6 @@ describe('malini MCP server', () => {
 			{ action: 'dialog', accept: true },
 		]);
 		expect(noFile).toMatchObject({ result: { isError: true } });
-	});
-
-	it('keeps a secret a page shows under a name, refusing a name a shell cannot read', async () => {
-		const { call, requests } = await connect(async () => ({ ok: true }));
-
-		await call('tools/call', {
-			name: 'browser_keep_secret',
-			arguments: { selector: '@e7', name: 'STRIPE_SECRET_KEY' },
-		});
-		const badName = await call('tools/call', {
-			name: 'browser_keep_secret',
-			arguments: { selector: '@e7', name: 'stripe-key' },
-		});
-
-		expect(requests).toEqual([
-			{ action: 'keep-secret', selector: '@e7', name: 'STRIPE_SECRET_KEY' },
-		]);
-		expect(badName).toMatchObject({ result: { isError: true } });
 	});
 
 	it('reads, inspects and drives the page with the defaults filled in', async () => {

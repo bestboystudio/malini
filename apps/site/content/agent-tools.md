@@ -26,30 +26,29 @@ The address field shows the page's host and path, and a click in it brings back 
 
 The browser is also where the agent runs its errands.
 An account to make, an API key to get, an OAuth app to register, a DNS record, a plan, an order: the agent opens the site and does it, in the profile that keeps your sign-ins, instead of handing you the steps.
-It stops for the one step only you can take, a password Malini does not hold, a one-time code, your personal details, a payment or a CAPTCHA, leaves the tab open on that field and names it in **Needs:**; your next message sends it on from there.
-A key the page shows goes into your keychain with `browser_keep_secret`, under a name the agent picks, and the value never passes through the agent, the chat or a file.
+It stops for the one step only you can take, a password Malini does not hold, a one-time code, your personal details, a payment, a CAPTCHA or a key to copy, leaves the tab open on it and names it in **Needs:**; your next message sends it on from there.
+A key the page shows stays yours to copy: the agent asks for it on a [secrets card](#secrets) with the tab open on the value, and never reads it into the chat or a file.
 
-| Tool                  | What it does                                                                                   |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| `browser_open`        | Opens a web page or a file from the worktree.                                                  |
-| `browser_snapshot`    | Reads the page and its iframes as text, with a ref such as `@e3` for each element it can use.  |
-| `browser_screenshot`  | Captures the view, the whole page, or one element.                                             |
-| `browser_click`       | Clicks an element with the mouse.                                                              |
-| `browser_hover`       | Moves the mouse over an element, for menus and tooltips.                                       |
-| `browser_type`        | Types into a field or picks an option, optionally pressing Enter.                              |
-| `browser_press`       | Presses a key or a shortcut, such as `Escape` or `Meta+a`, or holds a key down, as games need. |
-| `browser_scroll`      | Scrolls the page or the element under the mouse.                                               |
-| `browser_wait`        | Waits for text or an element to show or go, or for a number of seconds.                        |
-| `browser_evaluate`    | Runs JavaScript in the page and returns the result.                                            |
-| `browser_console`     | Reads what the page logged to its console since it loaded.                                     |
-| `browser_upload`      | Picks files from the worktree for a file field, or for the button that opens a file chooser.   |
-| `browser_dialog`      | Answers the alert or confirm dialog the page waits on: OK or Cancel.                           |
-| `browser_back`        | Goes back one page.                                                                            |
-| `browser_forward`     | Goes forward one page.                                                                         |
-| `browser_reload`      | Reloads the page.                                                                              |
-| `browser_resize`      | Sets the page's width, and its height while you do not see the tab.                            |
-| `browser_keep_secret` | Seals the text or value of an element into your keychain as a secret, under a name.            |
-| `browser_close`       | Closes the tab it opened, and its page.                                                        |
+| Tool                 | What it does                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `browser_open`       | Opens a web page or a file from the worktree.                                                  |
+| `browser_snapshot`   | Reads the page and its iframes as text, with a ref such as `@e3` for each element it can use.  |
+| `browser_screenshot` | Captures the view, the whole page, or one element.                                             |
+| `browser_click`      | Clicks an element with the mouse.                                                              |
+| `browser_hover`      | Moves the mouse over an element, for menus and tooltips.                                       |
+| `browser_type`       | Types into a field or picks an option, optionally pressing Enter.                              |
+| `browser_press`      | Presses a key or a shortcut, such as `Escape` or `Meta+a`, or holds a key down, as games need. |
+| `browser_scroll`     | Scrolls the page or the element under the mouse.                                               |
+| `browser_wait`       | Waits for text or an element to show or go, or for a number of seconds.                        |
+| `browser_evaluate`   | Runs JavaScript in the page and returns the result.                                            |
+| `browser_console`    | Reads what the page logged to its console since it loaded.                                     |
+| `browser_upload`     | Picks files from the worktree for a file field, or for the button that opens a file chooser.   |
+| `browser_dialog`     | Answers the alert or confirm dialog the page waits on: OK or Cancel.                           |
+| `browser_back`       | Goes back one page.                                                                            |
+| `browser_forward`    | Goes forward one page.                                                                         |
+| `browser_reload`     | Reloads the page.                                                                              |
+| `browser_resize`     | Sets the page's width, and its height while you do not see the tab.                            |
+| `browser_close`      | Closes the tab it opened, and its page.                                                        |
 
 Every tool works while you do not see the tab, look at another workstream, or keep Malini behind other windows.
 The agent names an element by a ref from its last `browser_snapshot` or by a CSS selector.
@@ -180,6 +179,7 @@ It never sees the value, and you never deal with a file or a path.
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `secrets_request` | Asks you for secrets by name, on a card in the chat, and says why. It returns to the agent at once. |
 
+- The agent gets you to the value first: it opens the site in [its browser](#browser), signed in as you, takes every step up to the page that makes or shows the key, and asks on the card with that tab open, so you copy and **Save**.
 - The card shows a password field for each name, over the composer, and takes the focus unless you are typing.
   Paste a value and **Save**.
   Paste `NAME=value` lines, from a `.env` file for example, anywhere in the chat, and they fill every field they name instead of landing in the composer.
@@ -194,17 +194,6 @@ It never sees the value, and you never deal with a file or a path.
   Values never show.
 - Commands get the secrets through Claude Code's shell prefix, after permissions are checked, so your **Always allow** rules and auto mode see each command as the agent wrote it.
 - Masking catches a value as it is, not an encoded one, so an agent that sets out to leak a secret can; what stops that is what it may run without asking.
-
-### A key the agent makes on a web site
-
-When the work needs an API key, a token or another secret a site hands out, the agent makes it in [Malini's browser](#browser), signed in as you, and saves it with `browser_keep_secret`.
-
-- The agent points the tool at the element that shows the value, or at the field that holds it, and gives it a name such as `STRIPE_SECRET_KEY`.
-- Malini reads the element, seals the value in your keychain for the chat's repository, and sets `$STRIPE_SECRET_KEY` in every command the agent runs there.
-  The value never passes through the agent's tools, the chat or a file.
-- A name already saved with another value gets a number, `STRIPE_SECRET_KEY_2`, and a value already saved keeps its name.
-- Tools, Secrets lists it like every other secret, with **Replace** and **Delete**.
-- A value the page still hides behind **Reveal** or a copy button is not on the page; the agent reveals it first, or asks you on a card when the site only copies it.
 
 ### A secret you paste in the composer
 

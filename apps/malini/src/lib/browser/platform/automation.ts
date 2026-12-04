@@ -19,7 +19,6 @@ import {
 	LOCATE_PROGRAM,
 	OWNER_PROGRAM,
 	PRESENCE_PROGRAM,
-	READ_PROGRAM,
 	SCROLL_POSITION_PROGRAM,
 	SERIALIZE_FUNCTION,
 	SNAPSHOT_PROGRAM,
@@ -419,19 +418,6 @@ export async function typeInto(
 		throw new BrowserError('action-refused', typeError(target, text, problem, answer));
 	}
 	await settleAfterAction(contents);
-}
-
-export async function readTarget(contents: PageContents, target: string): Promise<string> {
-	const found = await locate(contents, target, 'see');
-	const answer = await runInFrame(contents, found.frame, READ_PROGRAM, [found.target]);
-	const text = stringField(answer, 'text');
-	if (text !== undefined) return text;
-	throw new BrowserError(
-		'action-refused',
-		stringField(answer, 'problem') === 'empty'
-			? `\`${target}\` shows no text and holds no value. Reveal the value on the page first, or point at the element that shows it.`
-			: locateError(target, stringField(answer, 'problem') ?? '', answer),
-	);
 }
 
 export async function pressKey(

@@ -1,16 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { SavedSecret } from '../../src/contract/secrets';
 import {
-	agentBrowserAnswer,
 	captureFlow,
 	createSourceRepo,
 	currentSessionId,
-	expectAssistantReply,
 	expectCleanConsole,
 	invoke,
 	launchMalini,
@@ -269,92 +266,5 @@ test('a token pasted into the composer goes to the keychain, the agent gets its 
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
-	}
-});
-
-const PAGE_KEY = 'sk_live_e2e_kept_7c1d9a2b4e';
-const PAGE_HOOK = 'whsec_e2e_kept_3f8a1c5d';
-const KEYS_PAGE = `<!doctype html><title>API keys</title>
-<style>body{margin:0;padding:16px;font:16px sans-serif}</style>
-<p>Your new key: <code id="key">${PAGE_KEY}</code></p>
-<label>Webhook signing secret <input id="hook" value="${PAGE_HOOK}"></label>
-<p id="empty" style="min-height:24px"></p>`;
-
-test('a key a web page shows goes from the page into the keychain, and only its name reaches the agent, the chat and the bridge', async () => {
-	test.setTimeout(240_000);
-	const server = createServer((_request, response) => {
-		response.writeHead(200, { 'content-type': 'text/html' });
-		response.end(KEYS_PAGE);
-	});
-	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-	const address = server.address();
-	if (address === null || typeof address === 'string') throw new Error('the keys page has no port');
-	const app = await launchMalini();
-	try {
-		const { page } = app;
-		const source = await createSourceRepo(app.root);
-		const seeded = await seedWorkstream(page, source, 'e2e-keep-secret-ws', 'Keep workstream');
-		await openWorkstream(page, seeded.workstreamId);
-		await expect(page.getByTestId('chat-composer-input')).toBeVisible({ timeout: 20_000 });
-
-		await sendPrompt(page, `Open the keys BROWSER_OPEN:http://localhost:${address.port}/keys`);
-		await expect(
-			page
-				.getByRole('region', { name: 'Inspector' })
-				.getByRole('tab', { name: 'API keys', selected: true }),
-		).toBeVisible({ timeout: 20_000 });
-		await expectAssistantReply(page);
-
-		const kept = await agentBrowserAnswer(page, {
-			action: 'keep-secret',
-			selector: '#key',
-			name: 'STRIPE_KEY',
-		});
-		expect(kept).toMatch(
-			/^Saved \$STRIPE_KEY for \S+, read from `#key`\. Use \$STRIPE_KEY in commands; the value stays in the keychain\.$/u,
-		);
-		await page.mouse.move(0, 0);
-		await captureFlow(app, 'keep-secret-from-page');
-
-		const hook = await agentBrowserAnswer(page, {
-			action: 'keep-secret',
-			selector: '#hook',
-			name: 'WEBHOOK_SECRET',
-		});
-		expect(hook).toContain('Saved $WEBHOOK_SECRET for');
-		const again = await agentBrowserAnswer(page, {
-			action: 'keep-secret',
-			selector: '#key',
-			name: 'STRIPE_KEY_AGAIN',
-		});
-		expect(again).toContain('Already saved as $STRIPE_KEY for');
-		const empty = await agentBrowserAnswer(page, {
-			action: 'keep-secret',
-			selector: '#empty',
-			name: 'NOTHING',
-		});
-		expect(empty).toBe(
-			'`#empty` shows no text and holds no value. Reveal the value on the page first, or point at the element that shows it.',
-		);
-
-		const names = (await invoke<SavedSecret[]>(page, 'secrets.list', undefined))
-			.map(({ name }) => name)
-			.sort();
-		expect(names).toEqual(['STRIPE_KEY', 'WEBHOOK_SECRET']);
-		const outsideTheBrowserCache = (path: string): boolean => !path.startsWith('Partitions/');
-		expect(filesHolding(app.userDataDir, PAGE_KEY).filter(outsideTheBrowserCache)).toEqual([]);
-		await expect
-			.poll(() => secretsSeenByTheBridge(app), { timeout: 20_000 })
-			.toContain(`"STRIPE_KEY":"${PAGE_KEY}"`);
-		expect(secretsSeenByTheBridge(app)).toContain(`"WEBHOOK_SECRET":"${PAGE_HOOK}"`);
-		const sessionId = currentSessionId(page);
-		if (!sessionId) throw new Error('the chat has no session id');
-		const transcript = JSON.stringify(await listEvents(page, sessionId));
-		expect(transcript).not.toContain(PAGE_KEY);
-		expect(transcript).not.toContain(PAGE_HOOK);
-		expectCleanConsole(app);
-	} finally {
-		await app.close();
-		server.close();
 	}
 });

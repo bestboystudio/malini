@@ -54,13 +54,15 @@ describe('systemPromptAppend', () => {
 		expect(prompt).toContain(
 			'Hand over only the one step that is theirs and no tool of yours can do',
 		);
-		expect(prompt).toContain('goes to the keychain with `browser_keep_secret`');
+		expect(prompt).toContain('or the copy of a secret the page shows');
 		expect(prompt).toContain(
 			'fill every other field, leave that one to the user and name it in `Needs:`',
 		);
 		expect(prompt).toContain(
-			'Ask for it with `secrets_request` only when no page you can open shows it',
+			'take every step up to the page that makes or shows the value, and only then ask for it with `secrets_request`',
 		);
+		expect(prompt).toContain('with the tab open on the value so they only copy it into the card');
+		expect(prompt).not.toContain('browser_keep_secret');
 		expect(prompt).toContain('give it a `when` trigger written from `events_list`');
 		expect(prompt).toContain(
 			'run Open draft or Merge, whichever they asked for, with `automations_run` and its id in `workstream`',
@@ -96,6 +98,7 @@ describe('systemPromptAppend', () => {
 		expect(prompt).not.toContain('`keys`');
 		expect(prompt).toContain('is set in each command you run as `$NAME`');
 		expect(prompt).toContain('masks its value as `[secret]` in every output');
+		expect(prompt).toContain('ask for it with `secrets_request`');
 		expect(prompt).toContain('Never ask the user to paste a secret into the chat');
 		expect(prompt).toContain('one-line bullet that starts with `Next:`');
 		expect(prompt).toContain('one short action you settled yourself, naming what it changes');

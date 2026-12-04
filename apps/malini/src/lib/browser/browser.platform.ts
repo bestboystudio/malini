@@ -152,7 +152,6 @@ export interface BrowserPlatform {
 		paths: readonly string[],
 	): Promise<BrowserPageInfo>;
 	answerDialog(tab: BrowserTabArgs, accept: boolean): Promise<BrowserDialogAnswer>;
-	readText(tab: BrowserTabArgs, selector: string): Promise<string>;
 	close(tab: BrowserTabArgs): Promise<boolean>;
 	tabProcesses(): BrowserTabProcess[];
 }

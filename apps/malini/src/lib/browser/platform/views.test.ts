@@ -803,21 +803,6 @@ describe('BrowserViews', () => {
 		);
 	});
 
-	it('reads an element for the keychain, as its value or its text, and refuses an empty one', async () => {
-		const { browser, viewAt } = setup();
-		await expect(browser.readText(TAB, '#key')).rejects.toThrow(NOTHING_OPEN);
-		await browser.open(TAB, 'https://example.com');
-
-		const { scriptOutcomes } = viewAt(0).contents;
-		scriptOutcomes.push(LOCATED, LOCATED, { text: 'sk_live_1' });
-		await expect(browser.readText(TAB, '#key')).resolves.toBe('sk_live_1');
-		expect(viewAt(0).contents.scripts.at(-1)).toMatch(/\("#key"\)$/u);
-		scriptOutcomes.push(LOCATED, LOCATED, { problem: 'empty' });
-		await expect(browser.readText(TAB, '#key')).rejects.toThrow(
-			'`#key` shows no text and holds no value. Reveal the value on the page first',
-		);
-	});
-
 	it('saves screenshots into the worktree sandbox with a preview at the page size beside them', async () => {
 		const worktree = mkdtempSync(join(tmpdir(), 'malini-browser-shots-'));
 		roots.push(worktree);

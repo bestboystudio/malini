@@ -37,7 +37,6 @@ import {
 	pageLoaded,
 	pressKey,
 	readPage,
-	readTarget,
 	saveScreenshot,
 	scrollPage,
 	settleAfterAction,
@@ -420,10 +419,6 @@ export class BrowserViews<W extends HostWindow> implements BrowserPlatform {
 			await this.rendered(entry, () => uploadFiles(contents, selector, files));
 			return pageInfo(contents);
 		});
-	}
-
-	readText(tab: BrowserTabArgs, selector: string): Promise<string> {
-		return this.agentTurn(tab, keep, async () => readTarget(this.loaded(tab).contents, selector));
 	}
 
 	answerDialog(tab: BrowserTabArgs, accept: boolean): Promise<BrowserDialogAnswer> {

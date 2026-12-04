@@ -459,11 +459,6 @@ describe('browser requests', () => {
 			ok: true,
 			value: { ...frame, action: 'dialog', accept: false },
 		});
-		const kept = { action: 'keep-secret', selector: '@e7', name: 'STRIPE_SECRET_KEY' };
-		expect(decodeControlFrame({ ...frame, ...kept })).toEqual({
-			ok: true,
-			value: { ...frame, ...kept },
-		});
 	});
 
 	it('refuses a request it cannot route or act on', () => {
@@ -501,9 +496,6 @@ describe('browser requests', () => {
 			).toMatchObject({ ok: false });
 		}
 		expect(decodeControlFrame({ ...frame, action: 'dialog' })).toMatchObject({ ok: false });
-		expect(decodeControlFrame({ ...frame, action: 'keep-secret', selector: '@e7' })).toMatchObject({
-			ok: false,
-		});
 		expect(
 			decodeControlFrame({ ...frame, action: 'type', selector: '#q', text: 'x' }),
 		).toMatchObject({ ok: false });
