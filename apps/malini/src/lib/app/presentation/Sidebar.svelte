@@ -1707,8 +1707,8 @@
 {/snippet}
 
 {#snippet repositoryCard(repository: Repository, workstreamTotal: number)}
-	<div class="border-surface-50-border bg-surface-50 rounded-xl border-[0.5px] px-3 py-2.5">
-		<div class="flex min-w-0 items-center gap-2">
+	<div class="flex flex-col gap-1.5">
+		<div class="flex min-w-0 items-center gap-2 px-2 pt-1">
 			<RepositoryAvatar fullName={repository.fullName} size={20} />
 			<h3 class="text-fg-default min-w-0 flex-1 truncate text-sm font-medium">
 				{repository.fullName}
@@ -1717,9 +1717,8 @@
 				{workstreamCountLabel(workstreamTotal)}
 			</span>
 		</div>
-		<div class="border-surface-50-border mt-2.5 border-t-[0.5px]" aria-hidden="true"></div>
 		<div
-			class="-mx-3 -mb-2.5 max-h-[min(360px,50vh)] overflow-y-auto rounded-b-[11px] py-3 pr-3 pl-8"
+			class="border-surface-50-border bg-surface-50 max-h-[min(360px,50vh)] overflow-y-auto rounded-xl border-[0.5px] py-3 pr-3 pl-8"
 		>
 			<Scratchpad
 				repositoryFullName={repository.fullName}
