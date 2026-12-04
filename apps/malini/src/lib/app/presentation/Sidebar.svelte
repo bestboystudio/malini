@@ -1216,7 +1216,7 @@
 			openDelay={500}
 			triggerPress="dismiss"
 			triggerClass="w-full"
-			panelClass="w-96 rounded-xl border-[0.5px] border-surface-elevated-border bg-surface-elevated p-3"
+			panelClass="w-96 rounded-[18px] border-[0.5px] border-surface-elevated-border bg-surface-root p-1.5"
 			testId="sidebar-repository-card"
 		>
 			{#snippet trigger()}
@@ -1707,20 +1707,19 @@
 {/snippet}
 
 {#snippet repositoryCard(repository: Repository, workstreamTotal: number)}
-	<div class="flex flex-col gap-3">
-		<div class="flex min-w-0 items-center gap-2.5">
-			<RepositoryAvatar fullName={repository.fullName} size={36} />
-			<div class="flex min-w-0 flex-col">
-				<span class="text-fg-default truncate text-sm leading-5 font-medium">
-					{repository.fullName}
-				</span>
-				<span class="text-fg-tertiary text-xs leading-4">
-					{workstreamCountLabel(workstreamTotal)}
-				</span>
-			</div>
+	<div class="border-surface-50-border bg-surface-50 rounded-xl border-[0.5px] px-3 py-2.5">
+		<div class="flex min-w-0 items-center gap-2">
+			<RepositoryAvatar fullName={repository.fullName} size={20} />
+			<h3 class="text-fg-default min-w-0 flex-1 truncate text-sm font-medium">
+				{repository.fullName}
+			</h3>
+			<span class="text-fg-tertiary shrink-0 text-xs tabular-nums">
+				{workstreamCountLabel(workstreamTotal)}
+			</span>
 		</div>
+		<div class="border-surface-50-border mt-2.5 border-t-[0.5px]" aria-hidden="true"></div>
 		<div
-			class="border-surface-elevated-border -mx-3 -mb-3 max-h-[min(360px,50vh)] overflow-y-auto border-t py-3 pr-3 pl-8"
+			class="-mx-3 -mb-2.5 max-h-[min(360px,50vh)] overflow-y-auto rounded-b-[11px] py-3 pr-3 pl-8"
 		>
 			<Scratchpad
 				repositoryFullName={repository.fullName}
