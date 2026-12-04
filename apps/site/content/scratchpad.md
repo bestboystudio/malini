@@ -16,6 +16,8 @@ The scratchpad is a rich text editor that types like Markdown.
 
 - `#`, `##` and `###` start headings, `-` a bullet list, `1.` a numbered list, `>` a quote, and three backticks a code block.
 - `**bold**`, `*italic*`, `~~strike~~` and `` `code` `` mark words as you type them, and `---` draws a rule.
+- `/` at the start of a line opens a menu of blocks: a heading, a checklist or a code block.
+  Type to narrow it, and the arrow keys and Return pick one.
 - `[] ` at the start of a line makes a checkbox.
   Click the box to tick it, and click it again to undo it.
   A ticked line dims, and a thin line crosses its words.

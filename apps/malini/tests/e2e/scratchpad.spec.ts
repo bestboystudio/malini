@@ -95,6 +95,78 @@ test('a repository page is its scratchpad: checkbox lists tick and nest, every i
 	}
 });
 
+test('a slash at the start of a line opens a menu that inserts a heading, a checklist or a code block', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const alpha = await createSourceRepo(app.root, 'alpha');
+		await seedWorkstream(page, alpha, 'e2e-pad-slash', 'Alpha work');
+		await page.reload();
+
+		const sidebar = page.getByRole('navigation', { name: 'Connected repositories' });
+		await sidebar.getByRole('link', { name: 'Open alpha' }).click({ timeout: 20_000 });
+		const pad = page.getByRole('textbox', { name: 'Scratchpad for alpha' });
+		await expect(pad).toBeFocused({ timeout: 20_000 });
+		const menu = page.getByRole('listbox', { name: 'Insert a block' });
+		const options = menu.getByRole('option');
+
+		await page.keyboard.type('/');
+		await expect(options).toHaveCount(5);
+		await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+		await expect(pad).toHaveAttribute('aria-activedescendant', /heading-1$/u);
+		await page.keyboard.press('ArrowDown');
+		await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+		await page.keyboard.press('ArrowUp');
+		await page.keyboard.press('ArrowUp');
+		await expect(options.last()).toHaveAttribute('aria-selected', 'true');
+		await captureFlow(app, 'scratchpad-slash-menu');
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await expect(pad).toHaveText('/');
+		await expect(pad).toBeFocused();
+		await page.keyboard.press('Backspace');
+
+		await page.keyboard.type('/head');
+		await expect(options).toHaveCount(3);
+		await page.keyboard.type('ing 2');
+		await expect(options).toHaveCount(1);
+		await page.keyboard.press('Enter');
+		await expect(menu).toHaveCount(0);
+		await page.keyboard.type('Launch');
+		await expect(pad.getByRole('heading', { level: 2, name: 'Launch' })).toBeVisible();
+		await expect(pad).toHaveText('Launch');
+
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/todo');
+		await options.filter({ hasText: 'Checklist' }).click();
+		await page.keyboard.type('Ship it');
+		const boxes = pad.getByRole('checkbox');
+		await expect(boxes).toHaveCount(1);
+		await expect(pad.getByRole('listitem')).toContainText('Ship it');
+		await expect(pad).toBeFocused();
+
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/code');
+		await page.keyboard.press('Tab');
+		await page.keyboard.type('pnpm dist');
+		await expect(pad.getByRole('code')).toHaveText('pnpm dist');
+		await expect(boxes).toHaveCount(1);
+		await page.keyboard.type(' /');
+		await expect(menu).toHaveCount(0);
+
+		await page.reload();
+		await expect(pad.getByRole('heading', { level: 2, name: 'Launch' })).toBeVisible({
+			timeout: 20_000,
+		});
+		await expect(pad.getByRole('code')).toHaveText('pnpm dist /');
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
 test('removing the repository whose page is open goes back to the repository list', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();

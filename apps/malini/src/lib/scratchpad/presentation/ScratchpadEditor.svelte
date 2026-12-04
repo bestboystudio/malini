@@ -4,6 +4,8 @@
 	import { TextSelection } from '@tiptap/pm/state';
 	import type { EditorView } from '@tiptap/pm/view';
 	import { onDestroy, onMount, untrack } from 'svelte';
+	import { DropdownItem } from '$hyper-ui/components/dropdown';
+	import { DropdownLayer } from '$hyper-ui/components/dropdown-layer';
 	import { EnterShortcut } from '$hyper-ui/components/enter-shortcut';
 	import { IconButton } from '$hyper-ui/components/icon-button';
 	import { Tooltip } from '$hyper-ui/components/tooltip';
@@ -20,6 +22,13 @@
 		scratchpadNotes,
 		type ScratchpadNote,
 	} from './scratchpad-editor/scratchpad-notes';
+	import {
+		insertSlashBlock,
+		matchingBlocks,
+		slashRange,
+		type SlashBlock,
+		type SlashRange,
+	} from './scratchpad-editor/slash-menu';
 
 	interface Props {
 		content: string | null;
@@ -38,15 +47,25 @@
 	let { content, label, placeholder, onchange, onstart }: Props = $props();
 
 	const opened = readScratchpadDocument(untrack(() => content));
+	const uid = $props.id();
 
 	let surface: HTMLDivElement | null = $state(null);
 	let host: HTMLDivElement | null = $state(null);
 	let rows = $state.raw<readonly GutterRow[]>([]);
 	let hoveredPos = $state<number | null>(null);
 	let empty = $state(false);
+	let slash = $state.raw<SlashRange | null>(null);
+	let slashAnchor: HTMLSpanElement | null = $state(null);
+	let caretBox = $state({ top: 0, left: 0, height: 0 });
+	let activeBlock = $state(0);
+	let dismissedAt: number | null = null;
 	let editor: Editor | null = null;
 	let resizeObserver: ResizeObserver | null = null;
 	let shown = untrack(() => content);
+
+	const blocks = $derived(slash === null ? [] : matchingBlocks(slash.query));
+	const active = $derived(Math.min(activeBlock, Math.max(0, blocks.length - 1)));
+	const menuOpen = $derived(blocks.length > 0);
 
 	onMount(() => {
 		if (!host || opened.kind === 'unreadable') return;
@@ -64,7 +83,8 @@
 					'aria-placeholder': untrack(() => placeholder) ?? PLACEHOLDER,
 					'data-testid': 'scratchpad-editor',
 				},
-				handleKeyDown: (view, event) => isStartShortcut(event) && startAtCaret(view),
+				handleKeyDown: (view, event) =>
+					onSlashKey(event) || (isStartShortcut(event) && startAtCaret(view)),
 			},
 			onCreate: ({ editor: created }) => (empty = isBlankScratchpad(created.state.doc)),
 			onUpdate: ({ editor: updated }) => {
@@ -74,7 +94,9 @@
 			},
 			onTransaction: ({ transaction }) => {
 				if (transaction.docChanged) measure();
+				trackSlash();
 			},
+			onBlur: () => dismissSlash(),
 		});
 		resizeObserver = new ResizeObserver(measure);
 		resizeObserver.observe(editor.view.dom);
@@ -94,6 +116,14 @@
 			tr.setSelection(TextSelection.near(doc.resolve(Math.min(caret, doc.content.size)))),
 		);
 		empty = isBlankScratchpad(editor.state.doc);
+	});
+
+	$effect(() => {
+		const dom = editor?.view.dom;
+		const block = menuOpen ? blocks[active] : undefined;
+		if (!dom) return;
+		if (block) dom.setAttribute('aria-activedescendant', `${uid}-${block.id}`);
+		else dom.removeAttribute('aria-activedescendant');
 	});
 
 	onDestroy(() => {
@@ -135,6 +165,58 @@
 			!event.altKey &&
 			!event.isComposing
 		);
+	}
+
+	function trackSlash(): void {
+		if (!editor || !surface) return;
+		const range = slashRange(editor.state);
+		if (range === null) dismissedAt = null;
+		if (range === null || range.from === dismissedAt) {
+			slash = null;
+			return;
+		}
+		if (range.from !== slash?.from || range.query !== slash.query) activeBlock = 0;
+		const coords = editor.view.coordsAtPos(range.from);
+		const origin = surface.getBoundingClientRect();
+		caretBox = {
+			top: coords.top - origin.top,
+			left: coords.left - origin.left,
+			height: coords.bottom - coords.top,
+		};
+		slash = range;
+	}
+
+	function onSlashKey(event: KeyboardEvent): boolean {
+		if (!menuOpen || event.isComposing) return false;
+		if (event.key === 'ArrowDown') {
+			activeBlock = (active + 1) % blocks.length;
+			return true;
+		}
+		if (event.key === 'ArrowUp') {
+			activeBlock = (active + blocks.length - 1) % blocks.length;
+			return true;
+		}
+		if (event.key === 'Enter' || event.key === 'Tab') {
+			const block = blocks[active];
+			if (block) pickBlock(block);
+			return true;
+		}
+		if (event.key === 'Escape') {
+			dismissSlash();
+			return true;
+		}
+		return false;
+	}
+
+	function pickBlock(block: SlashBlock): void {
+		if (!editor || !slash) return;
+		insertSlashBlock(editor, slash, block);
+	}
+
+	function dismissSlash(): void {
+		if (slash === null) return;
+		dismissedAt = slash.from;
+		slash = null;
 	}
 
 	function measure(): void {
@@ -201,6 +283,53 @@
 		</p>
 	{/if}
 	<div bind:this={host} class="scratchpad-host"></div>
+	<span
+		bind:this={slashAnchor}
+		class="pointer-events-none absolute w-px"
+		style:top={`${caretBox.top}px`}
+		style:left={`${caretBox.left}px`}
+		style:height={`${caretBox.height}px`}
+		aria-hidden="true"
+	></span>
+	<DropdownLayer
+		open={menuOpen}
+		anchor={slashAnchor}
+		onclose={dismissSlash}
+		side="bottom"
+		align="start"
+		offset={6}
+		role={null}
+		keyboardNavigation={false}
+		closeOnEscape={false}
+		restoreFocusToAnchor={false}
+		backdrop={false}
+		panelClass="border-surface-elevated-border bg-surface-elevated w-56 rounded-xl border-[0.5px] p-1.5"
+		testId="scratchpad-slash-menu"
+		owner="scratchpad"
+	>
+		<div role="listbox" aria-label="Insert a block" class="space-y-0.5">
+			{#each blocks as block, index (block.id)}
+				<DropdownItem
+					id={`${uid}-${block.id}`}
+					role="option"
+					aria-selected={index === active}
+					selected={index === active}
+					focusOnHover={false}
+					highlightOnHover={false}
+					class="gap-2.5"
+					onmousedown={(event) => event.preventDefault()}
+					onpointermove={(event) => {
+						if (event.movementX !== 0 || event.movementY !== 0) activeBlock = index;
+					}}
+					onclick={() => pickBlock(block)}
+				>
+					<Icon name={block.icon} class="text-fg-tertiary shrink-0" size={15} />
+					<span class="min-w-0 flex-1 truncate">{block.label}</span>
+					<kbd class="text-2xs text-fg-tertiary font-mono">{block.shortcut}</kbd>
+				</DropdownItem>
+			{/each}
+		</div>
+	</DropdownLayer>
 	<div class="absolute inset-y-0 -left-9 w-9">
 		{#each rows as row (row.pos)}
 			{#if onstart && row.pos === hoveredPos && row.prompt.length > 0}
