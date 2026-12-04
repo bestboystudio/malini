@@ -112,22 +112,6 @@ import type {
 	UninstallExtensionArgs,
 } from './marketplace';
 import type {
-	AddInitiativeDependencyArgs,
-	CreateInitiativeArgs,
-	Initiative,
-	InitiativeIdArgs,
-	LinkInitiativeWorkstreamArgs,
-	MoveInitiativeArgs,
-	MoveInitiativeDependencyArgs,
-	PlanSync,
-	PlanSyncArgs,
-	SetPlanSyncArgs,
-	ShareRequest,
-	UpdateInitiativeArgs,
-	UpdateInitiativeDependencyArgs,
-} from './initiatives';
-import type {
-	PinPlanWidgetArgs,
 	PlaceWidgetArgs,
 	ResizeWidgetArgs,
 	ShareWidgetArgs,
@@ -136,7 +120,13 @@ import type {
 	WidgetBoard,
 	WidgetBoardArgs,
 } from './widgets';
-import type { SaveScratchpadArgs, ScratchpadArgs } from './scratchpad';
+import type {
+	SaveScratchpadArgs,
+	ScratchpadArgs,
+	ScratchpadShareRequest,
+	ScratchpadSync,
+	SetScratchpadSyncArgs,
+} from './scratchpad';
 import type {
 	BrainCapture,
 	BrainDocument,
@@ -733,30 +723,17 @@ export interface ContractCommands {
 	'skills.switch': { args: SwitchSkillArgs; result: SkillUsageReport };
 	'scratchpad.load': { args: ScratchpadArgs; result: string | null };
 	'scratchpad.save': { args: SaveScratchpadArgs; result: void };
-	'initiatives.list': { args: undefined; result: Initiative[] };
-	'initiatives.create': { args: CreateInitiativeArgs; result: Initiative[] };
-	'initiatives.update': { args: UpdateInitiativeArgs; result: Initiative[] };
-	'initiatives.delete': { args: InitiativeIdArgs; result: Initiative[] };
-	'initiatives.add-dependency': { args: AddInitiativeDependencyArgs; result: Initiative[] };
-	'initiatives.update-dependency': { args: UpdateInitiativeDependencyArgs; result: Initiative[] };
-	'initiatives.delete-dependency': { args: InitiativeIdArgs; result: Initiative[] };
-	'initiatives.link-workstream': { args: LinkInitiativeWorkstreamArgs; result: Initiative[] };
-	'initiatives.move': { args: MoveInitiativeArgs; result: Initiative[] };
-	'initiatives.move-dependency': { args: MoveInitiativeDependencyArgs; result: Initiative[] };
-	'initiatives.indent': { args: InitiativeIdArgs; result: Initiative[] };
-	'initiatives.outdent': { args: InitiativeIdArgs; result: Initiative[] };
-	'initiatives.sync-state': { args: PlanSyncArgs; result: PlanSync };
-	'initiatives.set-sync': { args: SetPlanSyncArgs; result: PlanSync };
-	'initiatives.sync': { args: PlanSyncArgs; result: Initiative[] };
-	'initiatives.share-requests': { args: undefined; result: ShareRequest[] };
-	'initiatives.dismiss-share-request': { args: PlanSyncArgs; result: void };
+	'scratchpad.sync-state': { args: ScratchpadArgs; result: ScratchpadSync };
+	'scratchpad.set-sync': { args: SetScratchpadSyncArgs; result: ScratchpadSync };
+	'scratchpad.sync': { args: ScratchpadArgs; result: string | null };
+	'scratchpad.share-requests': { args: undefined; result: ScratchpadShareRequest[] };
+	'scratchpad.dismiss-share-request': { args: ScratchpadArgs; result: void };
 	'widgets.board': { args: WidgetBoardArgs; result: WidgetBoard };
 	'widgets.place': { args: PlaceWidgetArgs; result: WidgetBoard };
 	'widgets.resize': { args: ResizeWidgetArgs; result: WidgetBoard };
 	'widgets.remove': { args: WidgetArgs; result: WidgetBoard };
 	'widgets.share': { args: ShareWidgetArgs; result: void };
 	'widgets.watch': { args: WatchWidgetsArgs; result: void };
-	'widgets.pin-plan': { args: PinPlanWidgetArgs; result: void };
 	'widgets.connect': { args: WidgetArgs; result: void };
 	'widgets.cancel-connect': { args: undefined; result: void };
 	'brain.status': { args: undefined; result: BrainStatus };
@@ -1111,30 +1088,17 @@ export const COMMAND_NAMES: readonly CommandName[] = [
 	'skills.switch',
 	'scratchpad.load',
 	'scratchpad.save',
-	'initiatives.list',
-	'initiatives.create',
-	'initiatives.update',
-	'initiatives.delete',
-	'initiatives.add-dependency',
-	'initiatives.update-dependency',
-	'initiatives.delete-dependency',
-	'initiatives.link-workstream',
-	'initiatives.move',
-	'initiatives.move-dependency',
-	'initiatives.indent',
-	'initiatives.outdent',
-	'initiatives.sync-state',
-	'initiatives.set-sync',
-	'initiatives.sync',
-	'initiatives.share-requests',
-	'initiatives.dismiss-share-request',
+	'scratchpad.sync-state',
+	'scratchpad.set-sync',
+	'scratchpad.sync',
+	'scratchpad.share-requests',
+	'scratchpad.dismiss-share-request',
 	'widgets.board',
 	'widgets.place',
 	'widgets.resize',
 	'widgets.remove',
 	'widgets.share',
 	'widgets.watch',
-	'widgets.pin-plan',
 	'widgets.connect',
 	'widgets.cancel-connect',
 	'brain.status',

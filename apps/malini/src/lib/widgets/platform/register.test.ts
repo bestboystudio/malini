@@ -426,12 +426,9 @@ describe('saving a widget', () => {
 
 		expect((await widgets.save(WORKSTREAM, input)).widget.id).toBe('deploy-runs-2');
 		await widgets.save(WORKSTREAM, { ...input, id: 'deploy-runs', title: 'Deploys' });
-		expect((await widgets.save(WORKSTREAM, { ...input, title: 'Plan' })).widget.id).toBe('plan-2');
 		expect(await order()).toEqual([
-			['plan-2', '2x1'],
 			['deploy-runs-2', '2x1'],
 			['deploy-runs', '2x1'],
-			['plan', '12x2'],
 		]);
 		expect((await board()).widgets.find(({ id }) => id === 'deploy-runs')?.title).toBe('Deploys');
 	});
@@ -672,9 +669,6 @@ describe('saving a widget', () => {
 		await expect(widgets.save(WORKSTREAM, { id: 'Bad', title: 'Bad', source })).rejects.toThrow(
 			'kebab-case',
 		);
-		await expect(widgets.save(WORKSTREAM, { id: 'plan', title: 'Mine', source })).rejects.toThrow(
-			'built-in',
-		);
 		await expect(widgets.save(WORKSTREAM, { source })).rejects.toThrow('title');
 		await expect(
 			widgets.save(WORKSTREAM, { title: 'Rooms', source, refresh: { on: ['deploys:done'] } }),
@@ -683,7 +677,6 @@ describe('saving a widget', () => {
 			widgets.save(WORKSTREAM, { id: 'deploy', title: 'Deploy', source }),
 		).rejects.toMatchObject({ kind: 'shared-widget' });
 		expect((await board()).widgets.map(({ id, origin }) => [id, origin])).toEqual([
-			['plan', 'plan'],
 			['deploy', 'shared'],
 		]);
 		await expect(connect('deploy')).rejects.toThrow('signs in nowhere');
@@ -723,13 +716,13 @@ describe('the board', () => {
 
 		expect(first.board).toBe(BOARD);
 		expect(first.me).toBe('szymeo');
-		expect(first.widgets.map(({ id }) => id)).toEqual(['plan', 'deploy', 'rooms']);
+		expect(first.widgets.map(({ id }) => id)).toEqual(['deploy', 'rooms']);
 		const source = {
 			kind: 'github',
 			path: 'repos/{owner}/{repo}/actions/runs?per_page=12',
 			select: '{value: 1}',
 		};
-		expect(first.widgets[1]).toEqual({
+		expect(first.widgets[0]).toEqual({
 			id: 'deploy',
 			title: 'Deploy',
 			icon: 'route',
@@ -741,43 +734,14 @@ describe('the board', () => {
 			fingerprint: createHash('sha256').update(canonicalJson(source)).digest('hex'),
 			origin: 'shared',
 		});
-		expect(first.widgets[2]).toMatchObject({
+		expect(first.widgets[1]).toMatchObject({
 			scope: 'own',
 			source: { kind: 'retired', line: 'Runs node rooms.mjs' },
 			refresh: { everySeconds: 300, on: [] },
 			origin: 'shared',
 		});
-		expect(first.placements).toEqual([{ widgetId: 'plan', span: { columns: 12, rows: 2 } }]);
+		expect(first.placements).toEqual([]);
 		expect(log).toHaveBeenCalledTimes(6);
-	});
-
-	it('starts a board once with the plan placed large, and keeps it off once removed', async () => {
-		expect(await order()).toEqual([['plan', '12x2']]);
-		await remove('plan');
-		expect(await order()).toEqual([]);
-		expect((await board()).widgets.map(({ id }) => id)).toEqual(['plan']);
-	});
-
-	it('pins the plan before the other widgets of a repository board, once', async () => {
-		const pin = (repositoryFullName: string) =>
-			context.commands.call('widgets.pin-plan', { repositoryFullName });
-		publish({ 'deploy.json': DEPLOY });
-		await remove('plan');
-		await place('deploy');
-		await pin(BOARD);
-		expect(await order()).toEqual([
-			['plan', '12x2'],
-			['deploy', '2x1'],
-		]);
-		await place('plan', 1);
-		await pin(BOARD);
-		expect(await order()).toEqual([
-			['deploy', '2x1'],
-			['plan', '12x2'],
-		]);
-		await expect(
-			call('widgets.pin-plan', { repositoryFullName: 'not a repository' }),
-		).resolves.toMatchObject({ ok: false, error: expect.stringContaining('repositoryFullName') });
 	});
 
 	it('places, moves and resizes widgets, and refuses bad arguments', async () => {
@@ -787,12 +751,10 @@ describe('the board', () => {
 		expect(await order()).toEqual([
 			['deploy', '2x1'],
 			['rooms', '2x1'],
-			['plan', '12x2'],
 		]);
-		await place('deploy', 2);
+		await place('deploy', 1);
 		expect(await order()).toEqual([
 			['rooms', '2x1'],
-			['plan', '12x2'],
 			['deploy', '2x1'],
 		]);
 		const resized = await context.commands.call('widgets.resize', {
@@ -849,12 +811,12 @@ describe('the board', () => {
 		await place('deploy');
 
 		const shared = await remove('deploy');
-		expect(shared.placements.map(({ widgetId }) => widgetId)).toEqual(['rooms', 'plan']);
-		expect(shared.widgets.map(({ id }) => id)).toEqual(['plan', 'deploy', 'rooms']);
+		expect(shared.placements.map(({ widgetId }) => widgetId)).toEqual(['rooms']);
+		expect(shared.widgets.map(({ id }) => id)).toEqual(['deploy', 'rooms']);
 
 		const mine = await remove('rooms');
-		expect(mine.placements.map(({ widgetId }) => widgetId)).toEqual(['plan']);
-		expect(mine.widgets.map(({ id }) => id)).toEqual(['plan', 'deploy']);
+		expect(mine.placements.map(({ widgetId }) => widgetId)).toEqual([]);
+		expect(mine.widgets.map(({ id }) => id)).toEqual(['deploy']);
 		expect(mine.readings.map(({ widgetId }) => widgetId)).toEqual([]);
 		expect(existsSync(home('rooms'))).toBe(false);
 	});
@@ -870,11 +832,8 @@ describe('the board', () => {
 		});
 
 		const adopted = await board();
-		expect(adopted.widgets.map(({ id, origin }) => [id, origin])).toEqual([
-			['plan', 'plan'],
-			['rooms', 'mine'],
-		]);
-		expect(adopted.placements.map(({ widgetId }) => widgetId)).toEqual(['plan', 'rooms']);
+		expect(adopted.widgets.map(({ id, origin }) => [id, origin])).toEqual([['rooms', 'mine']]);
+		expect(adopted.placements.map(({ widgetId }) => widgetId)).toEqual(['rooms']);
 		expect(existsSync(join(home('rooms'), '.malini/widgets/rooms.json'))).toBe(true);
 	});
 
@@ -907,11 +866,10 @@ describe('the board', () => {
 
 		const updated = await board();
 		expect(updated.widgets.map(({ id, title, origin }) => [id, title, origin])).toEqual([
-			['plan', 'Plan', 'plan'],
 			['deploy', 'Deploys', 'shared'],
 			['rooms', 'Rooms on main', 'shared'],
 		]);
-		expect(updated.placements.map(({ widgetId }) => widgetId)).toEqual(['deploy', 'rooms', 'plan']);
+		expect(updated.placements.map(({ widgetId }) => widgetId)).toEqual(['deploy', 'rooms']);
 		await vi.waitFor(
 			async () =>
 				expect(

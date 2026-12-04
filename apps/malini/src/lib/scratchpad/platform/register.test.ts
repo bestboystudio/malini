@@ -23,7 +23,9 @@ beforeEach(() => {
 		isDev: false,
 		appVersion: '0.0.0',
 	};
-	registerScratchpad(context);
+	registerScratchpad(context, {
+		gh: () => Promise.resolve({ code: 1, stdout: '', stderr: 'HTTP 404' }),
+	});
 });
 
 afterEach(() => context.db.close());

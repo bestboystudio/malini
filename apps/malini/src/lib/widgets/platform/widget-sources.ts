@@ -60,8 +60,6 @@ async function sourceOutput(
 			throw failed(
 				'Widgets read APIs now, not scripts or MCP tools. Ask the agent to move this one.',
 			);
-		case 'plan':
-			throw failed('Malini draws the plan itself.');
 	}
 }
 

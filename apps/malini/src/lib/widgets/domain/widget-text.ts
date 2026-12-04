@@ -38,8 +38,6 @@ export function sourceLine({ source }: WidgetDefinition): string {
 		}
 		case 'retired':
 			return source.line;
-		case 'plan':
-			return 'Your plan';
 	}
 }
 

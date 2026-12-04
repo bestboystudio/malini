@@ -10,8 +10,6 @@
 	import { browserTabActions, browserTabPanels } from '$lib/browser/browser.api';
 	import { reportCheckoutProblemCommand } from '$lib/app/application/commands/report-checkout-problem.command';
 	import { makeWidgetDefaultCommand } from '$lib/app/application/commands/make-widget-default.command';
-	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
-	import { workstreamStandingQuery } from '$lib/app/application/queries/workstream-standing.query.svelte';
 	import { addPagePickCommand } from '$lib/chat/application/commands/add-page-pick.command';
 	import { askAgentToFixCheckoutCommand } from '$lib/chat/application/commands/ask-agent-to-fix-checkout.command';
 	import { shipPromptCommand } from '$lib/chat/application/commands/ship-prompt.command';
@@ -26,7 +24,6 @@
 	import { extensionWorkstreamQuery } from '$lib/extensions/application/queries/extension-workstream.query.svelte';
 	import { inspectorPanelsQuery } from '$lib/extensions/application/queries/inspector-panels.query.svelte';
 	import { WorkstreamInspector } from '$lib/extensions/extensions.api';
-	import { PlanSyncSwitch, PlanWidget } from '$lib/initiatives/initiatives.api';
 	import { WorkstreamTopBarStatus } from '$lib/pull-requests/pull-requests.api';
 	import { WidgetBoard } from '$lib/widgets/widgets.api';
 	import {
@@ -56,7 +53,6 @@
 		workstreamsLoadedQuery,
 		worktreePendingQuery,
 	} from '$shared/repositories/repositories.api';
-	import { repositoryHref } from '$shared/router/routes-hrefs';
 	import { page } from '$shared/router/state';
 
 	const workstreamId = $derived(page.params.workstreamId ?? '');
@@ -206,28 +202,7 @@
 		onshare={remotePullRequestsSupported
 			? (widget, inNewChat) => makeWidgetDefaultCommand(workstreamId, widget, inNewChat)
 			: undefined}
-		plan={repositoryContext ? planHere : undefined}
-		planHeader={repositoryContext ? planSyncHere : undefined}
-		planHref={repositoryContext ? repositoryHref(repositoryContext.repo.id) : undefined}
 	/>
-{/snippet}
-
-{#snippet planSyncHere()}
-	{#if repositoryContext}
-		<PlanSyncSwitch repositoryFullName={repositoryContext.repo.fullName} withPeople={false} />
-	{/if}
-{/snippet}
-
-{#snippet planHere()}
-	{#if repositoryContext}
-		{@const repository = repositoryContext.repo}
-		<PlanWidget
-			{repository}
-			standingOf={workstreamStandingQuery.of}
-			onstart={(initiative, dependency) =>
-				startDependencyWorkstreamCommand(initiative, dependency, repository)}
-		/>
-	{/if}
 {/snippet}
 
 <WorkstreamPathContextMenu {workstreamId} />

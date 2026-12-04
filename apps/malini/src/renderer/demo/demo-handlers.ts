@@ -4,6 +4,7 @@ import type {
 	ProviderCapability,
 } from '$contract/agent';
 import type { ExtensionListing, InstalledExtension } from '$contract/marketplace';
+import type { ScratchpadSync } from '$contract/scratchpad';
 import type { VideoChapter } from '$contract/workstream-images';
 import type {
 	CheckoutHealth,
@@ -300,6 +301,19 @@ function pullRequestStatus(workstreamId: string): PullRequestStatusDto {
 	};
 }
 
+function scratchpadSync(repositoryFullName: string): ScratchpadSync {
+	return {
+		repositoryFullName,
+		enabled: false,
+		home: null,
+		syncedAt: null,
+		error: null,
+		people: [],
+		waitingFor: null,
+		requestedBy: [],
+	};
+}
+
 function totals(workstreamId: string): { additions: number; deletions: number; files: number } {
 	const files = workstreamOf(workstreamId)?.files ?? [];
 	return {
@@ -413,6 +427,12 @@ const demoHandlersFor = (emit: DemoEmit): DemoHandlers => ({
 	'repositories.workstream-diff': () => '',
 	'repositories.base-files': () => [],
 	'scratchpad.load': () => null,
+	'scratchpad.save': () => undefined,
+	'scratchpad.sync-state': ({ repositoryFullName }) => scratchpadSync(repositoryFullName),
+	'scratchpad.set-sync': ({ repositoryFullName }) => scratchpadSync(repositoryFullName),
+	'scratchpad.sync': () => null,
+	'scratchpad.share-requests': () => [],
+	'scratchpad.dismiss-share-request': () => undefined,
 	'chat.agent-capabilities': () => [CLAUDE],
 	'chat.session-changes': ({ workstreamId, sessionId: id }) => sessionChanges(workstreamId, id),
 	'chat.known-session-changes': ({ workstreamId, sessionId: id }) =>

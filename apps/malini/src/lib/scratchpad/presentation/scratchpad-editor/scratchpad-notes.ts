@@ -21,7 +21,7 @@ export function scratchpadNotes(doc: ProseMirrorNode): ScratchpadNote[] {
 export function noteAt($pos: ResolvedPos): ScratchpadNote | null {
 	const paragraph = paragraphDepth($pos);
 	if (paragraph === null) return sectionAt($pos);
-	const inListItem = $pos.node(paragraph - 1).type.name === 'listItem';
+	const inListItem = isListItem($pos.node(paragraph - 1));
 	const owner = inListItem ? paragraph - 1 : paragraph;
 	let cut = owner;
 	while (cut > 1 && $pos.node(cut - 1).childCount === 1) cut -= 1;
@@ -48,6 +48,10 @@ function sectionAt($pos: ResolvedPos): ScratchpadNote | null {
 	return { pos: from, from, to, prompt: lines.join('\n').trim() };
 }
 
+function isListItem(node: ProseMirrorNode): boolean {
+	return node.type.name === 'listItem' || node.type.name === 'taskItem';
+}
+
 function paragraphDepth($pos: ResolvedPos): number | null {
 	for (let depth = $pos.depth; depth > 0; depth -= 1) {
 		if ($pos.node(depth).type.name === 'paragraph') return depth;
@@ -60,11 +64,11 @@ function markdownLines(node: ProseMirrorNode): string[] {
 	const lines: string[] = [];
 	node.forEach((child, _offset, index) => {
 		const childLines = markdownLines(child);
-		if (child.type.name !== 'listItem') {
+		if (!isListItem(child)) {
 			lines.push(...childLines);
 			return;
 		}
-		const marker = listMarker(node, index);
+		const marker = listMarker(node, child, index);
 		childLines.forEach((line, at) =>
 			lines.push(at === 0 ? `${marker}${line}` : `${' '.repeat(marker.length)}${line}`),
 		);
@@ -72,7 +76,8 @@ function markdownLines(node: ProseMirrorNode): string[] {
 	return lines;
 }
 
-function listMarker(list: ProseMirrorNode, index: number): string {
+function listMarker(list: ProseMirrorNode, item: ProseMirrorNode, index: number): string {
+	if (item.type.name === 'taskItem') return item.attrs['checked'] === true ? '- [x] ' : '- [ ] ';
 	if (list.type.name !== 'orderedList') return '- ';
 	const start: unknown = list.attrs['start'];
 	return `${(typeof start === 'number' ? start : 1) + index}. `;

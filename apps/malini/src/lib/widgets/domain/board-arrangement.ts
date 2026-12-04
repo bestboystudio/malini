@@ -1,15 +1,9 @@
-import {
-	PLAN_WIDGET_SPAN,
-	WIDGET_DEFAULT_SPAN,
-	type WidgetBoard,
-	type WidgetSpan,
-} from '$contract/widgets';
+import { WIDGET_DEFAULT_SPAN, type WidgetBoard, type WidgetSpan } from '$contract/widgets';
 import { inserted } from './widget-grid';
 
 export function placedAt(board: WidgetBoard, widgetId: string, index: number): WidgetBoard {
 	const current = board.placements.find((placement) => placement.widgetId === widgetId);
-	const plan = board.widgets.some(({ id, origin }) => id === widgetId && origin === 'plan');
-	const span = current?.span ?? (plan ? PLAN_WIDGET_SPAN : WIDGET_DEFAULT_SPAN);
+	const span = current?.span ?? WIDGET_DEFAULT_SPAN;
 	const others = board.placements.filter((placement) => placement.widgetId !== widgetId);
 	return { ...board, placements: inserted(others, index, { widgetId, span }) };
 }

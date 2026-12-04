@@ -22,6 +22,8 @@
 	type Align = 'start' | 'center' | 'end';
 	type TriggerPress = 'pin' | 'dismiss' | 'ignore';
 
+	const EDITABLE = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+
 	interface Props {
 		trigger: Snippet<[{ open: boolean }]>;
 		content: Snippet;
@@ -150,7 +152,28 @@
 	function onDocumentPointerDown(event: PointerEvent): void {
 		if (!open || !(event.target instanceof Node)) return;
 		if (triggerEl.contains(event.target) || cardEl?.contains(event.target)) return;
+		if (holdsFocus() && onAnotherOverlay(event.target)) return;
 		if (pinned) event.preventDefault();
+		pinned = false;
+		setOpen(false);
+	}
+
+	function holdsFocus(): boolean {
+		return cardEl?.contains(document.activeElement) ?? false;
+	}
+
+	function onAnotherOverlay(target: Node): boolean {
+		const layer = target instanceof Element ? target.closest('[data-overlay-layer]') : null;
+		return layer !== null && cardEl !== null && !layer.contains(cardEl);
+	}
+
+	function onCardFocusIn(event: FocusEvent): void {
+		if (event.target instanceof Element && event.target.matches(EDITABLE)) pinned = true;
+	}
+
+	function onCardFocusOut(event: FocusEvent): void {
+		const next = event.relatedTarget;
+		if (!(next instanceof Node) || cardEl?.contains(next) || triggerEl.contains(next)) return;
 		pinned = false;
 		setOpen(false);
 	}
@@ -165,7 +188,10 @@
 		if (event.key !== 'Escape' || !open) return;
 		pinned = false;
 		hoverSuppressed = true;
-		returnFocus(triggerEl.querySelector<HTMLElement>('button,[href],[tabindex]'));
+		returnFocus(
+			triggerEl.querySelector<HTMLElement>('[data-hovercard-focus]') ??
+				triggerEl.querySelector<HTMLElement>('button,[href],[tabindex]'),
+		);
 		setOpen(false);
 	}
 
@@ -188,6 +214,7 @@
 	}
 
 	function dismissForExclusiveOverlay(): void {
+		if (holdsFocus()) return;
 		clearTimers();
 		pinned = false;
 		setOpen(false, true);
@@ -321,6 +348,8 @@
 			out:menuClose|global={{ side: activeSide, align, skip: instant }}
 			onmouseenter={() => requestOpen(true)}
 			onmouseleave={() => requestClose()}
+			onfocusin={onCardFocusIn}
+			onfocusout={onCardFocusOut}
 		>
 			{@render content()}
 		</div>

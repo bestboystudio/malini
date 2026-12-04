@@ -1,6 +1,5 @@
 import { startedProgressQuery } from '$lib/app/application/queries/started-progress.query.svelte';
 import { standingLabel, type ProgressDot } from '$lib/app/domain/started-progress';
-import type { StandingOf } from '$lib/initiatives/application/queries/initiatives.query.svelte';
 import {
 	pullRequestBadgesQuery,
 	type PullRequestPhase,
@@ -69,19 +68,6 @@ class WorkstreamStandingQuery {
 			};
 		},
 	);
-
-	public readonly of: StandingOf = $derived((workstreamId: string) => {
-		const line = this.line(workstreamId);
-		if (!line) return null;
-		return {
-			dot: line.dot === 'blocked' ? 'needs' : line.dot,
-			label: line.label,
-			name: line.name,
-			repositoryFullName: line.repositoryFullName,
-			pullRequestNumber: line.pullRequest?.number ?? null,
-			open: line.open,
-		};
-	});
 }
 
 const workstreamStandingQuery = new WorkstreamStandingQuery();

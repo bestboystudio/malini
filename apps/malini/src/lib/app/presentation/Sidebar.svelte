@@ -57,7 +57,8 @@
 	import { workstreamChatSummaryQuery } from '$lib/chat/application/queries/workstream-chat-summary.query.svelte';
 	import { DropdownItem } from '$hyper-ui/components/dropdown';
 	import SidebarFocusStrip, { type FocusChoice } from './SidebarFocusStrip.svelte';
-	import { ScratchpadIdeasCount, ScratchpadIdeasPreview } from '$lib/scratchpad/scratchpad.api';
+	import { Scratchpad } from '$lib/scratchpad/scratchpad.api';
+	import { startWorkstreamFromNoteCommand } from '$lib/app/application/commands/start-workstream-from-note.command';
 	import {
 		archivedWorkstreamsQuery,
 		provisioningRecordQuery,
@@ -1215,7 +1216,7 @@
 			openDelay={500}
 			triggerPress="dismiss"
 			triggerClass="w-full"
-			panelClass="w-80 rounded-xl border-[0.5px] border-surface-elevated-border bg-surface-elevated p-3"
+			panelClass="w-96 rounded-[18px] border-[0.5px] border-surface-elevated-border bg-surface-root p-1.5"
 			testId="sidebar-repository-card"
 		>
 			{#snippet trigger()}
@@ -1272,8 +1273,9 @@
 					<a
 						href={repositoryHref(row.repo.id)}
 						data-navigation-path-id="expected-path:workstream-sidebar.repository"
+						data-hovercard-focus
 						aria-label={`Open ${row.repo.fullName}`}
-						aria-describedby={`repository-saved-${collapseId} repository-notes-${collapseId}`}
+						aria-describedby={`repository-saved-${collapseId}`}
 						aria-current={row.repo.id === openRepositoryId ? 'page' : undefined}
 						class="hover:text-fg-default focus-visible:text-fg-default min-w-0 flex-1 outline-none before:absolute before:inset-0 before:content-['']"
 						aria-keyshortcuts={moveShortcuts('Shift+F10')}
@@ -1312,11 +1314,6 @@
 							{workstreamCount(savedForLater)} saved for later
 						</span>
 					{/if}
-					<ScratchpadIdeasCount
-						repositoryFullName={row.repo.fullName}
-						descriptionId={`repository-notes-${collapseId}`}
-						class="shrink-0"
-					/>
 					{@render newWorkstreamButton(row.repo, '')}
 				</div>
 			{/snippet}
@@ -1710,20 +1707,24 @@
 {/snippet}
 
 {#snippet repositoryCard(repository: Repository, workstreamTotal: number)}
-	<div class="flex flex-col gap-3">
-		<div class="flex min-w-0 items-center gap-2.5">
-			<RepositoryAvatar fullName={repository.fullName} size={36} />
-			<div class="flex min-w-0 flex-col">
-				<span class="text-fg-default truncate text-sm leading-5 font-medium">
-					{repository.fullName}
-				</span>
-				<span class="text-fg-tertiary text-xs leading-4">
-					{workstreamCountLabel(workstreamTotal)}
-				</span>
-			</div>
+	<div class="flex flex-col gap-1.5">
+		<div class="flex min-w-0 items-center gap-2 px-2 py-1">
+			<RepositoryAvatar fullName={repository.fullName} size={20} />
+			<h3 class="text-fg-default min-w-0 flex-1 truncate text-sm font-medium">
+				{repository.fullName}
+			</h3>
+			<span class="text-fg-tertiary shrink-0 text-xs tabular-nums">
+				{workstreamCountLabel(workstreamTotal)}
+			</span>
 		</div>
-		<div class="border-surface-elevated-border border-t pt-3">
-			<ScratchpadIdeasPreview repositoryFullName={repository.fullName} />
+		<div
+			class="border-surface-50-border bg-surface-50 max-h-[min(360px,50vh)] overflow-y-auto rounded-xl border-[0.5px] py-3 pr-3 pl-8"
+		>
+			<Scratchpad
+				repositoryFullName={repository.fullName}
+				compact
+				onstartworkstream={(start) => startWorkstreamFromNoteCommand(repository, start)}
+			/>
 		</div>
 	</div>
 {/snippet}

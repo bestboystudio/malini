@@ -53,15 +53,14 @@ describe('sourceLine', () => {
 		);
 		expect(sourceLine(widget(POSTHOG))).toBe('POST us.posthog.com/api/projects/1/query/');
 		expect(sourceLine(widget({ kind: 'retired', line: 'Runs pnpm test' }))).toBe('Runs pnpm test');
-		expect(sourceLine(widget({ kind: 'plan' }))).toBe('Your plan');
 	});
 });
 
 describe('tile text', () => {
 	it('names the tile with the cells it shows', () => {
-		expect(tileName(widget({ kind: 'plan' }), { columns: 12, rows: 2 }, 4)).toBe('CI, 4 by 2');
-		expect(tileName(widget({ kind: 'plan' }), { columns: 3, rows: 2 }, 4)).toBe('CI, 3 by 2');
-		expect(tileName(widget({ kind: 'plan' }), { columns: 3, rows: 3 }, 2)).toBe('CI, 2 by 3');
+		expect(tileName(widget(POSTHOG), { columns: 12, rows: 2 }, 4)).toBe('CI, 4 by 2');
+		expect(tileName(widget(POSTHOG), { columns: 3, rows: 2 }, 4)).toBe('CI, 3 by 2');
+		expect(tileName(widget(POSTHOG), { columns: 3, rows: 3 }, 2)).toBe('CI, 2 by 3');
 	});
 
 	it('formats numbers and keeps text', () => {

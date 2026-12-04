@@ -20,7 +20,11 @@ import type {
 	TimeReachedEvent,
 } from './automations';
 import type { McpServerListing, McpServerReport } from './mcp-servers';
-import type { PlanSyncedEvent, ShareAcceptedEvent, ShareRequest } from './initiatives';
+import type {
+	ScratchpadShareAcceptedEvent,
+	ScratchpadShareRequest,
+	ScratchpadSyncedEvent,
+} from './scratchpad';
 import type { WidgetBoardChangedEvent, WidgetReading } from './widgets';
 import type {
 	PullRequestChangedEvent,
@@ -304,9 +308,9 @@ export interface ContractEvents {
 	'extensions:published': ExtensionPublishedEvent;
 	'widgets:board-changed': WidgetBoardChangedEvent;
 	'widgets:reading-changed': WidgetReading;
-	'initiatives:synced': PlanSyncedEvent;
-	'initiatives:share-requested': ShareRequest;
-	'initiatives:share-accepted': ShareAcceptedEvent;
+	'scratchpad:synced': ScratchpadSyncedEvent;
+	'scratchpad:share-requested': ScratchpadShareRequest;
+	'scratchpad:share-accepted': ScratchpadShareAcceptedEvent;
 }
 
 export type EventChannel = keyof ContractEvents;
@@ -382,9 +386,9 @@ const EVENT_CHANNEL_INDEX: Readonly<Record<EventChannel, null>> = {
 	'extensions:published': null,
 	'widgets:board-changed': null,
 	'widgets:reading-changed': null,
-	'initiatives:synced': null,
-	'initiatives:share-requested': null,
-	'initiatives:share-accepted': null,
+	'scratchpad:synced': null,
+	'scratchpad:share-requested': null,
+	'scratchpad:share-accepted': null,
 };
 
 export function isEventChannel(value: string): value is EventChannel {

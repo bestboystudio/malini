@@ -829,30 +829,31 @@ export const CONTRACT_REFERENCE: ContractReference = {
 				"const WIDGET_STATES = ['success', 'failure', 'running', 'idle'] as const;\n\ntype WidgetState = (typeof WIDGET_STATES)[number];\n\ntype WidgetRow = Readonly<{\n\tlabel: string;\n\tvalue: number | string | null;\n\tmax: number | null;\n\tdetail: string | null;\n\tstate: WidgetState | null;\n\turl: string | null;\n}>;\n\nconst WIDGET_CHART_KINDS = ['line', 'bar'] as const;\n\ntype WidgetChartKind = (typeof WIDGET_CHART_KINDS)[number];\n\ntype WidgetChartSeries = Readonly<{\n\tlabel: string | null;\n\tvalues: readonly (number | null)[];\n}>;\n\ntype WidgetChart = Readonly<{\n\tkind: WidgetChartKind;\n\tlabels: readonly string[];\n\tseries: readonly WidgetChartSeries[];\n}>;\n\ntype WidgetData = Readonly<{\n\tvalue: number | string | null;\n\tunit: string | null;\n\tcaption: string | null;\n\tdelta: string | null;\n\tpercent: number | null;\n\tstate: WidgetState | null;\n\thistory: readonly WidgetState[];\n\trows: readonly WidgetRow[];\n\tchart: WidgetChart | null;\n\turl: string | null;\n}>;\n\ntype WidgetNeed = Readonly<{ connect: string }>;\n\ntype WidgetReading = Readonly<{\n\tboard: string;\n\twidgetId: string;\n\tfingerprint: string;\n\tdata: WidgetData | null;\n\treadAt: string | null;\n\terror: string | null;\n\tneed: WidgetNeed | null;\n\tattemptedAt: string | null;\n\treading: boolean;\n}>;",
 		},
 		{
-			channel: 'initiatives:synced',
+			channel: 'scratchpad:synced',
 			description:
-				"Fires when a repository's shared plan syncs with its private plan repository and someone else changed it there, with the repository and each change: who made it, what kind and the title it touched.",
-			facts: ['repositoryFullName', 'changes'],
-			payloadType: 'PlanSyncedEvent',
-			payload:
-				"const PLAN_REMOTE_CHANGE_KINDS = [\n\t'added',\n\t'renamed',\n\t'closed',\n\t'reopened',\n\t'dated',\n\t'removed',\n] as const;\n\ntype PlanRemoteChangeKind = (typeof PLAN_REMOTE_CHANGE_KINDS)[number];\n\ntype PlanRemoteChange = Readonly<{\n\tactor: string | null;\n\tkind: PlanRemoteChangeKind;\n\ttitle: string;\n}>;\n\ntype PlanSyncedEvent = Readonly<{\n\trepositoryFullName: string;\n\tchanges: readonly PlanRemoteChange[];\n}>;",
-		},
-		{
-			channel: 'initiatives:share-requested',
-			description:
-				'Fires when someone asks to share the plan of a repository you own, with the repository and the GitHub login of each person who asks.',
+				"Fires when a repository's shared scratchpad syncs with its private plan repository and the notes on this Mac changed, with the repository and the GitHub login of each teammate who edited them there.",
 			facts: ['repositoryFullName', 'people'],
-			payloadType: 'ShareRequest',
+			payloadType: 'ScratchpadSyncedEvent',
 			payload:
-				'type ShareRequest = Readonly<{ repositoryFullName: string; people: readonly string[] }>;',
+				'type ScratchpadSyncedEvent = Readonly<{\n\trepositoryFullName: string;\n\tpeople: readonly string[];\n}>;',
 		},
 		{
-			channel: 'initiatives:share-accepted',
+			channel: 'scratchpad:share-requested',
 			description:
-				"Fires when the owner you asked shares a repository's plan and Malini joins its private plan repository, with the repository and the owner's GitHub login.",
+				'Fires when someone asks to share the scratchpad of a repository you own, with the repository and the GitHub login of each person who asks.',
+			facts: ['repositoryFullName', 'people'],
+			payloadType: 'ScratchpadShareRequest',
+			payload:
+				'type ScratchpadShareRequest = Readonly<{\n\trepositoryFullName: string;\n\tpeople: readonly string[];\n}>;',
+		},
+		{
+			channel: 'scratchpad:share-accepted',
+			description:
+				"Fires when the owner you asked shares a repository's scratchpad and Malini joins its private plan repository, with the repository and the owner's GitHub login.",
 			facts: ['repositoryFullName', 'owner'],
-			payloadType: 'ShareAcceptedEvent',
-			payload: 'type ShareAcceptedEvent = Readonly<{ repositoryFullName: string; owner: string }>;',
+			payloadType: 'ScratchpadShareAcceptedEvent',
+			payload:
+				'type ScratchpadShareAcceptedEvent = Readonly<{ repositoryFullName: string; owner: string }>;',
 		},
 	],
 };
