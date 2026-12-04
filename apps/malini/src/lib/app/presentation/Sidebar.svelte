@@ -1708,7 +1708,7 @@
 
 {#snippet repositoryCard(repository: Repository, workstreamTotal: number)}
 	<div class="flex flex-col gap-1.5">
-		<div class="flex min-w-0 items-center gap-2 px-2 pt-1">
+		<div class="flex min-w-0 items-center gap-2 px-2 py-1">
 			<RepositoryAvatar fullName={repository.fullName} size={20} />
 			<h3 class="text-fg-default min-w-0 flex-1 truncate text-sm font-medium">
 				{repository.fullName}
