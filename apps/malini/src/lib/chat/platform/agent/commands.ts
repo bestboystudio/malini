@@ -92,7 +92,7 @@ import { leavesTheSandbox } from '$lib/chat/domain/approval-request';
 import { userPromptText } from '../fork-transcript';
 import {
 	DEFAULT_VARIANT_COUNT,
-	DEFAULT_WEB_ERRANDS,
+	DEFAULT_BROWSER_AUTOPILOT,
 	agentRunProfileOf,
 	isAgentApprovalScope,
 } from '$contract/agent';
@@ -123,7 +123,7 @@ import type {
 	AgentBoundary,
 	AgentElementReference,
 	AgentLineage,
-	WebErrands,
+	BrowserAutopilot,
 } from '$contract/agent';
 import type { AutomationBoundary } from '$contract/automations';
 import type { WorkstreamReport } from '$contract/deliveries';
@@ -192,7 +192,7 @@ export interface TurnSettings {
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
 	readonly variants: number;
-	readonly webErrands: WebErrands;
+	readonly browserAutopilot: BrowserAutopilot;
 }
 
 export interface SendPromptHooks {
@@ -909,12 +909,12 @@ async function sendAgentPromptLeased(
 	]);
 	const sandboxGrants = sandboxGrantsFor(db, workstreamId, sessionId);
 	const outsideAllowed = outsideAllowedFor(db, workstreamId, sessionId);
-	const { compactWindow, steReplies, compactOutput, variants, webErrands } = settings ?? {
+	const { compactWindow, steReplies, compactOutput, variants, browserAutopilot } = settings ?? {
 		compactWindow: null,
 		steReplies: false,
 		compactOutput: true,
 		variants: DEFAULT_VARIANT_COUNT,
-		webErrands: DEFAULT_WEB_ERRANDS,
+		browserAutopilot: DEFAULT_BROWSER_AUTOPILOT,
 	};
 	const command: BridgeCommand = {
 		cmd: 'send_prompt',
@@ -938,7 +938,7 @@ async function sendAgentPromptLeased(
 		...(outsideAllowed ? { outsideAllowed } : {}),
 		...(compactOutput ? {} : { compactOutput }),
 		variants,
-		webErrands,
+		browserAutopilot,
 	};
 	if (leases.takeDispatchCancel(sessionId, runId)) {
 		handleSendPromptHandoffFailure(db, sessionId, runId, CANCELLED_BEFORE_START, emit);

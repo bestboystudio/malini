@@ -288,9 +288,9 @@ export function platformTools(request: PlatformToolRequester, addMcpServer: McpS
 		),
 		tool(
 			'settings_set',
-			"Keep what the user just answered about one Malini setting. `web-errands` is who runs errands on web sites, such as making an account or getting an API key, in Malini's browser: `always` you do, `ask` you ask first each time, `never` the user does. Call it only with the answer the user gave in an AskUserQuestion, never on your own, and go on with the errand or without it in the same turn. Settings → Agents shows the new value, where the user changes it. It needs no approval. Returns the setting and its value as JSON.",
+			"Keep what the user just answered about one Malini setting. `browser-autopilot` is who runs errands on web sites, such as making an account or getting an API key, in Malini's browser: `always` you do, `ask` you ask first each time, `never` the user does. Call it only with the answer the user gave in an AskUserQuestion, never on your own, and go on with the errand or without it in the same turn. Settings → Agents shows the new value, where the user changes it. It needs no approval. Returns the setting and its value as JSON.",
 			{
-				setting: z.enum(['web-errands']).describe('The setting: web-errands'),
+				setting: z.enum(['browser-autopilot']).describe('The setting: browser-autopilot'),
 				value: z
 					.enum(['always', 'ask', 'never'])
 					.describe('What the user picked: always, ask or never'),

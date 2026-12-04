@@ -9,7 +9,7 @@ import type {
 	PlatformRequest,
 	PlatformResult,
 	Secrets,
-	WebErrands,
+	BrowserAutopilot,
 } from '../protocol.js';
 import type { ProviderApprovalReply, ProviderQuestionReply } from '../interaction-types.js';
 
@@ -51,7 +51,7 @@ export interface ProviderHandle {
 		outsideAllowed?: boolean,
 		compactOutput?: boolean,
 		variants?: number,
-		webErrands?: WebErrands,
+		browserAutopilot?: BrowserAutopilot,
 	): Promise<void>;
 	cancel(runId: string): Promise<void>;
 	respondToApproval?(reply: ProviderApprovalReply): Promise<void>;

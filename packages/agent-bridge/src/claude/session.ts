@@ -28,7 +28,7 @@ import type {
 	PlatformResult,
 	PlatformToolCall,
 	Secrets,
-	WebErrands,
+	BrowserAutopilot,
 } from '../protocol.js';
 import { ProviderInteractionBroker } from '../provider-interactions.js';
 import type { ProviderContext, ProviderEventListener, ProviderHandle } from '../providers/types.js';
@@ -42,7 +42,7 @@ import {
 	type ConfigSnapshot,
 } from './config-snapshot.js';
 import { CLAUDE_LOGIN_COMMAND } from './installation.js';
-import { DEFAULT_VARIANTS, DEFAULT_WEB_ERRANDS, systemPromptAppend } from './instructions.js';
+import { DEFAULT_VARIANTS, DEFAULT_BROWSER_AUTOPILOT, systemPromptAppend } from './instructions.js';
 import { claudeReplyChecker, mayAskUser, sentBack, type ReplyChecker } from './reply-check.js';
 import {
 	AUTHORIZATION_WINDOW_MS,
@@ -207,7 +207,7 @@ interface RunSettings {
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
 	readonly variants: number;
-	readonly webErrands: WebErrands;
+	readonly browserAutopilot: BrowserAutopilot;
 }
 
 interface ActiveRun {
@@ -224,7 +224,7 @@ interface ActiveRun {
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
 	readonly variants: number;
-	readonly webErrands: WebErrands;
+	readonly browserAutopilot: BrowserAutopilot;
 	results: SDKResultMessage[];
 	costBefore: number;
 	readonly query: ClaudeQuery;
@@ -331,7 +331,7 @@ export class ClaudeSession implements ProviderHandle {
 		outsideAllowed = false,
 		compactOutput = true,
 		variants = DEFAULT_VARIANTS,
-		webErrands: WebErrands = DEFAULT_WEB_ERRANDS,
+		browserAutopilot: BrowserAutopilot = DEFAULT_BROWSER_AUTOPILOT,
 	): Promise<void> {
 		this.#grants = sandboxGrants;
 		this.#outsideAllowed = outsideAllowed;
@@ -348,7 +348,7 @@ export class ClaudeSession implements ProviderHandle {
 			steReplies,
 			compactOutput,
 			variants,
-			webErrands,
+			browserAutopilot,
 		};
 		const active = this.#active;
 		if (active && !active.idleTimeout) {
@@ -441,7 +441,7 @@ export class ClaudeSession implements ProviderHandle {
 			steReplies: run.steReplies,
 			compactOutput: run.compactOutput,
 			variants: run.variants,
-			webErrands: run.webErrands,
+			browserAutopilot: run.browserAutopilot,
 			results: [],
 			costBefore: 0,
 			query,
@@ -889,7 +889,7 @@ export class ClaudeSession implements ProviderHandle {
 			steReplies,
 			compactOutput,
 			variants,
-			webErrands,
+			browserAutopilot,
 		}: RunSettings,
 		resumeAt: string | undefined,
 		abort: AbortController,
@@ -930,7 +930,7 @@ export class ClaudeSession implements ProviderHandle {
 					compactOutput,
 					this.#places !== null,
 					variants,
-					webErrands,
+					browserAutopilot,
 				),
 			},
 			includePartialMessages: true,
@@ -1629,7 +1629,7 @@ function canContinue(
 		steReplies,
 		compactOutput,
 		variants,
-		webErrands,
+		browserAutopilot,
 	}: RunSettings,
 	rewound: boolean,
 	freshConversation: boolean | undefined,
@@ -1645,7 +1645,7 @@ function canContinue(
 		steReplies === active.steReplies &&
 		compactOutput === active.compactOutput &&
 		variants === active.variants &&
-		webErrands === active.webErrands &&
+		browserAutopilot === active.browserAutopilot &&
 		skills?.join('\n') === active.skills?.join('\n') &&
 		JSON.stringify(lineage ?? null) === JSON.stringify(active.lineage ?? null) &&
 		JSON.stringify(plugins) === JSON.stringify(active.plugins) &&

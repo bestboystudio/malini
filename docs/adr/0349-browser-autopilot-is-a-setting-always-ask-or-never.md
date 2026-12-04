@@ -1,4 +1,4 @@
-# 0349 - Web errands are a setting: always, ask or never
+# 0349 - Browser autopilot is a setting: always, ask or never
 
 Status: accepted
 
@@ -12,17 +12,18 @@ What was missing was a way for the agent to keep the user's answer, so the quest
 
 ## Decision
 
-- `chat.web-errands` in `src/contract/agent.ts` holds one of `WEB_ERRANDS_MODES`, `always`, `ask` or `never`, read by `webErrandsOf`: `ask` until the user or the agent picks.
-- `turnSettings` in `src/lib/chat/platform/agent/service.ts` reads it for each prompt, and `send_prompt` carries it as `webErrands`, which the bridge's `parseCommandLine` accepts only as one of the three; protocol 65.
+- `chat.browser-autopilot` in `src/contract/agent.ts` holds one of `BROWSER_AUTOPILOT_MODES`, `always`, `ask` or `never`, read by `browserAutopilotOf`: `ask` until the user or the agent picks.
+- `turnSettings` in `src/lib/chat/platform/agent/service.ts` reads it for each prompt, and `send_prompt` carries it as `browserAutopilot`, which the bridge's `parseCommandLine` accepts only as one of the three; protocol 65.
 - `maliniInstructions` in `packages/agent-bridge/src/claude/instructions.ts` picks the **Errands on the web** line by mode.
   `always` keeps 0348's line.
   `ask` has the agent ask before it opens the site, with one `AskUserQuestion` that names the errand and the options "Yes, always" (Recommended), "Yes, this once", "No, I'll do it" and "No, never", in that order; a prompt that sends it to the site is a yes.
   `never` has it give the user the link and the one step in `Needs:` and carry on.
   The **Secrets** line follows: lead the user to the value on `always`, ask first on `ask`, ask on the card at once on `never`.
-- `settings_set` in `platform-tools.ts` is a pre-approved `malini` tool that takes `setting: web-errands` and `value: always | ask | never`; the agent calls it only with what the user answered, on "Yes, always" or "No, never", so Malini never asks again.
+- `settings_set` in `platform-tools.ts` is a pre-approved `malini` tool that takes `setting: browser-autopilot` and `value: always | ask | never`; the agent calls it only with what the user answered, on "Yes, always" or "No, never", so Malini never asks again.
   `answerPlatformRequest` in the main process refuses any other setting or value and writes the value through `app.set-setting`.
-- `canContinue` in `session.ts` compares `webErrands`, so a changed mode gives the chat's next prompt a fresh Claude Code with the matching line, as a new variant count does.
-- **Settings → Agents → Web errands** is a `ChoiceSwitch` of Always, Ask and Never in `WebErrandsSettings.svelte`, under Variants, so the user moves it, and moves back what the agent kept.
+- `canContinue` in `session.ts` compares `browserAutopilot`, so a changed mode gives the chat's next prompt a fresh Claude Code with the matching line, as a new variant count does.
+- **Settings → Agents → Browser autopilot** is a `ChoiceSwitch` of Always, Ask and Never in `BrowserAutopilotSettings.svelte`, under Variants, so the user moves it, and moves back what the agent kept.
+  The row is named for the browser tab the user watches, not for the chore, after the user's pick over "Web errands".
 
 ## Consequences
 
@@ -30,4 +31,4 @@ What was missing was a way for the agent to keep the user's answer, so the quest
 - The agent can change exactly one setting, and only to a value the user answered; every other setting stays the user's alone.
 - The bridge and the contract each hold the three values, as they do for the variant range; a change to one must reach the other.
 - The copy line under the row waits for the user's pick among the drafts shown in the real Settings window.
-- Enforced by `agent.test.ts` (`webErrandsOf`), `protocol.test.ts` (the three values and the tool in the protocol), `instructions.test.ts` (the line per mode), `browser-tools.test.ts` (the tool, its schema and its pre-approval), `service.test.ts` (the request writes the setting and refuses any other) and `tests/e2e/settings.spec.ts` ("Settings → Agents sets who runs web errands, ask until the user or the agent picks").
+- Enforced by `agent.test.ts` (`browserAutopilotOf`), `protocol.test.ts` (the three values and the tool in the protocol), `instructions.test.ts` (the line per mode), `browser-tools.test.ts` (the tool, its schema and its pre-approval), `service.test.ts` (the request writes the setting and refuses any other) and `tests/e2e/settings.spec.ts` ("Settings → Agents sets browser autopilot, ask until the user or the agent picks").

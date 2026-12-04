@@ -766,16 +766,16 @@ describe('protocol: parseCommandLine', () => {
 			}
 		});
 
-		it('parses who runs web errands for a prompt and rejects any fourth value', () => {
+		it('parses browser autopilot for a prompt and rejects any fourth value', () => {
 			const prompt = '"cmd":"send_prompt","id":"p1","sessionId":"s1","runId":"r1","prompt":"hi"';
 			for (const mode of ['always', 'ask', 'never']) {
-				expect(parseCommandLine(`{${prompt},"webErrands":"${mode}"}`)).toMatchObject({
+				expect(parseCommandLine(`{${prompt},"browserAutopilot":"${mode}"}`)).toMatchObject({
 					ok: true,
-					command: { webErrands: mode },
+					command: { browserAutopilot: mode },
 				});
 			}
 			for (const broken of ['"sometimes"', 'true', '1']) {
-				expect(parseCommandLine(`{${prompt},"webErrands":${broken}}`).ok).toBe(false);
+				expect(parseCommandLine(`{${prompt},"browserAutopilot":${broken}}`).ok).toBe(false);
 			}
 		});
 

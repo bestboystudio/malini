@@ -3,9 +3,9 @@ import {
 	contextWindowOf,
 	DEFAULT_CONTEXT_WINDOW,
 	DEFAULT_VARIANT_COUNT,
-	DEFAULT_WEB_ERRANDS,
+	DEFAULT_BROWSER_AUTOPILOT,
 	variantCountOf,
-	webErrandsOf,
+	browserAutopilotOf,
 } from './agent';
 
 describe('the context window a stored setting picks', () => {
@@ -38,15 +38,15 @@ describe('the variant count a stored setting picks', () => {
 	});
 });
 
-describe('who runs web errands, as a stored setting picks', () => {
+describe('browser autopilot, as a stored setting picks', () => {
 	it('is ask until the user or the agent picks', () => {
-		expect(webErrandsOf(undefined)).toBe(DEFAULT_WEB_ERRANDS);
-		expect(webErrandsOf('')).toBe('ask');
-		expect(webErrandsOf('sometimes')).toBe('ask');
+		expect(browserAutopilotOf(undefined)).toBe(DEFAULT_BROWSER_AUTOPILOT);
+		expect(browserAutopilotOf('')).toBe('ask');
+		expect(browserAutopilotOf('sometimes')).toBe('ask');
 	});
 
 	it('keeps always and never', () => {
-		expect(webErrandsOf('always')).toBe('always');
-		expect(webErrandsOf('never')).toBe('never');
+		expect(browserAutopilotOf('always')).toBe('always');
+		expect(browserAutopilotOf('never')).toBe('never');
 	});
 });

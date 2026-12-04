@@ -413,7 +413,7 @@ describe('malini MCP server', () => {
 		});
 	});
 
-	it('pre-approves the browser, the read tools, the work a chat starts in its own tree, opening a file, asking for secrets, saving a widget and keeping an answer about web errands, never another tool that changes Malini', () => {
+	it('pre-approves the browser, the read tools, the work a chat starts in its own tree, opening a file, asking for secrets, saving a widget and keeping an answer about browser autopilot, never another tool that changes Malini', () => {
 		const { allowedTools } = maliniTools(
 			async () => ({ ok: true }),
 			async () => ({ ok: true }),
@@ -525,7 +525,7 @@ describe('malini MCP server', () => {
 		expect(schemaOf('files_open')).not.toHaveProperty('properties.keys');
 		expect(schemaOf('settings_set')).toMatchObject({
 			properties: {
-				setting: { enum: ['web-errands'], description: expect.any(String) },
+				setting: { enum: ['browser-autopilot'], description: expect.any(String) },
 				value: { enum: ['always', 'ask', 'never'], description: expect.any(String) },
 			},
 			required: ['setting', 'value'],

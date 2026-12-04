@@ -53,16 +53,16 @@ export function variantCountOf(setting: string | null | undefined): number {
 	return Math.min(VARIANT_COUNT_RANGE.max, Math.max(VARIANT_COUNT_RANGE.min, count));
 }
 
-export type WebErrands = 'always' | 'ask' | 'never';
+export type BrowserAutopilot = 'always' | 'ask' | 'never';
 
-export const WEB_ERRANDS_SETTING = 'chat.web-errands';
+export const BROWSER_AUTOPILOT_SETTING = 'chat.browser-autopilot';
 
-export const WEB_ERRANDS_MODES: readonly WebErrands[] = ['always', 'ask', 'never'];
+export const BROWSER_AUTOPILOT_MODES: readonly BrowserAutopilot[] = ['always', 'ask', 'never'];
 
-export const DEFAULT_WEB_ERRANDS: WebErrands = 'ask';
+export const DEFAULT_BROWSER_AUTOPILOT: BrowserAutopilot = 'ask';
 
-export function webErrandsOf(setting: string | null | undefined): WebErrands {
-	return WEB_ERRANDS_MODES.find((mode) => mode === setting) ?? DEFAULT_WEB_ERRANDS;
+export function browserAutopilotOf(setting: string | null | undefined): BrowserAutopilot {
+	return BROWSER_AUTOPILOT_MODES.find((mode) => mode === setting) ?? DEFAULT_BROWSER_AUTOPILOT;
 }
 
 export interface AgentRunProfile {

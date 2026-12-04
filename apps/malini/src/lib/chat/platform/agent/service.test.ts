@@ -1022,7 +1022,7 @@ describe('platform requests from the agent', () => {
 		);
 	});
 
-	it('sets who runs web errands to what the user answered, refuses any other setting or value, and logs the call', async () => {
+	it('sets browser autopilot to what the user answered, refuses any other setting or value, and logs the call', async () => {
 		seedWorkstream(test.db, test.appDataRoot, 'ws-1');
 		seedSession(test.db, 'sess-1', 'ws-1');
 		const saved: unknown[] = [];
@@ -1050,19 +1050,19 @@ describe('platform requests from the agent', () => {
 			const result = results().find((command) => command['requestId'] === requestId);
 			return result?.['ok'] === true ? JSON.parse(String(result['text'])) : result?.['error'];
 		};
-		const refused = 'settings_set changes only web-errands, to always, ask or never.';
+		const refused = 'settings_set changes only browser-autopilot, to always, ask or never.';
 		bridge.send(
-			platformRequest('s-1', 'settings_set', { setting: 'web-errands', value: 'always' }),
+			platformRequest('s-1', 'settings_set', { setting: 'browser-autopilot', value: 'always' }),
 		);
-		expect(await answer('s-1')).toEqual({ setting: 'web-errands', value: 'always' });
+		expect(await answer('s-1')).toEqual({ setting: 'browser-autopilot', value: 'always' });
 		bridge.send(platformRequest('s-2', 'settings_set', { setting: 'theme', value: 'dark' }));
 		expect(await answer('s-2')).toBe(refused);
 		bridge.send(
-			platformRequest('s-3', 'settings_set', { setting: 'web-errands', value: 'sometimes' }),
+			platformRequest('s-3', 'settings_set', { setting: 'browser-autopilot', value: 'sometimes' }),
 		);
 		expect(await answer('s-3')).toBe(refused);
 
-		expect(saved).toEqual([{ key: 'chat.web-errands', value: 'always' }]);
+		expect(saved).toEqual([{ key: 'chat.browser-autopilot', value: 'always' }]);
 		expect(all(test.db, 'SELECT tool, status, approval FROM agent_actions ORDER BY rowid')).toEqual(
 			[
 				{ tool: 'settings_set', status: 'succeeded', approval: 'not-needed' },

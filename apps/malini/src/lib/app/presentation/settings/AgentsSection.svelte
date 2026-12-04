@@ -14,7 +14,7 @@
 	import SettingsSection from './SettingsSection.svelte';
 	import SteRepliesSettings from './SteRepliesSettings.svelte';
 	import VariantCountSettings from './VariantCountSettings.svelte';
-	import WebErrandsSettings from './WebErrandsSettings.svelte';
+	import BrowserAutopilotSettings from './BrowserAutopilotSettings.svelte';
 
 	onMount(loadModelDefaultsCommand);
 </script>
@@ -29,7 +29,7 @@
 		<SteRepliesSettings />
 		<CompactOutputSettings />
 		<VariantCountSettings />
-		<WebErrandsSettings />
+		<BrowserAutopilotSettings />
 	</Well>
 	<Well title="Access">
 		<AgentAccessSettings />

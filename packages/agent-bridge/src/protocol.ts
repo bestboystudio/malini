@@ -89,10 +89,10 @@ export interface SendPromptCommand {
 	readonly outsideAllowed?: boolean;
 	readonly compactOutput?: boolean;
 	readonly variants?: number;
-	readonly webErrands?: WebErrands;
+	readonly browserAutopilot?: BrowserAutopilot;
 }
 
-export type WebErrands = 'always' | 'ask' | 'never';
+export type BrowserAutopilot = 'always' | 'ask' | 'never';
 
 export type Secrets = Readonly<Record<string, string>>;
 
@@ -112,7 +112,7 @@ const MAX_SKILL_NAME_CHARACTERS = 200;
 const COMPACT_WINDOW_RANGE = Object.freeze({ min: 100_000, max: 1_000_000 });
 
 const VARIANT_RANGE = Object.freeze({ min: 2, max: 50 });
-const WEB_ERRANDS: readonly WebErrands[] = ['always', 'ask', 'never'];
+const BROWSER_AUTOPILOT: readonly BrowserAutopilot[] = ['always', 'ask', 'never'];
 
 const MAX_PLUGINS = 50;
 const MAX_SANDBOX_GRANTS = 500;
@@ -938,7 +938,7 @@ function validateSendPrompt(obj: Record<string, unknown>): ParseResult {
 	const outsideAllowed = obj.outsideAllowed;
 	const compactOutput = obj.compactOutput;
 	const variants = obj.variants;
-	const webErrands = obj.webErrands;
+	const browserAutopilot = obj.browserAutopilot;
 	if (typeof sessionId !== 'string' || sessionId.length === 0) {
 		return err('INVALID_PAYLOAD', 'send_prompt: sessionId required (non-empty string)', obj);
 	}
@@ -1023,10 +1023,10 @@ function validateSendPrompt(obj: Record<string, unknown>): ParseResult {
 			obj,
 		);
 	}
-	if (webErrands !== undefined && !isWebErrands(webErrands)) {
+	if (browserAutopilot !== undefined && !isBrowserAutopilot(browserAutopilot)) {
 		return err(
 			'INVALID_PAYLOAD',
-			'send_prompt: webErrands, when present, must be always, ask or never',
+			'send_prompt: browserAutopilot, when present, must be always, ask or never',
 			obj,
 		);
 	}
@@ -1055,7 +1055,7 @@ function validateSendPrompt(obj: Record<string, unknown>): ParseResult {
 			...(outsideAllowed === true ? { outsideAllowed } : {}),
 			...(compactOutput === false ? { compactOutput } : {}),
 			...(variants !== undefined ? { variants } : {}),
-			...(webErrands !== undefined ? { webErrands } : {}),
+			...(browserAutopilot !== undefined ? { browserAutopilot } : {}),
 		},
 	};
 }
@@ -1114,8 +1114,8 @@ function validateSetSecrets(obj: Record<string, unknown>): ParseResult {
 	return { ok: true, command: { cmd: 'set_secrets', id: id.value, sessionId, secrets } };
 }
 
-function isWebErrands(value: unknown): value is WebErrands {
-	return WEB_ERRANDS.some((mode) => mode === value);
+function isBrowserAutopilot(value: unknown): value is BrowserAutopilot {
+	return BROWSER_AUTOPILOT.some((mode) => mode === value);
 }
 
 function isVariantCount(value: unknown): value is number {

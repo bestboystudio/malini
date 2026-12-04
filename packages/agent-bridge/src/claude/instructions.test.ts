@@ -159,7 +159,7 @@ describe('systemPromptAppend', () => {
 		);
 		expect(prompt).toContain('A prompt that sends you to the site itself is a yes for that errand');
 		expect(prompt).toContain(
-			'call `settings_set` with `web-errands` set to `always` or `never` first',
+			'call `settings_set` with `browser-autopilot` set to `always` or `never` first',
 		);
 		expect(prompt).toContain('on a no, ask for it with `secrets_request` at once');
 	});
@@ -167,7 +167,7 @@ describe('systemPromptAppend', () => {
 	it.each([
 		['always', "or an order, do it yourself in Malini's browser", 'settings_set'],
 		['never', "web sites are the user's", "do it yourself in Malini's browser"],
-	] as const)('runs web errands as the %s setting says, and never asks', (mode, says, not) => {
+	] as const)('runs errands as browser autopilot %s says, and never asks', (mode, says, not) => {
 		const prompt = systemPromptAppend('medium', undefined, undefined, false, false, true, 5, mode);
 		expect(prompt).toContain(says);
 		expect(prompt).not.toContain(not);

@@ -7,7 +7,7 @@ import {
 	CONTEXT_WINDOW_SETTING,
 	STE_REPLIES_SETTING,
 	VARIANT_COUNT_SETTING,
-	WEB_ERRANDS_SETTING,
+	BROWSER_AUTOPILOT_SETTING,
 } from '../../src/contract/agent';
 import {
 	AUTOMATIONS_MAX_CONCURRENT_SETTING,
@@ -543,7 +543,7 @@ test('Settings → Agents sets how many variants an agent offers, 5 until the us
 	}
 });
 
-test('Settings → Agents sets who runs web errands, ask until the user or the agent picks', async () => {
+test('Settings → Agents sets browser autopilot, ask until the user or the agent picks', async () => {
 	test.setTimeout(150_000);
 	const app = await launchMalini();
 	try {
@@ -552,16 +552,16 @@ test('Settings → Agents sets who runs web errands, ask until the user or the a
 		const { workstreamId } = await seedWorkstream(
 			page,
 			source,
-			'e2e-web-errands-ws',
-			'Web errands',
+			'e2e-browser-autopilot-ws',
+			'Browser autopilot',
 		);
 		await openWorkstream(page, workstreamId);
-		await sendPrompt(page, 'WHICH_ERRANDS');
-		await expect(page.getByText('Runs web errands: ask')).toBeVisible({ timeout: 30_000 });
+		await sendPrompt(page, 'WHICH_AUTOPILOT');
+		await expect(page.getByText('Browser autopilot: ask')).toBeVisible({ timeout: 30_000 });
 
 		await openSettingsFromMenu(page);
 		await settingsSection(page, 'Agents').click();
-		const choices = page.getByRole('group', { name: 'Web errands' });
+		const choices = page.getByRole('group', { name: 'Browser autopilot' });
 		await expect(choices.getByRole('button', { name: 'Ask' })).toHaveAttribute(
 			'aria-pressed',
 			'true',
@@ -571,17 +571,22 @@ test('Settings → Agents sets who runs web errands, ask until the user or the a
 			'aria-pressed',
 			'true',
 		);
-		await expect.poll(async () => (await storedSettings(page))[WEB_ERRANDS_SETTING]).toBe('always');
-		await captureFlow(app, 'settings-web-errands');
+		await expect
+			.poll(async () => (await storedSettings(page))[BROWSER_AUTOPILOT_SETTING])
+			.toBe('always');
+		await captureFlow(app, 'settings-browser-autopilot');
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
 
-		await sendPrompt(page, 'WHICH_ERRANDS');
-		await expect(page.getByText('Runs web errands: always')).toBeVisible({ timeout: 30_000 });
+		await sendPrompt(page, 'WHICH_AUTOPILOT');
+		await expect(page.getByText('Browser autopilot: always')).toBeVisible({ timeout: 30_000 });
 
 		writeFileSync(
 			join(app.home, 'malini-tool.json'),
-			JSON.stringify({ tool: 'settings_set', input: { setting: 'web-errands', value: 'never' } }),
+			JSON.stringify({
+				tool: 'settings_set',
+				input: { setting: 'browser-autopilot', value: 'never' },
+			}),
 		);
 		await sendPrompt(page, 'MALINI_TOOL');
 		await expect
@@ -593,10 +598,10 @@ test('Settings → Agents sets who runs web errands, ask until the user or the a
 				{ timeout: 20_000 },
 			)
 			.toMatchObject({ status: 'succeeded', approval: 'not-needed' });
-		expect((await storedSettings(page))[WEB_ERRANDS_SETTING]).toBe('never');
+		expect((await storedSettings(page))[BROWSER_AUTOPILOT_SETTING]).toBe('never');
 
-		await sendPrompt(page, 'WHICH_ERRANDS');
-		await expect(page.getByText('Runs web errands: never')).toBeVisible({ timeout: 30_000 });
+		await sendPrompt(page, 'WHICH_AUTOPILOT');
+		await expect(page.getByText('Browser autopilot: never')).toBeVisible({ timeout: 30_000 });
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

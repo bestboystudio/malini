@@ -23,7 +23,7 @@ import {
 	type ProviderCapability,
 	type ProviderCapabilityState,
 	type RunFailure,
-	type WebErrands,
+	type BrowserAutopilot,
 } from '$contract/agent';
 import type { SkillRecord, SkillSource, TurnedOffSkills } from '$contract/skills';
 import type { MaliniEditReview } from '$contract/approvals';
@@ -127,7 +127,7 @@ export type BridgeCommand =
 			steReplies?: true;
 			compactOutput?: false;
 			variants?: number;
-			webErrands?: WebErrands;
+			browserAutopilot?: BrowserAutopilot;
 	  }
 	| { cmd: 'set_secrets'; id: string; sessionId: string; secrets: Readonly<Record<string, string>> }
 	| { cmd: 'cancel_run'; id: string; sessionId: string; runId: string }
