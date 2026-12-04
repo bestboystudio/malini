@@ -831,6 +831,67 @@ const WALKTHROUGH_REPORT = [
 	'Needs: nothing',
 ].join('\n');
 
+const LONG_CHAPTERS_VTT = [
+	'WEBVTT',
+	'',
+	'00:00.000 --> 00:12.000',
+	'Go',
+	'',
+	'00:12.000 --> 00:40.000',
+	'Open the settings, pick a theme for the editor and save it',
+].join('\n');
+
+test('the controls keep their place when a long chapter title or the volume slider fills the row', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page, electronApp } = app;
+		await seedReport(
+			page,
+			app.root,
+			'report-recording-long-chapter',
+			WALKTHROUGH_REPORT,
+			['walkthrough.mp4'],
+			{ 'walkthrough.vtt': LONG_CHAPTERS_VTT },
+		);
+		const offer = page.getByRole('article', { name: 'Turn result' }).first();
+		const recording = offer.getByLabel('The settings walkthrough', { exact: true });
+		const player = offer.getByTestId('video-player');
+		const controls = offer.getByRole('group', { name: 'Video controls' });
+		const scrubber = controls.getByRole('slider', { name: 'Scrub the recording' });
+		const chaptersButton = controls.getByRole('button', { name: 'Chapters' });
+		const width = async (locator: Locator) => (await locator.boundingBox())?.width ?? 0;
+		const top = async (locator: Locator) => (await locator.boundingBox())?.y ?? 0;
+		const resize = (to: number): Promise<void> =>
+			electronApp.evaluate(
+				({ BrowserWindow }, to) => BrowserWindow.getAllWindows()[0]?.setContentSize(to, 800),
+				to,
+			);
+		await expect
+			.poll(async () => (await playbackOf(recording)).at, { timeout: 30_000 })
+			.toBeGreaterThan(0);
+		await controls.getByRole('button', { name: 'Pause', exact: true }).click();
+		await resize(900);
+		await expect.poll(() => width(player)).toBeGreaterThan(0);
+		await resize(900 - ((await width(player)) - 480));
+		await expect.poll(() => width(player)).toBeGreaterThanOrEqual(448);
+		await expect.poll(() => width(player)).toBeLessThanOrEqual(536);
+
+		await scrubber.fill('0');
+		await expect(chaptersButton).toHaveText('Go');
+		const settled = await top(scrubber);
+		await scrubber.fill('12');
+		await expect(chaptersButton).toContainText('Open the settings');
+		expect(await top(scrubber)).toBe(settled);
+
+		await controls.getByRole('button', { name: /^(Mute|Unmute)$/u }).hover();
+		await expect(controls.getByRole('slider', { name: 'Volume' })).toBeInViewport();
+		expect(await top(scrubber)).toBe(settled);
+	} finally {
+		await app.close();
+	}
+});
+
 test('a recording with a chapters file splits its timeline, names the chapter under the pointer, and takes the player keys', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
@@ -1156,7 +1217,13 @@ test('a next step ships as the next prompt, ships in a forked chat with ⌘, or 
 		const repository = page
 			.getByRole('navigation', { name: 'Connected repositories' })
 			.getByRole('link', { name: 'Open report-next' });
-		await expect(repository).toHaveAccessibleDescription('1 idea in the scratchpad');
+		await repository.hover();
+		const repositoryCard = page.getByTestId('sidebar-repository-card');
+		await expect(
+			repositoryCard.getByRole('textbox', { name: 'Scratchpad for report-next' }),
+		).toContainText('Add the toggle to the onboarding tour');
+		await page.mouse.move(0, 0);
+		await expect(repositoryCard).toHaveCount(0);
 
 		await steps.getByRole('button', { name: 'Ship', exact: true }).first().click();
 		await expect(steps).toContainText('Sent');

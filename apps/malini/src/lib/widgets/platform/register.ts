@@ -13,8 +13,6 @@ export type WidgetsPlatform = Readonly<{
 
 const WORKSTREAM_ID_MAX_LENGTH = 200;
 
-const GITHUB_REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/u;
-
 export function registerWidgets(context: MainContext, deps: WidgetsDeps): WidgetsPlatform {
 	const { commands } = context;
 	const sharedCheckMs = context.isDev ? Number(process.env['MALINI_WIDGETS_CHECK_MS']) : Number.NaN;
@@ -37,14 +35,6 @@ export function registerWidgets(context: MainContext, deps: WidgetsDeps): Widget
 	commands.define('widgets.share', (args: unknown) =>
 		boards.share(workstreamId(args), widgetId(args)),
 	);
-
-	commands.define('widgets.pin-plan', (args: unknown) => {
-		const repository = field(args, 'repositoryFullName');
-		if (typeof repository !== 'string' || !GITHUB_REPOSITORY.test(repository)) {
-			throw invalid('`repositoryFullName` must be a GitHub owner/name');
-		}
-		boards.pinPlan(repository);
-	});
 
 	commands.define('widgets.connect', (args: unknown) =>
 		boards.connect(workstreamId(args), widgetId(args)),

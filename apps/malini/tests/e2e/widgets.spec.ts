@@ -81,11 +81,12 @@ test('shared widgets wait under the board, Add puts one first, drag and Alt+Arro
 		await openWorkstream(page, WORKSTREAM);
 
 		const board = page.getByRole('region', { name: 'Widgets' });
-		await expect(board.getByRole('article', { name: /^Plan, / })).toBeVisible({ timeout: 20_000 });
 		const shelf = board.getByRole('region', { name: 'In e2e/hutch' });
-		await expect(shelf.getByRole('listitem')).toHaveText([/Launch/u, /Reviews/u]);
+		await expect(shelf.getByRole('listitem')).toHaveText([/Launch/u, /Reviews/u], {
+			timeout: 20_000,
+		});
 		await expect(shelf.getByRole('img', { name: 'Made by aleksander' })).toBeVisible();
-		expect(await order(page)).toEqual(['plan']);
+		expect(await order(page)).toEqual([]);
 		await captureFlow(app, 'widgets-shelf');
 
 		await shelf.getByRole('button', { name: 'Add Reviews' }).click();
@@ -107,7 +108,7 @@ test('shared widgets wait under the board, Add puts one first, drag and Alt+Arro
 			'Bearer token-1',
 		]);
 		await expect(shelf).toHaveCount(0);
-		await expect.poll(() => order(page)).toEqual(['launch', 'reviews', 'plan']);
+		await expect.poll(() => order(page)).toEqual(['launch', 'reviews']);
 
 		const to = await centre(board.locator('[data-widget-slot="launch"]'));
 		const from = await centre(board.locator('[data-widget-slot="reviews"]'));
@@ -117,12 +118,12 @@ test('shared widgets wait under the board, Add puts one first, drag and Alt+Arro
 		await expect(board.locator('[data-widget-landing]')).toBeVisible();
 		await page.mouse.up();
 		await expect(board.locator('[data-widget-landing]')).toHaveCount(0);
-		await expect.poll(() => order(page)).toEqual(['reviews', 'launch', 'plan']);
+		await expect.poll(() => order(page)).toEqual(['reviews', 'launch']);
 		await expect(reviews).toContainText('3');
 
 		await board.getByRole('button', { name: 'Options for Launch' }).focus();
 		await page.keyboard.press('Alt+ArrowLeft');
-		await expect.poll(() => order(page)).toEqual(['launch', 'reviews', 'plan']);
+		await expect.poll(() => order(page)).toEqual(['launch', 'reviews']);
 		await expect(board.getByRole('button', { name: 'Options for Launch' })).toBeFocused();
 
 		const slot = board.locator('[data-widget-slot="launch"]');
@@ -152,7 +153,7 @@ test('shared widgets wait under the board, Add puts one first, drag and Alt+Arro
 		await expect(menu.getByRole('menuitem')).toHaveText(['Remove']);
 		await menu.getByRole('menuitem', { name: 'Remove' }).click();
 		await expect(shelf.getByRole('listitem')).toHaveText([/Reviews/u]);
-		await expect.poll(() => order(page)).toEqual(['launch', 'plan']);
+		await expect.poll(() => order(page)).toEqual(['launch']);
 
 		writeWidget(source, 'reviews', {
 			title: 'Reviews waiting',

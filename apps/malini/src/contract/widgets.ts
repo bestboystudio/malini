@@ -8,9 +8,7 @@ export type WidgetSpan = Readonly<{ columns: number; rows: number }>;
 
 export const WIDGET_DEFAULT_SPAN: WidgetSpan = { columns: 2, rows: 1 };
 
-export const PLAN_WIDGET_SPAN: WidgetSpan = { columns: WIDGET_SPAN_MAX, rows: 2 };
-
-export const WIDGET_ORIGINS = ['plan', 'shared', 'mine'] as const;
+export const WIDGET_ORIGINS = ['shared', 'mine'] as const;
 
 export type WidgetOrigin = (typeof WIDGET_ORIGINS)[number];
 
@@ -23,8 +21,6 @@ export const WIDGET_STATES = ['success', 'failure', 'running', 'idle'] as const;
 export type WidgetState = (typeof WIDGET_STATES)[number];
 
 export const WIDGETS_FOLDER = '.malini/widgets';
-
-export const PLAN_WIDGET_ID = 'plan';
 
 export const WIDGET_TEXT_MAX_LENGTH = 200;
 
@@ -47,8 +43,7 @@ export type WidgetSource =
 			oauth: WidgetOAuth | null;
 			select: string | null;
 	  }>
-	| Readonly<{ kind: 'retired'; line: string }>
-	| Readonly<{ kind: 'plan' }>;
+	| Readonly<{ kind: 'retired'; line: string }>;
 
 export type WidgetOAuth = Readonly<{ scopes: readonly string[] }>;
 
@@ -160,8 +155,6 @@ export type WidgetArgs = Readonly<{ workstreamId: string; widgetId: string }>;
 export type ShareWidgetArgs = Readonly<{ workstreamId: string; widgetId: string }>;
 
 export type WatchWidgetsArgs = Readonly<{ workstreamId: string; watching: boolean }>;
-
-export type PinPlanWidgetArgs = Readonly<{ repositoryFullName: string }>;
 
 export type WidgetBoardChangedEvent = Readonly<{ board: string }>;
 

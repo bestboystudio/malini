@@ -3,7 +3,6 @@ import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promi
 import { join } from 'node:path';
 import { isEventChannel } from '$contract/events';
 import {
-	PLAN_WIDGET_ID,
 	WIDGET_METHODS,
 	WIDGET_SCOPES,
 	WIDGETS_FOLDER,
@@ -65,19 +64,6 @@ const FILE_MAX_BYTES = 64 * 1024;
 const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/u;
 const LINE_BREAK = /[\n\r\u2028\u2029]/u;
 
-export const PLAN_WIDGET: WidgetDefinition = {
-	id: PLAN_WIDGET_ID,
-	title: 'Plan',
-	icon: 'checklist',
-	scope: 'shared',
-	source: { kind: 'plan' },
-	refresh: { everySeconds: REFRESH_DEFAULT_SECONDS, on: [] },
-	url: null,
-	author: null,
-	fingerprint: fingerprintOf({ kind: 'plan' }),
-	origin: 'plan',
-};
-
 export function isWidgetId(value: unknown): value is string {
 	return typeof value === 'string' && value.length <= WIDGET_ID_MAX_LENGTH && WIDGET_ID.test(value);
 }
@@ -97,12 +83,11 @@ export function fingerprintOf(source: WidgetSource): string {
 export function parseWidgetFile(
 	id: string,
 	value: unknown,
-	origin: Exclude<WidgetOrigin, 'plan'>,
+	origin: WidgetOrigin,
 ): WidgetDefinition {
 	if (!isWidgetId(id)) {
 		throw bad(`the id \`${id}\` must be kebab-case: lowercase letters, digits and single dashes`);
 	}
-	if (id === PLAN_WIDGET_ID) throw bad('the id `plan` belongs to the built-in Plan widget');
 	if (!isRecord(value)) throw bad('a widget file holds one JSON object');
 	const source = widgetSource(value['source']);
 	return {
@@ -121,7 +106,7 @@ export function parseWidgetFile(
 
 export async function readWidgetFiles(
 	home: string,
-	origin: Exclude<WidgetOrigin, 'plan'>,
+	origin: WidgetOrigin,
 	skip: (path: string, problem: string) => void,
 ): Promise<WidgetDefinition[]> {
 	let names: string[];
@@ -151,7 +136,7 @@ export async function readWidgetFiles(
 export async function readWidgetFile(
 	home: string,
 	id: string,
-	origin: Exclude<WidgetOrigin, 'plan'>,
+	origin: WidgetOrigin,
 ): Promise<WidgetDefinition> {
 	return parseWidgetFile(id, await readJson(home, widgetPath(id)), origin);
 }
@@ -167,7 +152,7 @@ export function freeWidgetId(taken: ReadonlySet<string>, title: unknown): string
 			.replace(/^-+|-+$/gu, '') || 'widget';
 	for (let n = 1; ; n += 1) {
 		const id = n === 1 ? base : `${base}-${n}`;
-		if (id !== PLAN_WIDGET_ID && !taken.has(id)) return id;
+		if (!taken.has(id)) return id;
 	}
 }
 

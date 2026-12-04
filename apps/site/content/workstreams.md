@@ -228,9 +228,8 @@ List the ports your workstreams serve on by name in `.malini/workspace.json`, an
   **Rich** marks your branch's changes too, down to the words that changed.
   Its links open their files in tabs, and its images show from the worktree.
 
-A repository's name in the sidebar opens its page, on its plan: the [initiatives](/malini/docs/initiatives.md) you want from it, by day.
+A repository's name in the sidebar opens its page, on its [scratchpad](/malini/docs/scratchpad.md), where you keep ideas and checklists.
 The bar at the top of its page names it as owner / name, and the name opens the repository on GitHub.
-Its scratchpad sits on the right of the plan, where you keep ideas, and the handle between them drags to resize both.
 Any paragraph moves into a new workstream, and a heading takes the text under it, up to the next heading.
 **Saved for later**, in the bar, counts the workstreams you saved for later, and hovering it lists them, newest first.
 Click one to resume it where you left off, or archive it to move it to **Recently archived**.

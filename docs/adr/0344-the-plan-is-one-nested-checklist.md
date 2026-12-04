@@ -1,6 +1,6 @@
 # 0344 - The plan is one nested checklist
 
-Status: accepted
+Status: superseded by 0345
 
 ## Context
 

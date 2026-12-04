@@ -1,6 +1,6 @@
 import type { AgentModelInfo } from '$contract/agent';
 import { AGENT_MODELS } from './model-id';
-import type { ModelSelection } from './model-preferences';
+import type { ModelPreset, ModelSelection } from './model-preferences';
 import type { ProviderGroup } from './provider';
 import { AGENT_REASONING_EFFORTS, type AgentReasoningEffort } from './run-profile';
 
@@ -206,6 +206,18 @@ export function earlierVersions(
 	);
 }
 
+export function filterPresets(
+	groups: readonly ProviderGroup[],
+	presets: readonly ModelPreset[],
+	query: string,
+): readonly ModelPreset[] {
+	const terms = searchTerms(query);
+	return presets.filter((preset) => {
+		const runner = selectionRunner(groups, preset.selection);
+		return runner !== null && matchesAll(`${runner.model.label} ${runnerText(runner)}`, terms);
+	});
+}
+
 export function releaseMonth(released: string): string {
 	const date = new Date(released);
 	return Number.isNaN(date.getTime()) ? '' : RELEASE_MONTH.format(date);
@@ -278,6 +290,15 @@ function withSelection(
 	};
 	const at = rows.findIndex((candidate) => candidate.family === family);
 	return at === -1 ? [...rows, row] : [...rows.slice(0, at + 1), row, ...rows.slice(at + 1)];
+}
+
+function selectionRunner(
+	groups: readonly ProviderGroup[],
+	selection: ModelSelection,
+): PickerRunner | null {
+	const group = groups.find((candidate) => candidate.id === selection.provider);
+	const model = group?.models.find((candidate) => candidate.id === selection.model);
+	return group && model ? { group, model } : null;
 }
 
 function unknownGroup(provider: string): ProviderGroup {

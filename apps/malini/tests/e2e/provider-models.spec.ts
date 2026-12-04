@@ -512,8 +512,20 @@ test('typing in the picker finds an earlier Claude version, and a run uses it', 
 
 		await picker.click();
 		await expect(models.getByRole('option', { name: /^Opus 4\.5/u, selected: true })).toBeVisible();
-		await page.keyboard.press('Escape');
+		const presets = page.getByRole('listbox', { name: 'Presets' });
+		const earlierPreset = presets.getByRole('option', { name: /^Opus 4\.5 · / });
+		await presets.getByRole('button', { name: /^Save Opus 4\.5 · .+ as a preset$/u }).click();
+		await expect(earlierPreset).toHaveAttribute('aria-selected', 'true');
+		await models.getByRole('option', { name: /^Opus 5\.5/u }).click();
 		await expect(models).toBeHidden();
+		await expect(picker).toHaveAccessibleName('Model: Opus 5.5');
+
+		await picker.click();
+		await expect(earlierPreset).toHaveAttribute('aria-selected', 'false');
+		await captureFlow(app, 'model-presets-earlier-version');
+		await earlierPreset.click();
+		await expect(models).toBeHidden();
+		await expect(picker).toHaveAccessibleName('Model: Opus 4.5');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

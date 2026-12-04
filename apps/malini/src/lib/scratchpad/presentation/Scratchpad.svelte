@@ -3,7 +3,10 @@
 	import { Button } from '$hyper-ui/components/button';
 	import { Icon } from '$hyper-ui/icons';
 	import { loadScratchpadCommand } from '$lib/scratchpad/application/commands/load-scratchpad.command';
+	import { loadScratchpadSpotsCommand } from '$lib/scratchpad/application/commands/load-scratchpad-spots.command';
+	import { rememberScratchpadSpotCommand } from '$lib/scratchpad/application/commands/remember-scratchpad-spot.command';
 	import { saveScratchpadCommand } from '$lib/scratchpad/application/commands/save-scratchpad.command';
+	import { scratchpadSpotQuery } from '$lib/scratchpad/application/queries/scratchpad-spot.query.svelte';
 	import { scratchpadQuery } from '$lib/scratchpad/application/queries/scratchpad.query.svelte';
 	import type { ScratchpadStart } from '$lib/scratchpad/domain/scratchpad';
 	import StateBlock from '$shared/errors/StateBlock.svelte';
@@ -12,26 +15,34 @@
 
 	interface Props {
 		repositoryFullName: string;
+		compact?: boolean;
 		onstartworkstream: (start: ScratchpadStart) => void;
 	}
 
-	let { repositoryFullName, onstartworkstream }: Props = $props();
+	let { repositoryFullName, compact = false, onstartworkstream }: Props = $props();
 
 	const scratchpad = $derived(scratchpadQuery.data);
 	const pad = $derived(scratchpad(repositoryFullName));
+	const spot = $derived(scratchpadSpotQuery.data(repositoryFullName));
 	const failure = $derived(
 		pad.status === 'failed' ? describeFailure(pad.error, { subject: 'The scratchpad' }) : null,
 	);
 
-	onMount(() => loadScratchpadCommand(repositoryFullName));
+	onMount(() => {
+		loadScratchpadCommand(repositoryFullName);
+		loadScratchpadSpotsCommand();
+	});
 </script>
 
-{#if pad.status === 'ready'}
+{#if pad.status === 'ready' && scratchpadSpotQuery.loaded}
 	<ScratchpadEditor
 		content={pad.content}
 		label={`Scratchpad for ${repositoryFullName}`}
+		{compact}
+		{spot}
 		onchange={(content) => saveScratchpadCommand(repositoryFullName, content)}
 		onstart={onstartworkstream}
+		onspot={(pos) => rememberScratchpadSpotCommand(repositoryFullName, pos)}
 	/>
 {:else if failure}
 	<StateBlock

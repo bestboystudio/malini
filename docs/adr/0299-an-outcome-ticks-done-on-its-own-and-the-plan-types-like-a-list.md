@@ -1,6 +1,6 @@
 # 0299 - An outcome ticks done on its own, and the plan types like a list
 
-Status: accepted
+Status: superseded by 0345
 
 ## Context
 

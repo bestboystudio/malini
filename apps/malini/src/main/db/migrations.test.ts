@@ -56,17 +56,14 @@ const ALL_TABLES = [
 	'docker_containers',
 	'event_log',
 	'hidden_repositories',
-	'initiative_dependencies',
-	'initiative_dependency_workstreams',
-	'initiative_share_requests',
-	'initiative_syncs',
-	'initiatives',
 	'installed_extensions',
 	'mcp_server_folder_offs',
 	'mcp_server_listings',
 	'model_providers',
 	'projects',
 	'reconciler_decisions',
+	'scratchpad_share_requests',
+	'scratchpad_syncs',
 	'scratchpads',
 	'secret_requests',
 	'secrets',
@@ -128,7 +125,6 @@ const ALL_INDEXES = [
 	'idx_event_log_emitted',
 	'idx_event_log_unhandled',
 	'idx_event_log_workstream_channel',
-	'idx_initiative_dependencies_initiative_position',
 	'idx_reconciler_decisions_chain',
 	'idx_reconciler_decisions_created',
 	'idx_reconciler_decisions_event',
@@ -1480,7 +1476,7 @@ describe('migrate', () => {
 		const at = '2026-11-23T00:00:00Z';
 		db.exec(`INSERT INTO widget_placements
 			(board, widget_id, position, size, approved_fingerprint, placed_at) VALUES
-			('b', 'plan', 0, 'large', NULL, '${at}'),
+			('b', 'notes', 0, 'large', NULL, '${at}'),
 			('b', 'rooms', 1, 'medium', 'f', '${at}'),
 			('b', 'ci', 2, 'small', NULL, '${at}')`);
 
@@ -1492,7 +1488,7 @@ describe('migrate', () => {
 				'SELECT widget_id, position, span_columns, span_rows FROM widget_placements ORDER BY position',
 			),
 		).toEqual([
-			{ widget_id: 'plan', position: 0, span_columns: 12, span_rows: 2 },
+			{ widget_id: 'notes', position: 0, span_columns: 12, span_rows: 2 },
 			{ widget_id: 'rooms', position: 1, span_columns: 2, span_rows: 1 },
 			{ widget_id: 'ci', position: 2, span_columns: 1, span_rows: 1 },
 		]);
@@ -1523,7 +1519,10 @@ describe('migrate', () => {
 			INSERT INTO initiative_github_deletions (repository_full_name, kind, number)
 			VALUES ('acme/rocket', 'issue', 3);`);
 
-		migrate(db);
+		const dropped = MIGRATIONS.findIndex((migration) =>
+			migration.includes('DROP TABLE initiatives'),
+		);
+		for (const migration of MIGRATIONS.slice(before, dropped)) db.exec(migration);
 
 		expect(tableNames(db)).not.toContain('initiative_github_deletions');
 		expect(all(db, 'SELECT * FROM initiatives')).toEqual([
@@ -1554,6 +1553,97 @@ describe('migrate', () => {
 				waiting_for: null,
 			},
 		]);
+		db.close();
+	});
+
+	it('carries every plan into its scratchpad as a checklist and drops the plan', () => {
+		const db = openDatabase(':memory:');
+		db.exec(SCHEMA);
+		const before = MIGRATIONS.findIndex((migration) =>
+			migration.includes('RENAME TO scratchpad_syncs'),
+		);
+		for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
+		db.exec(`PRAGMA user_version = ${BASELINE_USER_VERSION + before};`);
+		const at = '2026-12-01T00:00:00Z';
+		const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+		db.exec(`INSERT INTO scratchpads (repository_full_name, content, updated_at)
+			VALUES ('acme/rocket', '${JSON.stringify({ type: 'doc', content: [paragraph('Ideas')] })}', '${at}');
+			INSERT INTO initiatives (id, repository_full_name, title, due_on, done, note, position, created_at, updated_at) VALUES
+			('o2', 'acme/rocket', 'Name it', NULL, 1, NULL, 1, '${at}', '${at}'),
+			('o1', 'acme/rocket', 'Launch', '2026-12-24', 0, 'Soft launch first', 0, '${at}', '${at}'),
+			('o3', 'acme/boat', 'Float', NULL, 0, '', 0, '${at}', '${at}');
+			INSERT INTO initiative_dependencies (id, initiative_id, title, done, note, assignee, position, created_at) VALUES
+			('d2', 'o1', 'Tell the press', 0, NULL, 'casey', 1, '${at}'),
+			('d1', 'o1', 'Ship v2', 1, 'Tag it', NULL, 0, '${at}');
+			INSERT INTO initiative_dependency_workstreams (dependency_id, workstream_id, created_at) VALUES ('d1', 'w', '${at}');
+			INSERT INTO initiative_syncs (repository_full_name, enabled, home, synced_at, people)
+			VALUES ('acme/rocket', 1, 'acme/rocket-malini-plan', '${at}', '["casey"]');
+			INSERT INTO initiative_share_requests (repository_full_name, login, found_at) VALUES ('acme/boat', 'robin', '${at}');
+			INSERT INTO widget_placements (board, widget_id, position, span_columns, span_rows, placed_at) VALUES
+			('b', 'plan', 0, 12, 2, '${at}'), ('b', 'clock', 1, 4, 2, '${at}');
+			INSERT INTO automation_definitions (id, name, instructions, model, effort, runs_in, trigger_when, trigger_mode, created_at, updated_at)
+			VALUES ('a', 'Plan', 'Tell me', 'm', 'low', 'workstream', 'initiatives:synced', 'auto', '${at}', '${at}');`);
+
+		migrate(db);
+
+		const task = (checked: boolean, content: unknown[]) => ({
+			type: 'taskItem',
+			attrs: { checked },
+			content,
+		});
+		const notes = (repository: string) =>
+			JSON.parse(
+				get<{ content: string }>(
+					db,
+					'SELECT content FROM scratchpads WHERE repository_full_name = ?',
+					repository,
+				)?.content ?? 'null',
+			);
+		expect(notes('acme/rocket')).toEqual({
+			type: 'doc',
+			content: [
+				paragraph('Ideas'),
+				{
+					type: 'taskList',
+					content: [
+						task(false, [
+							paragraph('Launch (due 2026-12-24)'),
+							paragraph('Soft launch first'),
+							{
+								type: 'taskList',
+								content: [
+									task(true, [paragraph('Ship v2'), paragraph('Tag it')]),
+									task(false, [paragraph('Tell the press @casey')]),
+								],
+							},
+						]),
+						task(true, [paragraph('Name it')]),
+					],
+				},
+			],
+		});
+		expect(notes('acme/boat')).toEqual({
+			type: 'doc',
+			content: [{ type: 'taskList', content: [task(false, [paragraph('Float')])] }],
+		});
+		expect(tableNames(db)).not.toContain('initiatives');
+		expect(
+			all(db, 'SELECT repository_full_name, enabled, home, people FROM scratchpad_syncs'),
+		).toEqual([
+			{
+				repository_full_name: 'acme/rocket',
+				enabled: 1,
+				home: 'acme/rocket-malini-plan',
+				people: '["casey"]',
+			},
+		]);
+		expect(all(db, 'SELECT repository_full_name, login FROM scratchpad_share_requests')).toEqual([
+			{ repository_full_name: 'acme/boat', login: 'robin' },
+		]);
+		expect(all(db, 'SELECT widget_id FROM widget_placements')).toEqual([{ widget_id: 'clock' }]);
+		expect(
+			all(db, 'SELECT trigger_when, trigger_mode FROM automation_definitions WHERE id = ?', 'a'),
+		).toEqual([{ trigger_when: null, trigger_mode: null }]);
 		db.close();
 	});
 });

@@ -23,6 +23,44 @@ export function isScratchpadContent(content: string): boolean {
 	}
 }
 
-export function ideasLabel(count: number): string {
-	return `${count} ${count === 1 ? 'idea' : 'ideas'}`;
+export const SCRATCHPAD_SPOTS_SETTING = 'scratchpad.spots';
+const SCRATCHPAD_SPOTS_KEPT = 200;
+
+export function readScratchpadSpots(setting: string | undefined): Map<string, number> {
+	const spots = new Map<string, number>();
+	let stored: unknown;
+	try {
+		stored = JSON.parse(setting ?? '[]');
+	} catch {
+		return spots;
+	}
+	if (!Array.isArray(stored)) return spots;
+	for (const entry of stored) {
+		if (!Array.isArray(entry)) continue;
+		const [repository, pos]: unknown[] = entry;
+		if (
+			typeof repository === 'string' &&
+			typeof pos === 'number' &&
+			Number.isInteger(pos) &&
+			pos >= 0
+		) {
+			spots.set(repository, pos);
+		}
+	}
+	return spots;
+}
+
+export function withScratchpadSpot(
+	spots: ReadonlyMap<string, number>,
+	repository: string,
+	pos: number,
+): Map<string, number> {
+	const next = new Map(spots);
+	next.delete(repository);
+	next.set(repository, pos);
+	for (const [oldest] of next) {
+		if (next.size <= SCRATCHPAD_SPOTS_KEPT) break;
+		next.delete(oldest);
+	}
+	return next;
 }

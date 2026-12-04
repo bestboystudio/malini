@@ -27,7 +27,6 @@
 	let { target, onclose, onshare, onremove }: Props = $props();
 
 	const ORIGIN_LINES = {
-		plan: 'Built in',
 		shared: 'Default for this repository',
 		mine: 'Only on your board',
 	} as const;
@@ -72,14 +71,12 @@
 		<p class="text-fg-secondary text-2xs px-2.5 pt-1.5 leading-4">
 			{ORIGIN_LINES[widget.origin]}{widget.author ? ` · @${widget.author}` : ''}
 		</p>
-		{#if widget.origin !== 'plan'}
-			<p class="text-fg-tertiary text-2xs line-clamp-4 px-2.5 pt-1 font-mono leading-4 break-all">
-				{sourceLine(widget)}
-			</p>
-			<p class="text-fg-quaternary text-2xs px-2.5 pb-1 leading-4">
-				{updatedLabel(target.reading?.readAt ?? null, target.openedAt)}
-			</p>
-		{/if}
+		<p class="text-fg-tertiary text-2xs line-clamp-4 px-2.5 pt-1 font-mono leading-4 break-all">
+			{sourceLine(widget)}
+		</p>
+		<p class="text-fg-quaternary text-2xs px-2.5 pb-1 leading-4">
+			{updatedLabel(target.reading?.readAt ?? null, target.openedAt)}
+		</p>
 		<div class="border-surface-elevated-border mx-1 my-1 border-t" role="separator"></div>
 		{#if widget.origin === 'mine' && onshare}
 			{@const inNewChat = commandKeyHeld()}

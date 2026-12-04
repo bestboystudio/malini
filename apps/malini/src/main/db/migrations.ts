@@ -2179,6 +2179,59 @@ UPDATE initiatives SET position = (
   ) AS ranked WHERE ranked.id = initiatives.id
 );
 `,
+	`
+ALTER TABLE initiative_syncs RENAME TO scratchpad_syncs;
+ALTER TABLE initiative_share_requests RENAME TO scratchpad_share_requests;
+INSERT OR IGNORE INTO scratchpads (repository_full_name, content, updated_at)
+  SELECT DISTINCT repository_full_name, '{"type":"doc","content":[]}', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  FROM initiatives;
+UPDATE scratchpads SET content = json_insert(
+  CASE WHEN json_type(content, '$.content') = 'array' THEN content
+       ELSE json_set(content, '$.content', json_array()) END,
+  '$.content[#]',
+  json((
+    SELECT json_object('type', 'taskList', 'content', json_group_array(json(
+      json_object(
+        'type', 'taskItem',
+        'attrs', json_object('checked', json(CASE WHEN i.done THEN 'true' ELSE 'false' END)),
+        'content', json('['
+          || json_object('type', 'paragraph', 'content', json_array(json_object(
+               'type', 'text', 'text', i.title || COALESCE(' (due ' || i.due_on || ')', ''))))
+          || CASE WHEN NULLIF(i.note, '') IS NULL THEN ''
+                  ELSE ',' || json_object('type', 'paragraph', 'content', json_array(json_object(
+                         'type', 'text', 'text', i.note))) END
+          || COALESCE(',' || (
+               SELECT json_object('type', 'taskList', 'content', json_group_array(json(
+                 json_object(
+                   'type', 'taskItem',
+                   'attrs', json_object('checked', json(CASE WHEN d.done THEN 'true' ELSE 'false' END)),
+                   'content', json('['
+                     || json_object('type', 'paragraph', 'content', json_array(json_object(
+                          'type', 'text', 'text', d.title || COALESCE(' @' || NULLIF(d.assignee, ''), ''))))
+                     || CASE WHEN NULLIF(d.note, '') IS NULL THEN ''
+                             ELSE ',' || json_object('type', 'paragraph', 'content', json_array(json_object(
+                                    'type', 'text', 'text', d.note))) END
+                     || ']')
+                 )) ORDER BY d.position, d.rowid))
+               FROM initiative_dependencies d WHERE d.initiative_id = i.id
+               HAVING COUNT(*) > 0), '')
+          || ']')
+      )) ORDER BY i.position, i.created_at, i.rowid))
+    FROM initiatives i
+    WHERE i.repository_full_name = scratchpads.repository_full_name COLLATE NOCASE
+  ))
+), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE repository_full_name IN (SELECT repository_full_name FROM initiatives);
+DROP TABLE initiative_dependency_workstreams;
+DROP TABLE initiative_dependencies;
+DROP TABLE initiatives;
+DELETE FROM widget_placements WHERE widget_id = 'plan';
+DELETE FROM widget_readings WHERE widget_id = 'plan';
+DELETE FROM event_log WHERE channel LIKE 'initiatives:%';
+DELETE FROM reconciler_decisions WHERE channel LIKE 'initiatives:%';
+UPDATE automation_definitions SET trigger_when = NULL, trigger_mode = NULL
+  WHERE trigger_when LIKE 'initiatives:%';
+`,
 ];
 
 export const TARGET_USER_VERSION = BASELINE_USER_VERSION + MIGRATIONS.length;

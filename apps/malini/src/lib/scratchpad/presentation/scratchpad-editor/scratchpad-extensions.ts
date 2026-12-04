@@ -8,7 +8,14 @@ import HardBreak from '@tiptap/extension-hard-break';
 import Heading from '@tiptap/extension-heading';
 import HorizontalRule from '@tiptap/extension-horizontal-rule';
 import Italic from '@tiptap/extension-italic';
-import { BulletList, ListItem, ListKeymap, OrderedList } from '@tiptap/extension-list';
+import {
+	BulletList,
+	ListItem,
+	ListKeymap,
+	OrderedList,
+	TaskItem,
+	TaskList,
+} from '@tiptap/extension-list';
 import Paragraph from '@tiptap/extension-paragraph';
 import Strike from '@tiptap/extension-strike';
 import Text from '@tiptap/extension-text';
@@ -25,6 +32,8 @@ export function scratchpadExtensions(): AnyExtension[] {
 		BulletList,
 		OrderedList,
 		ListItem,
+		TaskList,
+		TaskItem.configure({ nested: true }),
 		ListKeymap,
 		Blockquote,
 		CodeBlock,

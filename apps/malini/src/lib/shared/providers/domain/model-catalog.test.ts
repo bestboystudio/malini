@@ -4,6 +4,7 @@ import {
 	earlierVersions,
 	effortsForModel,
 	filterPickerRows,
+	filterPresets,
 	modelLabel,
 	newestModels,
 	normalizeReasoningEffort,
@@ -14,6 +15,7 @@ import {
 	withEarlierVersions,
 	type AgentModelInfo,
 } from './model-catalog';
+import type { ModelPreset } from './model-preferences';
 import type { ProviderGroup } from './provider';
 
 const catalog = [
@@ -251,6 +253,20 @@ describe('earlier versions', () => {
 		const rows = pickerRows(claude, { provider: 'claude', model: 'claude-opus-4-5' });
 		expect(shape(rows)).toEqual(['Opus 5.5: claude', 'Opus 4.5: claude', 'Haiku 5.5: claude']);
 		expect(earlierVersions(claude, rows, 'opus')).toEqual([]);
+	});
+
+	it('keeps a preset on an earlier version listed, and drops one no provider has', () => {
+		const presets = [
+			{ selection: { provider: 'claude', model: 'opus' }, effort: 'max' as const },
+			{ selection: { provider: 'claude', model: 'claude-opus-4-5' }, effort: 'high' as const },
+			{ selection: { provider: 'claude', model: 'claude-opus-3-5' }, effort: null },
+			{ selection: { provider: 'opencode', model: 'claude-opus-5-5' }, effort: null },
+		];
+		const ids = (shown: readonly ModelPreset[]) => shown.map((preset) => preset.selection.model);
+		expect(ids(filterPresets(claude, presets, ''))).toEqual(['opus', 'claude-opus-4-5']);
+		expect(ids(filterPresets(claude, presets, '4.5'))).toEqual(['claude-opus-4-5']);
+		expect(ids(filterPresets(claude, presets, 'opus claude'))).toEqual(['opus', 'claude-opus-4-5']);
+		expect(filterPresets(claude, presets, 'kimi')).toEqual([]);
 	});
 
 	it('finds an earlier version of any provider, so everything it sells can be picked', () => {

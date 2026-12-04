@@ -649,19 +649,19 @@ export const EVENT_CATALOG: { readonly [C in EventChannel]: EventCatalogEntry<C>
 		logged: false,
 		facts: ['board', 'widgetId', 'readAt', 'error', 'reading'],
 	},
-	'initiatives:synced': {
+	'scratchpad:synced': {
 		description:
-			"Fires when a repository's shared plan syncs with its private plan repository and someone else changed it there, with the repository and each change: who made it, what kind and the title it touched.",
-		facts: ['repositoryFullName', 'changes'],
-	},
-	'initiatives:share-requested': {
-		description:
-			'Fires when someone asks to share the plan of a repository you own, with the repository and the GitHub login of each person who asks.',
+			"Fires when a repository's shared scratchpad syncs with its private plan repository and the notes on this Mac changed, with the repository and the GitHub login of each teammate who edited them there.",
 		facts: ['repositoryFullName', 'people'],
 	},
-	'initiatives:share-accepted': {
+	'scratchpad:share-requested': {
 		description:
-			"Fires when the owner you asked shares a repository's plan and Malini joins its private plan repository, with the repository and the owner's GitHub login.",
+			'Fires when someone asks to share the scratchpad of a repository you own, with the repository and the GitHub login of each person who asks.',
+		facts: ['repositoryFullName', 'people'],
+	},
+	'scratchpad:share-accepted': {
+		description:
+			"Fires when the owner you asked shares a repository's scratchpad and Malini joins its private plan repository, with the repository and the owner's GitHub login.",
 		facts: ['repositoryFullName', 'owner'],
 	},
 };

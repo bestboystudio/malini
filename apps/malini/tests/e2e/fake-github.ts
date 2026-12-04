@@ -22,10 +22,6 @@ const GITHUB_IDENTITY = ['-c', 'user.name=GitHub', '-c', 'user.email=noreply@git
 
 export type FakePullRequest = Record<string, unknown>;
 
-export interface FakeSharedPlan {
-	readonly outcomes: readonly Record<string, unknown>[];
-}
-
 export interface FakeRepository {
 	readonly private: boolean;
 	readonly invited: Readonly<Record<string, string>>;
@@ -57,8 +53,8 @@ export interface FakeGithub {
 	setOffline(offline: boolean): void;
 	answerWith(stderr: string | null): void;
 	approveDevice(): void;
-	plan(): FakeSharedPlan;
-	editPlan(edit: (plan: FakeSharedPlan) => FakeSharedPlan, author: string): void;
+	notes(): string | null;
+	editNotes(text: string, author: string): void;
 	answerGet(path: string, output: unknown): void;
 	makePublic(): void;
 	repository(name: string): FakeRepository | null;
@@ -331,12 +327,23 @@ async function fakeGithubFor(
 		answerWith: (stderr) =>
 			stderr === null ? rmSync(failure, { force: true }) : writeFileSync(failure, stderr),
 		approveDevice: () => writeFileSync(join(state, 'device-approved'), ''),
-		plan: () => sharedPlan(planRemote),
-		editPlan: (edit, author) => {
-			const text = `${JSON.stringify(edit(sharedPlan(planRemote)), null, '\t')}\n`;
-			const blob = gitIn(planRemote, ['hash-object', '-w', '--stdin'], text);
-			const tree = gitIn(planRemote, ['mktree'], `100644 blob ${blob}\tplan.json\n`);
+		notes: () => {
+			const shown = spawnSync('git', ['-C', planRemote, 'show', 'main:README.md'], {
+				encoding: 'utf8',
+			});
+			return shown.status === 0 ? shown.stdout : null;
+		},
+		editNotes: (text, author) => {
 			const parent = revParse(planRemote, 'main');
+			const others = gitIn(planRemote, ['ls-tree', parent])
+				.split('\n')
+				.filter((entry) => entry.length > 0 && !entry.endsWith('\tREADME.md'));
+			const blob = gitIn(planRemote, ['hash-object', '-w', '--stdin'], text);
+			const tree = gitIn(
+				planRemote,
+				['mktree'],
+				`${[...others, `100644 blob ${blob}\tREADME.md`].join('\n')}\n`,
+			);
 			const email = `9+${author}@users.noreply.github.com`;
 			const identity = ['-c', `user.name=${author}`, '-c', `user.email=${email}`];
 			const commit = gitIn(planRemote, [
@@ -346,7 +353,7 @@ async function fakeGithubFor(
 				'-p',
 				parent,
 				'-m',
-				'Edit the plan by hand',
+				'Edit the notes by hand',
 			]);
 			gitIn(planRemote, ['update-ref', 'refs/heads/main', commit, parent]);
 		},
@@ -388,21 +395,6 @@ function gitIn(repo: string, args: readonly string[], input = ''): string {
 		input,
 		encoding: 'utf8',
 	}).trim();
-}
-
-function sharedPlan(repo: string): FakeSharedPlan {
-	const shown = spawnSync('git', ['-C', repo, 'show', 'main:plan.json'], { encoding: 'utf8' });
-	const text = shown.status === 0 ? shown.stdout : '';
-	const parsed: unknown = text.length > 0 ? JSON.parse(text) : {};
-	const outcomes: unknown =
-		typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'outcomes') : undefined;
-	return {
-		outcomes: Array.isArray(outcomes)
-			? outcomes.filter(
-					(item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
-				)
-			: [],
-	};
 }
 
 function writeAtomically(path: string, contents: string): void {

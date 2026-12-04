@@ -11,6 +11,8 @@
 		earlierVersions,
 		effortsForModel,
 		filterPickerRows,
+		filterPresets,
+		pickerGroups,
 		pickerRows,
 		releaseMonth,
 		rowRunner,
@@ -32,6 +34,7 @@
 		modelAccess,
 	} from '$shared/providers/domain/provider';
 	import {
+		modelSelectionValue,
 		sameModelPreset,
 		type ModelPreset,
 		type ModelSelection,
@@ -93,7 +96,7 @@
 				: null,
 	});
 	const presets = $derived(
-		modelPresetsQuery.data.filter((preset) => rows.some((row) => rowRuns(row, preset.selection))),
+		filterPresets(pickerGroups(groups, selection), modelPresetsQuery.data, query),
 	);
 	const currentSaved = $derived(
 		modelPresetsQuery.data.some((preset) => sameModelPreset(preset, currentPreset)),
@@ -357,7 +360,7 @@
 						aria-label="Presets"
 						tabindex="-1"
 					>
-						{#each presets as preset (presetName(preset) + preset.selection.provider)}
+						{#each presets as preset (modelSelectionValue(preset.selection) + preset.effort)}
 							{@const current = sameModelPreset(preset, currentPreset)}
 							<div class="group/preset relative">
 								<DropdownItem

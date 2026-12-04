@@ -28,7 +28,6 @@ import { registerExtensions } from '$lib/extensions/platform/register';
 import { registerAutomations } from '$lib/automations/platform/register';
 import { registerBrain } from '$lib/brain/platform/register';
 import { registerPullRequests } from '$lib/pull-requests/platform/register';
-import { registerInitiatives } from '$lib/initiatives/platform/register';
 import { registerScratchpad } from '$lib/scratchpad/platform/register';
 import { registerSecrets } from '$lib/secrets/platform/register';
 import { claudeConfigFiles } from '$lib/skills/platform/claude-settings';
@@ -121,8 +120,7 @@ export async function registerModules(
 		guardCheckout: (workstreamId, read) => repositories.checkoutHealth.read(workstreamId, read),
 	});
 
-	registerScratchpad(context);
-	const initiatives = registerInitiatives(context, { gh: repositories.gh, log });
+	const scratchpad = registerScratchpad(context, { gh: repositories.gh, log });
 
 	registerSounds(context, {
 		askForMicrophone,
@@ -240,7 +238,7 @@ export async function registerModules(
 	});
 	automations.start();
 	brain.start();
-	void initiatives.start();
+	void scratchpad.start();
 	repositories.overlaps.start();
 	repositories.checkoutHealth.start();
 	app.announceUpdate();
@@ -261,7 +259,7 @@ export async function registerModules(
 			pullRequests.dispose();
 			automations.dispose();
 			brain.dispose();
-			initiatives.dispose();
+			scratchpad.dispose();
 			widgets.dispose();
 			repositories.watchers.dispose();
 			repositories.checkoutHealth.dispose();

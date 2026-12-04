@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { focusFromUser } from '$shared/shell/unclaimed-focus';
 	import { GitHubUserAvatar } from '$shared/repositories/repositories.api';
-	import { tick, type Snippet } from 'svelte';
+	import { tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import type {
@@ -46,9 +46,6 @@
 		onopen: (url: string) => void;
 		onnew?: ((prompt: string, inNewChat: boolean) => void) | undefined;
 		onshare?: ((widget: WidgetDefinition, inNewChat: boolean) => void) | undefined;
-		plan?: Snippet | undefined;
-		planHeader?: Snippet | undefined;
-		planHref?: string | undefined;
 	}
 
 	type Tile = Readonly<{ widget: WidgetDefinition; placement: WidgetPlacement }>;
@@ -65,7 +62,7 @@
 
 	type Sizing = Readonly<{ widgetId: string; span: WidgetSpan }>;
 
-	let { workstreamId, onopen, onnew, onshare, plan, planHeader, planHref }: Props = $props();
+	let { workstreamId, onopen, onnew, onshare }: Props = $props();
 
 	const DRAG_THRESHOLD = 4;
 	const SETTLE_MS = 150;
@@ -279,9 +276,8 @@
 		);
 	}
 
-	function startsDrag(target: Element, widget: WidgetDefinition): boolean {
-		if (target.closest(`[data-widget-chrome], ${FIELDS}`)) return false;
-		return widget.source.kind !== 'plan' || target.closest('button, a') === null;
+	function startsDrag(target: Element): boolean {
+		return target.closest(`[data-widget-chrome], ${FIELDS}`) === null;
 	}
 
 	function openMenu(tile: Tile, anchor: HTMLElement, point: GridPoint | null): void {
@@ -323,7 +319,7 @@
 				if (!(event.target instanceof Element) || event.button !== 0) return;
 				if (drag !== null || sizing !== null) return;
 				if (event.target.closest('[data-widget-corner]')) startResize(event, tile, node);
-				else if (startsDrag(event.target, tile.widget)) press(event, tile, node);
+				else if (startsDrag(event.target)) press(event, tile, node);
 			};
 			const context = (event: MouseEvent): void => {
 				if (event.target instanceof Element && event.target.closest(FIELDS)) return;
@@ -336,7 +332,9 @@
 				if ((event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) && button) {
 					event.preventDefault();
 					openMenu(tile, button, null);
-				} else void moveByKey(event, tile);
+				} else if (!(event.target instanceof Element && event.target.closest(FIELDS))) {
+					void moveByKey(event, tile);
+				}
 			};
 			node.addEventListener('pointerdown', down);
 			node.addEventListener('contextmenu', context);
@@ -424,9 +422,6 @@
 							reading={reading(widget.id)}
 							span={spanOf(tile)}
 							columns={grid.columns}
-							{plan}
-							{planHeader}
-							titleHref={widget.source.kind === 'plan' ? planHref : undefined}
 							{onopen}
 							onconnect={() => connectWidgetCommand(workstreamId, widget.id)}
 							oncancelconnect={cancelWidgetConnectCommand}

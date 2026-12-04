@@ -58,7 +58,7 @@ function sourceOf(value: unknown): WidgetSource | null {
 	if (http !== null) return { ...http, select };
 	const line = value['kind'] === 'retired' ? text(value['line']) : retiredLine(value);
 	if (line !== null) return { kind: 'retired', line };
-	return value['kind'] === 'plan' ? { kind: 'plan' } : null;
+	return null;
 }
 
 function httpOf(value: Fields): Omit<Extract<WidgetSource, { kind: 'http' }>, 'select'> | null {
