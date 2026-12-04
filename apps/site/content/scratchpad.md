@@ -16,7 +16,7 @@ The scratchpad is a rich text editor that types like Markdown.
 
 - `#`, `##` and `###` start headings, `-` a bullet list, `1.` a numbered list, `>` a quote, and three backticks a code block.
 - `**bold**`, `*italic*`, `~~strike~~` and `` `code` `` mark words as you type them, and `---` draws a rule.
-- `/` at the start of a line opens a menu of blocks: a heading, a checklist or a code block.
+- `/` at the start of a line opens a menu of blocks: a heading, a checklist, a bullet or numbered list, a quote, a divider or a code block.
   Type to narrow it, and the arrow keys and Return pick one.
 - `[] ` at the start of a line makes a checkbox.
   Click the box to tick it, and click it again to undo it.
@@ -37,7 +37,7 @@ The note leaves the scratchpad and starts a workstream in the background, with t
 Nothing opens, so you can move the next one right away.
 ⌘Z puts the note back and keeps the workstream.
 
-Hover the repository in the sidebar to see how many ideas wait on its scratchpad, and the first few of them.
+Hover the repository in the sidebar to open the same scratchpad in a card, and write in it without leaving the chat you are in.
 
 ## Share internally
 

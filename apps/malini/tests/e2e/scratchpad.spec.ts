@@ -28,13 +28,11 @@ test('a repository page is its scratchpad: checkbox lists tick and nest, every i
 		const repository = sidebar.getByRole('link', { name: 'Open alpha' });
 		await repository.click({ timeout: 20_000 });
 		await expect(repository).toHaveAttribute('aria-current', 'page');
-		const pad = page.getByRole('textbox', { name: 'Scratchpad for alpha' });
+		const main = page.getByRole('main', { name: 'alpha scratchpad' });
+		const pad = main.getByRole('textbox', { name: 'Scratchpad for alpha' });
 		await expect(pad).toBeFocused({ timeout: 20_000 });
-		await expect(page.getByRole('main', { name: 'alpha scratchpad' })).toBeVisible();
-		await expect(repository).toHaveAccessibleDescription('');
 
 		await page.keyboard.type('# Ideas');
-		await expect(repository).toHaveAccessibleDescription('1 idea in the scratchpad');
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('Say hello to the fake bridge');
 		await page.keyboard.press('Enter');
@@ -55,13 +53,30 @@ test('a repository page is its scratchpad: checkbox lists tick and nest, every i
 		await expect(boxes.first()).toBeChecked();
 		await expect(boxes.last()).not.toBeChecked();
 		await expect(pad.getByRole('listitem').first()).toContainText('Then say goodbye');
-		await expect(repository).toHaveAccessibleDescription('1 idea in the scratchpad');
+
 		await repository.hover();
 		const card = page.getByTestId('sidebar-repository-card');
-		await expect(card).toContainText('1 idea in the scratchpad');
-		await expect(card).toContainText('Say hello to the fake bridge');
+		const cardPad = card.getByRole('textbox', { name: 'Scratchpad for alpha' });
+		await expect(cardPad).toContainText('Say hello to the fake bridge');
+		await cardPad.getByText('Say hello to the fake bridge').click();
+		await page.keyboard.press('Meta+ArrowRight');
+		await page.keyboard.press('Enter');
+		const menu = page.getByRole('listbox', { name: 'Insert a block' });
+		await page.keyboard.type('/');
+		await expect(menu).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await expect(card).toHaveCount(1);
+		await page.keyboard.press('Backspace');
+		await page.keyboard.type('/');
+		await menu.getByRole('option', { name: 'Heading 2' }).click();
+		await page.keyboard.type('Wave as well');
 		await page.mouse.move(0, 0);
+		await expect(cardPad.getByRole('heading', { name: 'Wave as well' })).toBeVisible();
+		await expect(pad.getByRole('heading', { name: 'Wave as well' })).toBeVisible();
+		await page.keyboard.press('Escape');
 		await expect(card).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Collapse alpha' })).toBeFocused();
 
 		const workstreams = sidebar.getByTestId('sidebar-workstream');
 		await pad.getByText('Say hello to the fake bridge').hover({ position: { x: 2, y: 8 } });
@@ -112,7 +127,7 @@ test('a slash at the start of a line opens a menu that inserts a heading, a chec
 		const options = menu.getByRole('option');
 
 		await page.keyboard.type('/');
-		await expect(options).toHaveCount(5);
+		await expect(options).toHaveCount(9);
 		await expect(options.first()).toHaveAttribute('aria-selected', 'true');
 		await expect(pad).toHaveAttribute('aria-activedescendant', /heading-1$/u);
 		await page.keyboard.press('ArrowDown');
@@ -148,6 +163,30 @@ test('a slash at the start of a line opens a menu that inserts a heading, a chec
 
 		await page.keyboard.press('Enter');
 		await page.keyboard.press('Enter');
+		await page.keyboard.type('/divider');
+		await page.keyboard.press('Enter');
+		await expect(pad.getByRole('separator')).toHaveCount(1);
+		await page.keyboard.type('/quote');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Keep it short');
+		await expect(pad.getByRole('blockquote')).toHaveText('Keep it short');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/number');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('First');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/bullet');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Second');
+		await expect(pad.getByRole('list')).toHaveCount(3);
+		await expect(pad.getByRole('listitem').filter({ hasText: 'First' })).toHaveCount(1);
+		await expect(pad.getByRole('listitem').filter({ hasText: 'Second' })).toHaveCount(1);
+		await expect(pad.getByRole('blockquote').getByRole('listitem')).toHaveCount(0);
+
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
 		await page.keyboard.type('/code');
 		await page.keyboard.press('Tab');
 		await page.keyboard.type('pnpm dist');
@@ -161,6 +200,9 @@ test('a slash at the start of a line opens a menu that inserts a heading, a chec
 			timeout: 20_000,
 		});
 		await expect(pad.getByRole('code')).toHaveText('pnpm dist /');
+		await expect(pad.getByRole('separator')).toHaveCount(1);
+		await expect(pad.getByRole('blockquote')).toHaveText('Keep it short');
+		await expect(pad.getByRole('list')).toHaveCount(3);
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
@@ -212,14 +254,12 @@ test('an idea written as a heading moves into a new workstream with what sits un
 		await page.keyboard.type('# Say hello to the fake bridge');
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('Keep it short');
-		await expect(repository).toHaveAccessibleDescription('1 idea in the scratchpad');
 
 		await pad.getByRole('heading', { name: 'Say hello to the fake bridge' }).click();
 		await page.keyboard.press('Meta+Enter');
 		await expect(pad.getByRole('heading')).toHaveCount(0);
 		await expect(pad.getByText('Keep it short')).toHaveCount(0);
 		await expect(sidebar.getByTestId('sidebar-workstream')).toHaveCount(2);
-		await expect(repository).toHaveAccessibleDescription('');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();
@@ -243,7 +283,6 @@ test('two ideas moved while the first still sets up each start a workstream', as
 		await page.keyboard.type('Say hello to the fake bridge');
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('Say goodbye to the fake bridge');
-		await expect(repository).toHaveAccessibleDescription('2 ideas in the scratchpad');
 
 		const held = holdCheckouts(app);
 		const workstreams = sidebar.getByTestId('sidebar-workstream');
@@ -255,7 +294,6 @@ test('two ideas moved while the first still sets up each start a workstream', as
 		await page.keyboard.press('Meta+Enter');
 		await expect(pad.getByText('Say goodbye to the fake bridge')).toHaveCount(0);
 		await expect(workstreams).toHaveCount(3);
-		await expect(repository).toHaveAccessibleDescription('');
 		await expect(
 			workstreams.getByRole('status', { name: 'Workstream status: Creating' }),
 		).toHaveCount(2);

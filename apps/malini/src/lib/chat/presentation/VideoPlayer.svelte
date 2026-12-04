@@ -819,109 +819,117 @@
 					ongrab={scrub}
 				/>
 			</div>
-			<span class="flex">
-				<PlayerButton
-					tooltip={preferences.remaining ? 'Show the length' : 'Show the time left'}
-					label={preferences.remaining ? 'Show the length' : 'Show the time left'}
-					wide
-					onclick={() => chooseVideoPreferencesCommand({ remaining: !preferences.remaining })}
-				>
-					<span class="font-mono font-normal tabular-nums">
-						{preferences.remaining ? `-${clock(length - time)}` : clock(length)}
-					</span>
-				</PlayerButton>
-			</span>
-			{#if chapters.length > 0}
+			<div class="flex min-w-0 flex-1 items-center gap-x-0.5 @2xl/player:flex-none">
 				<span class="flex">
-					<Dropdown
-						bind:open={chaptersOpen}
-						side="top"
-						align="end"
-						contentClass="max-h-72 w-72 overflow-y-auto p-1.5"
+					<PlayerButton
+						tooltip={preferences.remaining ? 'Show the length' : 'Show the time left'}
+						label={preferences.remaining ? 'Show the length' : 'Show the time left'}
+						wide
+						onclick={() => chooseVideoPreferencesCommand({ remaining: !preferences.remaining })}
 					>
-						{#snippet trigger()}
-							<PlayerButton tooltip="Chapters" label="Chapters" wide expanded={chaptersOpen}>
-								<Icon name="list-indent" size={16} />
-								{#if chapter}
-									<span
-										class="hidden max-w-40 truncate @md/player:block @2xl/player:hidden @4xl/player:block"
+						<span class="font-mono font-normal tabular-nums">
+							{preferences.remaining ? `-${clock(length - time)}` : clock(length)}
+						</span>
+					</PlayerButton>
+				</span>
+				{#if chapters.length > 0}
+					<span class="flex min-w-0">
+						<Dropdown
+							bind:open={chaptersOpen}
+							side="top"
+							align="end"
+							contentClass="max-h-72 w-72 overflow-y-auto p-1.5"
+						>
+							{#snippet trigger()}
+								<PlayerButton
+									tooltip="Chapters"
+									label="Chapters"
+									wide
+									shrinks
+									expanded={chaptersOpen}
+								>
+									<Icon name="list-indent" size={16} class="shrink-0" />
+									{#if chapter}
+										<span
+											class="hidden max-w-40 min-w-0 truncate @md/player:block @2xl/player:hidden @4xl/player:block"
+										>
+											{chapter.title}
+										</span>
+									{/if}
+								</PlayerButton>
+							{/snippet}
+							{#snippet content()}
+								{#each chapters as each (each.start)}
+									<DropdownItem
+										role="menuitemradio"
+										aria-checked={each === chapter}
+										selected={each === chapter}
+										onSelect={() => seekTo(each.start)}
 									>
-										{chapter.title}
-									</span>
-								{/if}
+										<span class="text-fg-tertiary w-12 shrink-0 font-mono text-xs tabular-nums">
+											{clock(each.start)}
+										</span>
+										<span class="truncate">{each.title}</span>
+									</DropdownItem>
+								{/each}
+							{/snippet}
+						</Dropdown>
+					</span>
+				{/if}
+				<span class="flex-1 @2xl/player:hidden"></span>
+				<span class="hidden @xs/player:flex">
+					<Dropdown bind:open={speedOpen} side="top" align="end" contentClass="w-32 p-1.5">
+						{#snippet trigger()}
+							<PlayerButton
+								tooltip="Playback speed"
+								label="Playback speed {preferences.speed}×"
+								wide
+								expanded={speedOpen}
+							>
+								<span class="min-w-7 text-center tabular-nums">{preferences.speed}×</span>
 							</PlayerButton>
 						{/snippet}
 						{#snippet content()}
-							{#each chapters as each (each.start)}
+							{#each VIDEO_SPEEDS as speed (speed)}
 								<DropdownItem
 									role="menuitemradio"
-									aria-checked={each === chapter}
-									selected={each === chapter}
-									onSelect={() => seekTo(each.start)}
+									aria-checked={speed === preferences.speed}
+									checked={speed === preferences.speed}
+									onSelect={() => chooseSpeed(speed)}
 								>
-									<span class="text-fg-tertiary w-12 shrink-0 font-mono text-xs tabular-nums">
-										{clock(each.start)}
+									<span class="flex w-3.5 shrink-0">
+										{#if speed === preferences.speed}
+											<Icon name="check" size={14} />
+										{/if}
 									</span>
-									<span class="truncate">{each.title}</span>
+									<span class="tabular-nums">{speed}×</span>
 								</DropdownItem>
 							{/each}
 						{/snippet}
 					</Dropdown>
 				</span>
-			{/if}
-			<span class="flex-1 @2xl/player:hidden"></span>
-			<span class="hidden @xs/player:flex">
-				<Dropdown bind:open={speedOpen} side="top" align="end" contentClass="w-32 p-1.5">
-					{#snippet trigger()}
+				{#if pictureInPicture}
+					<span class="hidden @2xl/player:flex">
 						<PlayerButton
-							tooltip="Playback speed"
-							label="Playback speed {preferences.speed}×"
-							wide
-							expanded={speedOpen}
+							tooltip={pictured ? 'Exit picture in picture' : 'Picture in picture'}
+							label={pictured ? 'Exit picture in picture' : 'Picture in picture'}
+							keys="i"
+							onclick={togglePictureInPicture}
 						>
-							<span class="min-w-7 text-center tabular-nums">{preferences.speed}×</span>
+							<Icon name="picture-in-picture" size={16} />
 						</PlayerButton>
-					{/snippet}
-					{#snippet content()}
-						{#each VIDEO_SPEEDS as speed (speed)}
-							<DropdownItem
-								role="menuitemradio"
-								aria-checked={speed === preferences.speed}
-								checked={speed === preferences.speed}
-								onSelect={() => chooseSpeed(speed)}
-							>
-								<span class="flex w-3.5 shrink-0">
-									{#if speed === preferences.speed}
-										<Icon name="check" size={14} />
-									{/if}
-								</span>
-								<span class="tabular-nums">{speed}×</span>
-							</DropdownItem>
-						{/each}
-					{/snippet}
-				</Dropdown>
-			</span>
-			{#if pictureInPicture}
-				<span class="hidden @2xl/player:flex">
-					<PlayerButton
-						tooltip={pictured ? 'Exit picture in picture' : 'Picture in picture'}
-						label={pictured ? 'Exit picture in picture' : 'Picture in picture'}
-						keys="i"
-						onclick={togglePictureInPicture}
-					>
-						<Icon name="picture-in-picture" size={16} />
+					</span>
+				{/if}
+				{#if onopen}
+					<PlayerButton tooltip="Maximize" label="Maximize" keys="f" onclick={open}>
+						<Icon name="maximize" size={16} />
 					</PlayerButton>
-				</span>
-			{/if}
-			{#if onopen}
-				<PlayerButton tooltip="Maximize" label="Maximize" keys="f" onclick={open}>
-					<Icon name="maximize" size={16} />
-				</PlayerButton>
-			{:else if onclose}
-				<PlayerButton tooltip="Minimize" label="Minimize" keys="f" onclick={onclose}>
-					<Icon name="minimize" size={16} />
-				</PlayerButton>
-			{/if}
+				{:else if onclose}
+					<PlayerButton tooltip="Minimize" label="Minimize" keys="f" onclick={onclose}>
+						<Icon name="minimize" size={16} />
+					</PlayerButton>
+				{/if}
+			</div>
 		</div>
 		{#if sheetOpen}
 			<VideoShortcuts browses={onbrowse !== undefined} onclose={() => (sheetOpen = false)} />

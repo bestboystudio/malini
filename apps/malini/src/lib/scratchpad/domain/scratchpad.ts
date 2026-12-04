@@ -22,7 +22,3 @@ export function isScratchpadContent(content: string): boolean {
 		return false;
 	}
 }
-
-export function ideasLabel(count: number): string {
-	return `${count} ${count === 1 ? 'idea' : 'ideas'}`;
-}

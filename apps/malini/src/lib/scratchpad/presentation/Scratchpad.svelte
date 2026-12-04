@@ -12,10 +12,11 @@
 
 	interface Props {
 		repositoryFullName: string;
+		compact?: boolean;
 		onstartworkstream: (start: ScratchpadStart) => void;
 	}
 
-	let { repositoryFullName, onstartworkstream }: Props = $props();
+	let { repositoryFullName, compact = false, onstartworkstream }: Props = $props();
 
 	const scratchpad = $derived(scratchpadQuery.data);
 	const pad = $derived(scratchpad(repositoryFullName));
@@ -30,6 +31,7 @@
 	<ScratchpadEditor
 		content={pad.content}
 		label={`Scratchpad for ${repositoryFullName}`}
+		{compact}
 		onchange={(content) => saveScratchpadCommand(repositoryFullName, content)}
 		onstart={onstartworkstream}
 	/>

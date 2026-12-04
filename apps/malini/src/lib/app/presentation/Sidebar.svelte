@@ -57,7 +57,8 @@
 	import { workstreamChatSummaryQuery } from '$lib/chat/application/queries/workstream-chat-summary.query.svelte';
 	import { DropdownItem } from '$hyper-ui/components/dropdown';
 	import SidebarFocusStrip, { type FocusChoice } from './SidebarFocusStrip.svelte';
-	import { ScratchpadIdeasCount, ScratchpadIdeasPreview } from '$lib/scratchpad/scratchpad.api';
+	import { Scratchpad } from '$lib/scratchpad/scratchpad.api';
+	import { startWorkstreamFromNoteCommand } from '$lib/app/application/commands/start-workstream-from-note.command';
 	import {
 		archivedWorkstreamsQuery,
 		provisioningRecordQuery,
@@ -1215,7 +1216,7 @@
 			openDelay={500}
 			triggerPress="dismiss"
 			triggerClass="w-full"
-			panelClass="w-80 rounded-xl border-[0.5px] border-surface-elevated-border bg-surface-elevated p-3"
+			panelClass="w-96 rounded-xl border-[0.5px] border-surface-elevated-border bg-surface-elevated p-3"
 			testId="sidebar-repository-card"
 		>
 			{#snippet trigger()}
@@ -1273,7 +1274,7 @@
 						href={repositoryHref(row.repo.id)}
 						data-navigation-path-id="expected-path:workstream-sidebar.repository"
 						aria-label={`Open ${row.repo.fullName}`}
-						aria-describedby={`repository-saved-${collapseId} repository-notes-${collapseId}`}
+						aria-describedby={`repository-saved-${collapseId}`}
 						aria-current={row.repo.id === openRepositoryId ? 'page' : undefined}
 						class="hover:text-fg-default focus-visible:text-fg-default min-w-0 flex-1 outline-none before:absolute before:inset-0 before:content-['']"
 						aria-keyshortcuts={moveShortcuts('Shift+F10')}
@@ -1312,11 +1313,6 @@
 							{workstreamCount(savedForLater)} saved for later
 						</span>
 					{/if}
-					<ScratchpadIdeasCount
-						repositoryFullName={row.repo.fullName}
-						descriptionId={`repository-notes-${collapseId}`}
-						class="shrink-0"
-					/>
 					{@render newWorkstreamButton(row.repo, '')}
 				</div>
 			{/snippet}
@@ -1722,8 +1718,14 @@
 				</span>
 			</div>
 		</div>
-		<div class="border-surface-elevated-border border-t pt-3">
-			<ScratchpadIdeasPreview repositoryFullName={repository.fullName} />
+		<div
+			class="border-surface-elevated-border -mx-3 -mb-3 max-h-[min(360px,50vh)] overflow-y-auto border-t py-3 pr-3 pl-12"
+		>
+			<Scratchpad
+				repositoryFullName={repository.fullName}
+				compact
+				onstartworkstream={(start) => startWorkstreamFromNoteCommand(repository, start)}
+			/>
 		</div>
 	</div>
 {/snippet}

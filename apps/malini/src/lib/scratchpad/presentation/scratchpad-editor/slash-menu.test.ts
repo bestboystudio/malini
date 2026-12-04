@@ -47,6 +47,10 @@ describe('matchingBlocks', () => {
 			'Heading 3',
 			'Checklist',
 			'Code block',
+			'Bullet list',
+			'Numbered list',
+			'Quote',
+			'Divider',
 		]);
 		expect(matchingBlocks('HEAD').map(({ label }) => label)).toEqual([
 			'Heading 1',
@@ -54,8 +58,22 @@ describe('matchingBlocks', () => {
 			'Heading 3',
 		]);
 		expect(matchingBlocks('heading 2').map(({ label }) => label)).toEqual(['Heading 2']);
-		expect(matchingBlocks('todo').map(({ label }) => label)).toEqual(['Checklist']);
-		expect(matchingBlocks('code').map(({ label }) => label)).toEqual(['Code block']);
+		expect(matchingBlocks('list').map(({ label }) => label)).toEqual([
+			'Checklist',
+			'Bullet list',
+			'Numbered list',
+		]);
+		const single = {
+			todo: 'Checklist',
+			code: 'Code block',
+			bullet: 'Bullet list',
+			number: 'Numbered list',
+			quote: 'Quote',
+			divider: 'Divider',
+		};
+		for (const [query, label] of Object.entries(single)) {
+			expect(matchingBlocks(query).map((block) => block.label)).toEqual([label]);
+		}
 		expect(matchingBlocks('zzz')).toEqual([]);
 	});
 });

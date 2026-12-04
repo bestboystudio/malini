@@ -56,6 +56,38 @@ export const SLASH_BLOCKS: readonly SlashBlock[] = [
 		icon: 'terminal',
 		apply: (chain) => chain.setCodeBlock(),
 	},
+	{
+		id: 'bullet-list',
+		label: 'Bullet list',
+		keywords: 'bullets unordered',
+		shortcut: '-',
+		icon: 'list-bullets',
+		apply: (chain, editor) => (editor.isActive('bulletList') ? chain : chain.toggleBulletList()),
+	},
+	{
+		id: 'numbered-list',
+		label: 'Numbered list',
+		keywords: 'ordered numbers',
+		shortcut: '1.',
+		icon: 'list-numbers',
+		apply: (chain, editor) => (editor.isActive('orderedList') ? chain : chain.toggleOrderedList()),
+	},
+	{
+		id: 'quote',
+		label: 'Quote',
+		keywords: 'blockquote citation',
+		shortcut: '>',
+		icon: 'quote',
+		apply: (chain, editor) => (editor.isActive('blockquote') ? chain : chain.toggleBlockquote()),
+	},
+	{
+		id: 'divider',
+		label: 'Divider',
+		keywords: 'rule line separator',
+		shortcut: '---',
+		icon: 'minus',
+		apply: (chain) => chain.setHorizontalRule(),
+	},
 ];
 
 export function slashRange(state: EditorState): SlashRange | null {

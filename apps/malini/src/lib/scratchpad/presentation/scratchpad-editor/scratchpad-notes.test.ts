@@ -3,7 +3,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import { describe, expect, it } from 'vitest';
 import { appendScratchpadIdea } from '$lib/scratchpad/domain/scratchpad-idea';
-import { isBlankScratchpad, readScratchpadDocument, scratchpadIdeas } from './scratchpad-document';
+import { isBlankScratchpad, readScratchpadDocument } from './scratchpad-document';
 import { scratchpadSchema } from './scratchpad-extensions';
 import { scratchpadNotes } from './scratchpad-notes';
 
@@ -99,10 +99,6 @@ describe('scratchpad notes', () => {
 		if (content === null) throw new Error('the idea was not added');
 		const doc = scratchpadSchema.nodeFromJSON(JSON.parse(content));
 
-		expect(scratchpadIdeas(content).map(({ title }) => title)).toEqual([
-			'Brain',
-			'Ship the scratchpad',
-		]);
 		expect(prompts(doc)).toEqual([
 			'Brain\nKeep the log private',
 			'Keep the log private',

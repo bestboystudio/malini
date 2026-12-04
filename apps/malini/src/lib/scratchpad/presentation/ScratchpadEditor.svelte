@@ -34,6 +34,7 @@
 		content: string | null;
 		label: string;
 		placeholder?: string;
+		compact?: boolean;
 		onchange: (content: string, blank: boolean) => void;
 		onstart: ((start: ScratchpadStart) => void) | null;
 	}
@@ -44,7 +45,7 @@
 	const START_LABEL = 'Move into a new workstream';
 	const HOVER_SLACK_PX = 12;
 
-	let { content, label, placeholder, onchange, onstart }: Props = $props();
+	let { content, label, placeholder, compact = false, onchange, onstart }: Props = $props();
 
 	const opened = readScratchpadDocument(untrack(() => content));
 	const uid = $props.id();
@@ -73,7 +74,8 @@
 			element: host,
 			extensions: scratchpadExtensions(),
 			content: opened.json,
-			autofocus: opened.json === null && untrack(() => onstart) !== null ? 'end' : false,
+			autofocus:
+				opened.json === null && untrack(() => onstart !== null && !compact) ? 'end' : false,
 			editorProps: {
 				attributes: {
 					class: 'scratchpad-editor text-fg-default outline-none select-text',
@@ -202,6 +204,7 @@
 			return true;
 		}
 		if (event.key === 'Escape') {
+			event.stopPropagation();
 			dismissSlash();
 			return true;
 		}
@@ -282,7 +285,7 @@
 			{/if}
 		</p>
 	{/if}
-	<div bind:this={host} class="scratchpad-host"></div>
+	<div bind:this={host} class={['scratchpad-host', compact && 'scratchpad-host-compact']}></div>
 	<span
 		bind:this={slashAnchor}
 		class="pointer-events-none absolute w-px"
@@ -764,5 +767,34 @@
 
 	.scratchpad-host :global(.ProseMirror-gapcursor::after) {
 		border-top-color: var(--color-fg-default);
+	}
+
+	.scratchpad-host-compact :global(.scratchpad-editor) {
+		min-height: 4.5rem;
+		padding-bottom: 0;
+	}
+
+	.scratchpad-host-compact :global(.scratchpad-editor :is(p, ul, ol, pre, blockquote)) {
+		margin-bottom: 0.625rem;
+	}
+
+	.scratchpad-host-compact :global(.scratchpad-editor ul[data-type='taskList']) {
+		margin-bottom: 0.625rem;
+	}
+
+	.scratchpad-host-compact :global(.scratchpad-editor :is(h1, h2)) {
+		margin: 1.25rem 0 0.5rem;
+	}
+
+	.scratchpad-host-compact :global(.scratchpad-editor h3) {
+		margin: 1rem 0 0.375rem;
+	}
+
+	.scratchpad-host-compact :global(.scratchpad-editor hr) {
+		margin: 1rem 0;
+	}
+
+	.scratchpad-host-compact :global(.scratchpad-editor > :last-child) {
+		margin-bottom: 0;
 	}
 </style>

@@ -71,23 +71,23 @@ Code lives in vertical domain slices under `apps/malini/src/lib/<domain>/`.
 A slice holds its renderer layers (`domain`, `application`, `infrastructure`, `presentation`) and its main-process code (`platform/`).
 Other domains see it only through `<domain>.api.ts` (renderer) and `<domain>.platform.ts` (main process).
 
-| Domain                 | What it owns                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app`                  | shell, sidebar, layouts, pages, routes; may use every other domain                                                                                      |
-| `chat`                 | transcript, composer, prompt queue, sessions and runs, checkpoints                                                                                      |
-| `pull-requests`        | pull request state, shipping and its GitHub reader, top-bar status                                                                                      |
-| `automations`          | automations, triggers and Thens, runs and their runner, event log, reconciler, Automations page                                                         |
-| `skills`               | skill usage and on/off switches in Claude settings, an automation's skills                                                                              |
-| `extensions`           | marketplace and installs, extension runtime, host adapters, inspector, opened files                                                                     |
-| `browser`              | browser tabs in the inspector and the agent's browser tools                                                                                             |
-| `stats`                | resource readout, stats panel, what keeps running, share cards, your public profile                                                                     |
-| `scratchpad`           | a repository page's scratchpad: a notepad with checkbox lists, ideas that move into new workstreams, Share internally through a private plan repository |
-| `secrets`              | secrets by name: the keychain adapter, requests on a card in the chat, Tools                                                                            |
-| `brain`                | the second brain: its repository and workstream, capture to the log, landing on main                                                                    |
-| `widgets`              | the inspector's widget board: widget files, their sources and readings, the chat's widget card                                                          |
-| `$shared/repositories` | shared domain: repositories, clones, workstreams and their lifecycle                                                                                    |
-| `$shared/providers`    | shared domain: model catalog, model ids, provider auth, capabilities                                                                                    |
-| `$shared/sounds`       | shared domain: the sounds Malini plays, your picks and your own recordings                                                                              |
+| Domain                 | What it owns                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`                  | shell, sidebar, layouts, pages, routes; may use every other domain                                                                                                                            |
+| `chat`                 | transcript, composer, prompt queue, sessions and runs, checkpoints                                                                                                                            |
+| `pull-requests`        | pull request state, shipping and its GitHub reader, top-bar status                                                                                                                            |
+| `automations`          | automations, triggers and Thens, runs and their runner, event log, reconciler, Automations page                                                                                               |
+| `skills`               | skill usage and on/off switches in Claude settings, an automation's skills                                                                                                                    |
+| `extensions`           | marketplace and installs, extension runtime, host adapters, inspector, opened files                                                                                                           |
+| `browser`              | browser tabs in the inspector and the agent's browser tools                                                                                                                                   |
+| `stats`                | resource readout, stats panel, what keeps running, share cards, your public profile                                                                                                           |
+| `scratchpad`           | a repository's scratchpad, on its page and in its sidebar hover card: a notepad with checkbox lists, ideas that move into new workstreams, Share internally through a private plan repository |
+| `secrets`              | secrets by name: the keychain adapter, requests on a card in the chat, Tools                                                                                                                  |
+| `brain`                | the second brain: its repository and workstream, capture to the log, landing on main                                                                                                          |
+| `widgets`              | the inspector's widget board: widget files, their sources and readings, the chat's widget card                                                                                                |
+| `$shared/repositories` | shared domain: repositories, clones, workstreams and their lifecycle                                                                                                                          |
+| `$shared/providers`    | shared domain: model catalog, model ids, provider auth, capabilities                                                                                                                          |
+| `$shared/sounds`       | shared domain: the sounds Malini plays, your picks and your own recordings                                                                                                                    |
 
 `src/main` is node bootstrap only:
 
