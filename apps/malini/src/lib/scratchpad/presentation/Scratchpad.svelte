@@ -3,6 +3,7 @@
 	import { Button } from '$hyper-ui/components/button';
 	import { Icon } from '$hyper-ui/icons';
 	import { loadScratchpadCommand } from '$lib/scratchpad/application/commands/load-scratchpad.command';
+	import { loadScratchpadSpotsCommand } from '$lib/scratchpad/application/commands/load-scratchpad-spots.command';
 	import { rememberScratchpadSpotCommand } from '$lib/scratchpad/application/commands/remember-scratchpad-spot.command';
 	import { saveScratchpadCommand } from '$lib/scratchpad/application/commands/save-scratchpad.command';
 	import { scratchpadSpotQuery } from '$lib/scratchpad/application/queries/scratchpad-spot.query.svelte';
@@ -27,10 +28,13 @@
 		pad.status === 'failed' ? describeFailure(pad.error, { subject: 'The scratchpad' }) : null,
 	);
 
-	onMount(() => loadScratchpadCommand(repositoryFullName));
+	onMount(() => {
+		loadScratchpadCommand(repositoryFullName);
+		loadScratchpadSpotsCommand();
+	});
 </script>
 
-{#if pad.status === 'ready'}
+{#if pad.status === 'ready' && scratchpadSpotQuery.loaded}
 	<ScratchpadEditor
 		content={pad.content}
 		label={`Scratchpad for ${repositoryFullName}`}

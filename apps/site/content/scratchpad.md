@@ -39,6 +39,7 @@ Nothing opens, so you can move the next one right away.
 
 Hover the repository in the sidebar to open the same scratchpad in a card, and write in it without leaving the chat you are in.
 The card opens at the line you last read or edited on the page, and the page opens at the line you last used in the card.
+That line survives a restart.
 
 ## Share internally
 

@@ -119,7 +119,7 @@
 		resizeObserver.observe(editor.view.dom);
 		measure();
 		scrollParent = scrollParentOf(host);
-		scrollParent?.addEventListener('scroll', onScroll, { passive: true });
+		scrollParent?.addEventListener('scrollend', onScroll);
 		const remembered = untrack(() => spot);
 		if (remembered !== null) requestAnimationFrame(() => showSpot(remembered));
 	});
@@ -149,7 +149,7 @@
 
 	onDestroy(() => {
 		resizeObserver?.disconnect();
-		scrollParent?.removeEventListener('scroll', onScroll);
+		scrollParent?.removeEventListener('scrollend', onScroll);
 		editor?.destroy();
 		editor = null;
 	});
@@ -163,12 +163,16 @@
 	}
 
 	function showSpot(pos: number): void {
-		if (!editor) return;
+		if (!editor || !scrollParent) return;
 		const { doc } = editor.state;
 		const resolved = doc.resolve(Math.min(pos, doc.content.size));
 		const index = Math.min(resolved.index(0), doc.childCount - 1);
 		const block = editor.view.nodeDOM(resolved.posAtIndex(index, 0));
-		if (block instanceof Element) block.scrollIntoView({ block: 'center' });
+		if (!(block instanceof HTMLElement)) return;
+		const frame = scrollParent.getBoundingClientRect();
+		const box = block.getBoundingClientRect();
+		const scale = frame.height / scrollParent.offsetHeight;
+		scrollParent.scrollTop += (box.top - frame.top - (frame.height - box.height) / 2) / scale;
 	}
 
 	function onScroll(): void {

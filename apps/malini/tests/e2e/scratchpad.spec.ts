@@ -11,6 +11,7 @@ import {
 	listProjects,
 	openWorkstream,
 	seedWorkstream,
+	settleAnimations,
 } from './harness';
 import { seedWorkstreamOnFakeGithub, toastSaying } from './fake-github';
 
@@ -60,7 +61,9 @@ test('a repository page is its scratchpad: checkbox lists tick and nest, every i
 		const cardPad = card.getByRole('textbox', { name: 'Scratchpad for alpha' });
 		await expect(cardPad).toContainText('Say hello to the fake bridge');
 		await cardPad.getByText('Say hello to the fake bridge').click();
+		await settleAnimations(page);
 		await page.keyboard.press('Meta+ArrowRight');
+		await settleAnimations(page);
 		await page.keyboard.press('Enter');
 		const menu = page.getByRole('listbox', { name: 'Insert a block' });
 		await page.keyboard.type('/');
@@ -151,9 +154,29 @@ test('the hover card opens at the line last used on the page, and the page at th
 		await repository.click();
 		await expect(pad.getByText('Line 2', { exact: true })).toBeInViewport({ timeout: 20_000 });
 		await expect(pad.getByText('Line 70', { exact: true })).not.toBeInViewport();
+		await expect
+			.poll(async () => {
+				const settings = await invoke<Record<string, string>>(page, 'app.list-settings');
+				return settings['scratchpad.spots'] ?? '';
+			})
+			.toContain('["alpha",');
 		expectCleanConsole(app);
 	} finally {
-		await app.close();
+		await app.quit();
+	}
+
+	const relaunched = await launchMalini({ profile: app.root });
+	try {
+		const sidebar = relaunched.page.getByRole('navigation', { name: 'Connected repositories' });
+		await sidebar.getByRole('link', { name: 'Open alpha' }).click({ timeout: 20_000 });
+		const pad = relaunched.page
+			.getByRole('main', { name: 'alpha scratchpad' })
+			.getByRole('textbox', { name: 'Scratchpad for alpha' });
+		await expect(pad.getByText('Line 2', { exact: true })).toBeInViewport({ timeout: 20_000 });
+		await expect(pad.getByText('Line 70', { exact: true })).not.toBeInViewport();
+		expectCleanConsole(relaunched);
+	} finally {
+		await relaunched.close();
 	}
 });
 
