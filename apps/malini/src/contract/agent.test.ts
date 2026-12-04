@@ -31,6 +31,7 @@ describe('the variant count a stored setting picks', () => {
 	it('keeps a pick on the slider and holds anything else to its ends', () => {
 		expect(variantCountOf('3')).toBe(3);
 		expect(variantCountOf('1')).toBe(2);
-		expect(variantCountOf('40')).toBe(10);
+		expect(variantCountOf('40')).toBe(40);
+		expect(variantCountOf('80')).toBe(50);
 	});
 });

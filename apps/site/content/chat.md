@@ -315,7 +315,7 @@ Every control and key below moves both, and the maximize button opens the pair i
 ### Variants
 
 When you ask for options, or the direction is open, the agent makes five variants, or exactly as many as you ask for in the prompt.
-**Settings → Agents → Variants** moves the number it makes on its own from 2 to 10; the mark on the slider is the recommended 5.
+**Settings → Agents → Variants** moves the number it makes on its own from 2 to 50; the mark on the slider is the recommended 5.
 It offers one set at a time, for one choice: it settles the other choices itself, or offers the next set once you pick.
 Each variant is the screen on its own, with no label or notes on it; its name and note sit in the report.
 It does not wait to be asked: when its answer proposes something you will see, even an answer to a question, it builds the prototype in the same turn instead of offering to.

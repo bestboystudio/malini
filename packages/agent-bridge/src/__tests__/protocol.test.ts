@@ -761,7 +761,7 @@ describe('protocol: parseCommandLine', () => {
 				ok: true,
 				command: { variants: 7 },
 			});
-			for (const broken of ['1', '11', '2.5', '"5"']) {
+			for (const broken of ['1', '51', '2.5', '"5"']) {
 				expect(parseCommandLine(`{${prompt},"variants":${broken}}`).ok).toBe(false);
 			}
 		});

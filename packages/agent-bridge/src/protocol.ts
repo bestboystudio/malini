@@ -108,7 +108,7 @@ const MAX_SKILLS = 1_000;
 const MAX_SKILL_NAME_CHARACTERS = 200;
 const COMPACT_WINDOW_RANGE = Object.freeze({ min: 100_000, max: 1_000_000 });
 
-const VARIANT_RANGE = Object.freeze({ min: 2, max: 10 });
+const VARIANT_RANGE = Object.freeze({ min: 2, max: 50 });
 
 const MAX_PLUGINS = 50;
 const MAX_SANDBOX_GRANTS = 500;

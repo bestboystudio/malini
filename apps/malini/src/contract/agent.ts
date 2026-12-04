@@ -45,7 +45,7 @@ export const VARIANT_COUNT_SETTING = 'chat.variant-count';
 
 export const DEFAULT_VARIANT_COUNT = 5;
 
-export const VARIANT_COUNT_RANGE = Object.freeze({ min: 2, max: 10, step: 1 });
+export const VARIANT_COUNT_RANGE = Object.freeze({ min: 2, max: 50, step: 1 });
 
 export function variantCountOf(setting: string | null | undefined): number {
 	const count = Number.parseInt(setting ?? '', 10);

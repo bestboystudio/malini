@@ -26,7 +26,7 @@
 		<h3 id={headingId} class="text-fg-default text-sm font-medium">Variants</h3>
 		<span class="text-fg-default text-sm tabular-nums">{shown}</span>
 		<p class="text-fg-tertiary col-span-2 text-xs">
-			How many an agent offers when you ask for options. Ask for a number and that wins
+			How many takes you get on one question. Agents don't mind, ask for ten if you must
 		</p>
 	</div>
 	<Slider
@@ -44,7 +44,7 @@
 	<div class="text-fg-tertiary text-3xs relative h-4 font-mono" aria-hidden="true">
 		<span class="absolute left-0">{min}</span>
 		<span
-			class="text-brand-foreground absolute -translate-x-1/2"
+			class="text-brand-foreground absolute translate-x-1"
 			style:left={sliderPosition(DEFAULT_VARIANT_COUNT, min, max)}
 		>
 			Recommended
