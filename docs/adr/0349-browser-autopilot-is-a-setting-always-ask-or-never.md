@@ -24,11 +24,11 @@ What was missing was a way for the agent to keep the user's answer, so the quest
 - `canContinue` in `session.ts` compares `browserAutopilot`, so a changed mode gives the chat's next prompt a fresh Claude Code with the matching line, as a new variant count does.
 - **Settings → Agents → Browser autopilot** is a `ChoiceSwitch` of Always, Ask and Never in `BrowserAutopilotSettings.svelte`, under Variants, so the user moves it, and moves back what the agent kept.
   The row is named for the browser tab the user watches, not for the chore, after the user's pick over "Web errands".
+  Its line is "Sign-ups, API keys, orders. Agents do the clicking, you do the pasting", the user's pick of three drafts shown in the real Settings window, on the brand voice's **Glad to be here** rule: the chores, then who does which half.
 
 ## Consequences
 
 - A chat on `ask` asks once per errand until the user says always or never; a prompt that names the site skips the question.
 - The agent can change exactly one setting, and only to a value the user answered; every other setting stays the user's alone.
 - The bridge and the contract each hold the three values, as they do for the variant range; a change to one must reach the other.
-- The copy line under the row waits for the user's pick among the drafts shown in the real Settings window.
 - Enforced by `agent.test.ts` (`browserAutopilotOf`), `protocol.test.ts` (the three values and the tool in the protocol), `instructions.test.ts` (the line per mode), `browser-tools.test.ts` (the tool, its schema and its pre-approval), `service.test.ts` (the request writes the setting and refuses any other) and `tests/e2e/settings.spec.ts` ("Settings → Agents sets browser autopilot, ask until the user or the agent picks").
