@@ -648,3 +648,87 @@ test('Settings → Agents sets the window every chat compacts at, 280K until the
 		await app.close();
 	}
 });
+
+test('Settings are found from the search at the top, from ⌘K and from a link the agent gives, however sloppy the words', async () => {
+	test.setTimeout(180_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-settings-find-ws',
+			'Settings find',
+		);
+		await openWorkstream(page, workstreamId);
+
+		await openSettingsFromMenu(page);
+		const settings = page.getByRole('dialog', { name: 'Settings' });
+		const search = settings.getByRole('combobox', { name: 'Search settings' });
+		const found = settings.getByRole('listbox', { name: 'Settings found' }).getByRole('option');
+		await search.fill('varaints');
+		await expect(found.first()).toContainText('Variants');
+		await expect(found.first()).toHaveAttribute('aria-selected', 'true');
+		await search.fill('how do i stop the mac sleeping');
+		await expect(found.first()).toContainText('Keep working with the lid closed');
+		await search.fill('zzzz');
+		await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('status')).toHaveText(
+			'Nothing called “zzzz”',
+		);
+		await search.fill('varaints');
+		await search.press('Enter');
+		await expect(settingsSection(page, 'Agents')).toHaveAttribute('aria-current', 'page');
+		await expect(settings.getByRole('heading', { name: 'Variants' })).toBeInViewport();
+		await expect(search).toHaveValue('');
+		await search.fill('plain');
+		await search.press('Escape');
+		await expect(search).toHaveValue('');
+		await expect(settings).toBeVisible();
+		await captureFlow(app, 'settings-search');
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeHidden();
+
+		await page.keyboard.press('ControlOrMeta+k');
+		const center = page.getByRole('dialog', { name: 'Command center' });
+		await center.getByRole('combobox', { name: 'Command, setting or repository' }).fill('lid');
+		const options = center.getByRole('group', { name: 'Settings' }).getByRole('option');
+		await expect(options.first()).toContainText('Keep working with the lid closed');
+		await page.keyboard.press('Enter');
+		await expect(center).toHaveCount(0);
+		await expect(settingsSection(page, 'This Mac')).toHaveAttribute('aria-current', 'page');
+		await expect(
+			settings.getByRole('heading', { name: 'Keep working with the lid closed' }),
+		).toBeInViewport();
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeHidden();
+
+		writeFileSync(
+			join(app.home, 'malini-tool.json'),
+			JSON.stringify({ tool: 'settings_list', input: {} }),
+		);
+		await sendPrompt(page, 'MALINI_TOOL');
+		const listing = async (): Promise<AgentActionRecord | undefined> =>
+			(await invoke<AgentActionRecord[]>(page, 'automations.list-agent-actions')).find(
+				({ tool, status }) => tool === 'settings_list' && status !== 'running',
+			);
+		await expect
+			.poll(listing, { timeout: 20_000 })
+			.toMatchObject({ status: 'succeeded', approval: 'not-needed' });
+		const listed: Array<Record<string, unknown>> = JSON.parse((await listing())?.output ?? '[]');
+		expect(listed.find(({ id }) => id === 'variant-count')).toMatchObject({
+			path: 'Settings → Agents → Variants',
+			value: String(5),
+			link: '#/settings?setting=variant-count',
+		});
+
+		await sendPrompt(page, 'SETTINGS_LINK');
+		await page.getByRole('link', { name: 'Settings → Agents → Variants' }).click();
+		await expect(settings).toBeVisible();
+		await expect(settingsSection(page, 'Agents')).toHaveAttribute('aria-current', 'page');
+		await expect(settings.getByRole('heading', { name: 'Variants' })).toBeInViewport();
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});

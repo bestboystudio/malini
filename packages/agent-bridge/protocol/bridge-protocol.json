@@ -99,6 +99,7 @@
 		"files_open",
 		"secrets_request",
 		"widgets_save",
-		"settings_set"
+		"settings_set",
+		"settings_list"
 	]
 }

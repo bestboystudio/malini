@@ -1072,6 +1072,48 @@ describe('platform requests from the agent', () => {
 		);
 	});
 
+	it('lists every setting with its path, its value and the link that opens it, and logs the call', async () => {
+		seedWorkstream(test.db, test.appDataRoot, 'ws-1');
+		seedSession(test.db, 'sess-1', 'ws-1');
+		test.context.commands.define('app.list-settings', () => ({ 'chat.variant-count': '3' }));
+		const bridge = scriptedBridge();
+		service = await startAgentService(test.context, {
+			processFactory: bridge.factory,
+			bridgeScriptPath: test.appDataRoot,
+			spawnEnvironment: () => ({}),
+			leases: new AgentRunLeases(),
+			hooks: { captureCheckpoint: () => Promise.resolve('checkpoint') },
+			log: () => {},
+		});
+
+		bridge.send(platformRequest('l-1', 'settings_list', {}));
+		const answered = (): Record<string, unknown> | undefined =>
+			bridge.received.find(
+				(command) => command['cmd'] === 'platform_result' && command['requestId'] === 'l-1',
+			);
+		await waitFor(() => answered() !== undefined, 5_000, 'settings_list');
+		const listed: Array<Record<string, unknown>> = JSON.parse(String(answered()?.['text']));
+		expect(listed.find(({ id }) => id === 'variant-count')).toEqual({
+			id: 'variant-count',
+			path: 'Settings → Agents → Variants',
+			line: 'How many takes you get on one question.',
+			terms: expect.arrayContaining(['options', 'how many']),
+			value: '3',
+			link: '#/settings?setting=variant-count',
+		});
+		expect(listed.find(({ id }) => id === 'theme')).toMatchObject({ value: 'system' });
+		expect(listed.find(({ id }) => id === 'secrets')).toEqual({
+			id: 'secrets',
+			path: 'Tools → Secrets',
+			line: expect.any(String),
+			terms: expect.any(Array),
+			link: '#/settings?setting=secrets',
+		});
+		expect(all(test.db, 'SELECT tool, status, approval FROM agent_actions ORDER BY rowid')).toEqual(
+			[{ tool: 'settings_list', status: 'succeeded', approval: 'not-needed' }],
+		);
+	});
+
 	it("saves a widget in the chat's workstream and answers with the widget and its first reading", async () => {
 		seedWorkstream(test.db, test.appDataRoot, 'ws-1');
 		seedSession(test.db, 'sess-1', 'ws-1');

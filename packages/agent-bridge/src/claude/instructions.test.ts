@@ -179,6 +179,13 @@ describe('systemPromptAppend', () => {
 		);
 	});
 
+	it('sends the user to a setting through settings_list and a link that opens it', () => {
+		const prompt = systemPromptAppend('medium', undefined, undefined, false, false, true, 5);
+		expect(prompt).toContain('call `settings_list` from the `malini` MCP server');
+		expect(prompt).toContain('[Settings → Agents → Variants](#/settings?setting=variant-count)');
+		expect(prompt).toContain('Never change a setting for them');
+	});
+
 	it('asks for the number of variants the user picked', () => {
 		const seven = systemPromptAppend('medium', undefined, undefined, false, false, true, 7);
 		expect(seven).toContain('make 7 variants instead of one');

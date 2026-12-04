@@ -9,6 +9,8 @@
 		plainCodeHtml,
 	} from '$hyper-ui/components/code-tokens';
 	import { maskSensitiveText } from '$hyper-ui/components/sensitive';
+	import { routeFromHash } from '$shared/router/hash-router.svelte';
+	import { goto } from '$shared/router/navigation';
 	import { languageHintLabel, languageLabel, resolveLanguage } from '@malini/extension-api';
 	import { linkifyFileMentionsIn, markFileMentions } from './file-mention-links';
 	import { linkifyWikiLinksIn } from './wiki-links';
@@ -953,7 +955,12 @@
 			onopenfile?.(fileTarget, anchor);
 			return;
 		}
-		const url = safeExternalUrl(anchor.getAttribute('href'));
+		const href = anchor.getAttribute('href');
+		if (href?.startsWith('#/')) {
+			void goto(routeFromHash(href));
+			return;
+		}
+		const url = safeExternalUrl(href);
 		if (!url) return;
 		void externalUrlService.open(url).catch(() => undefined);
 	}

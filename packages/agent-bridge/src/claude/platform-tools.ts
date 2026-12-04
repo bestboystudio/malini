@@ -25,6 +25,7 @@ export const PRE_APPROVED_PLATFORM_TOOLS = [
 	'secrets_request',
 	'widgets_save',
 	'settings_set',
+	'settings_list',
 ] as const satisfies readonly PlatformTool[];
 
 const SHIP_ONLY_WHEN_ASKED =
@@ -296,6 +297,12 @@ export function platformTools(request: PlatformToolRequester, addMcpServer: McpS
 					.describe('What the user picked: always, ask or never'),
 			},
 			(input) => call('settings_set', input),
+		),
+		tool(
+			'settings_list',
+			'List every setting Malini has: its id, its path such as Settings → Agents → Variants, one line on what it does, the words people use for it, its value where Malini keeps one, and the link that opens it. Call it when the user asks where a setting is, how to make Malini behave differently, or whether something can be turned off or changed, and whenever a setting would solve what they ask, even in sloppy words: match their words against the titles, lines and terms, since what a setting is called rarely matches what the user calls it. Point them to it with its path, its line and its link as a markdown link, `[Settings → Agents → Variants](#/settings?setting=variant-count)`, which opens Settings on that row when they click it in the chat; a setting on its own page links to that page. Never change a setting for them: only browser-autopilot has `settings_set`, for an answer they gave. It needs no approval. Returns JSON: an array of { id, path, line, terms, value, link }.',
+			{},
+			() => call('settings_list', {}),
 		),
 		tool(
 			'widgets_save',

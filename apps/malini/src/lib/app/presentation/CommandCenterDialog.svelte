@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SETTING_PLACES } from '$contract/settings-catalog';
 	import { focusFromUser } from '$shared/shell/unclaimed-focus';
 	import { onMount, tick } from 'svelte';
 	import { Checkbox } from '$hyper-ui/components/checkbox';
@@ -39,6 +40,7 @@
 	import { plural } from '$lib/stats/stats.api';
 	import { closeCommandCenterCommand } from '$lib/app/application/commands/close-command-center.command';
 	import { openCommandCenterCommand } from '$lib/app/application/commands/open-command-center.command';
+	import { openSettingCommand } from '$lib/app/application/commands/open-setting.command';
 	import { runMenuChoiceCommand } from '$lib/app/application/commands/run-menu-choice.command';
 	import {
 		COMMAND_CENTER_COMMANDS,
@@ -70,7 +72,7 @@
 		settings: 'settings',
 	};
 	const INPUT_LABELS: Readonly<Record<CommandCenterMode, string>> = {
-		commands: 'Command or repository',
+		commands: 'Command, setting or repository',
 		find: 'Search repositories',
 		'new-repository': 'Repository name',
 		start: 'Repository',
@@ -140,7 +142,7 @@
 	let owner: string = $derived(owners[0] ?? '');
 	const newName = $derived(githubRepositoryName(query));
 	const placeholder = $derived.by((): string => {
-		if (mode === 'commands') return 'Type a command or a repository';
+		if (mode === 'commands') return 'Type a command, a setting or a repository';
 		if (mode === 'new-repository') return 'Name it';
 		if (mode === 'start') return 'Pick a repository';
 		if (repositories === null) return 'Search repositories or paste a URL';
@@ -184,6 +186,7 @@
 		if (entry.kind === 'command') return `command:${entry.command.id}`;
 		if (entry.kind === 'repository') return `repository:${entry.repository.fullName}`;
 		if (entry.kind === 'clone-url') return `url:${entry.url}`;
+		if (entry.kind === 'setting') return `setting:${entry.setting.id}`;
 		return 'create';
 	}
 
@@ -207,6 +210,11 @@
 		}
 		if (entry.kind === 'create') {
 			openCommandCenterCommand('new-repository');
+			return;
+		}
+		if (entry.kind === 'setting') {
+			closeCommandCenterCommand();
+			openSettingCommand(entry.setting);
 			return;
 		}
 		const { id } = entry.command;
@@ -310,7 +318,7 @@
 			role="listbox"
 			aria-label={mode === 'find' || mode === 'start'
 				? 'Your repositories'
-				: 'Commands and repositories'}
+				: 'Commands, settings and repositories'}
 			class="styled-scrollbar max-h-88 overflow-y-auto p-1.5"
 		>
 			{#each groups as group, groupIndex (group.heading ?? groupIndex)}
@@ -352,6 +360,14 @@
 									state={stateOf(entry.repository)}
 									{nowMs}
 								/>
+							{:else if entry.kind === 'setting'}
+								<span class="text-fg-secondary grid size-5 place-items-center">
+									<Icon name="settings" size={16} />
+								</span>
+								<span class="text-fg-default min-w-0 flex-1 truncate">{entry.setting.title}</span>
+								<span class="text-fg-tertiary shrink-0 text-xs">
+									{SETTING_PLACES[entry.setting.place].path.join(' › ')}
+								</span>
 							{:else if entry.kind === 'clone-url'}
 								<span class="text-fg-secondary grid size-5 place-items-center">
 									<Icon name="cloud-download" size={16} />

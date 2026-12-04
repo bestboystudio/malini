@@ -101,4 +101,5 @@ export const BRIDGE_PLATFORM_TOOLS = [
 	'secrets_request',
 	'widgets_save',
 	'settings_set',
+	'settings_list',
 ] as const;

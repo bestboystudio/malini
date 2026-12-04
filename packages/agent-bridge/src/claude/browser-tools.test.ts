@@ -216,6 +216,7 @@ describe('malini MCP server', () => {
 					{ name: 'files_open' },
 					{ name: 'secrets_request' },
 					{ name: 'settings_set' },
+					{ name: 'settings_list' },
 					{ name: 'widgets_save' },
 					{ name: 'mcp_servers_add' },
 				],
@@ -431,6 +432,7 @@ describe('malini MCP server', () => {
 			'mcp__malini__secrets_request',
 			'mcp__malini__widgets_save',
 			'mcp__malini__settings_set',
+			'mcp__malini__settings_list',
 		]);
 	});
 

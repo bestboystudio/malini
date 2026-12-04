@@ -39,6 +39,7 @@ function names(groups: ReturnType<typeof commandCenterGroups>): readonly string[
 			if (entry.kind === 'command') return entry.command.label;
 			if (entry.kind === 'repository') return entry.repository.fullName;
 			if (entry.kind === 'clone-url') return entry.url;
+			if (entry.kind === 'setting') return entry.setting.title;
 			return `create ${entry.name}`;
 		}),
 	);
@@ -56,11 +57,29 @@ describe('the command center', () => {
 
 	it('finds commands and repositories from one search', () => {
 		const groups = commandCenterGroups(search({ query: 'bestboy' }));
-		expect(groups.map((group) => group.heading)).toEqual(['Your repositories']);
-		expect(names(groups)).toEqual([['bestboyhq/malini', 'bestboyhq/grip']]);
-		expect(names(commandCenterGroups(search({ query: 'new' })))).toEqual([
-			['New repository', 'New chat'],
+		expect(groups.map((group) => group.heading)).toEqual(['Your repositories', 'Settings']);
+		expect(names(groups)[0]).toEqual(['bestboyhq/malini', 'bestboyhq/grip']);
+		expect(names(commandCenterGroups(search({ query: 'new' })))[0]).toEqual([
+			'New repository',
+			'New chat',
 		]);
+	});
+
+	it('finds a setting from sloppy words, after the commands and the repositories', () => {
+		expect(
+			commandCenterGroups(search({ query: 'varaints' })).map((group) => group.heading),
+		).toEqual(['Settings']);
+		expect(names(commandCenterGroups(search({ query: 'varaints' })))).toEqual([['Variants']]);
+		expect(commandCenterGroups(search({ query: 'folder' })).map((group) => group.heading)).toEqual([
+			'Commands',
+			'Settings',
+		]);
+		expect(names(commandCenterGroups(search({ query: 'folder' })))[0]).toEqual(['Open a folder']);
+		expect(
+			commandCenterGroups(search({ mode: 'find', query: 'varaints' })).map(
+				(group) => group.heading,
+			),
+		).not.toContain('Settings');
 	});
 
 	it('searches names and descriptions on every word while finding', () => {

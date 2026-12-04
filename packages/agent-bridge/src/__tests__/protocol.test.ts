@@ -936,6 +936,7 @@ describe('protocol: parseCommandLine', () => {
 				'secrets_request',
 				'widgets_save',
 				'settings_set',
+				'settings_list',
 			]);
 		});
 

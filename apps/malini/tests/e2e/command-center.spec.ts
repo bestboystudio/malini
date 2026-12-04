@@ -34,7 +34,7 @@ test('⌘K runs a command or finds any repository you work on, on GitHub or only
 		await openRepositoriesPage(page);
 
 		const center = page.getByRole('dialog', { name: 'Command center' });
-		const commands = center.getByRole('combobox', { name: 'Command or repository' });
+		const commands = center.getByRole('combobox', { name: 'Command, setting or repository' });
 		const search = center.getByRole('combobox', { name: 'Search repositories' });
 		const options = center.getByRole('option');
 

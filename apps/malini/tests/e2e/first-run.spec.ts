@@ -272,7 +272,9 @@ test('a new install opens on a picker with no chat, GitHub lists your repositori
 		await expect(repositories.getByRole('button')).toHaveCount(2, { timeout: 20_000 });
 		await expect(sidebar).toHaveCount(0);
 		await page.keyboard.press('ControlOrMeta+k');
-		await expect(center.getByRole('combobox', { name: 'Command or repository' })).toBeFocused();
+		await expect(
+			center.getByRole('combobox', { name: 'Command, setting or repository' }),
+		).toBeFocused();
 		await page.keyboard.press('ControlOrMeta+k');
 		await expect(center).toHaveCount(0);
 

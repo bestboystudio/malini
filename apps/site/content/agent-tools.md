@@ -179,6 +179,19 @@ On **Never**, the agent gives you the link and the step in **Needs:** instead, a
 | -------------- | -------------------------------------------------------------------------------------------------------------- |
 | `settings_set` | Keeps your answer about browser autopilot, **Always** or **Never**, and changes no other setting. No approval. |
 
+## Settings
+
+Ask the chat where a setting is, or how to make Malini behave differently, in whatever words come to mind: "how do I get fewer variants", "stop asking me about the browser", "can it stay awake with the lid closed".
+The agent reads Malini's settings and points you to the one you mean, with its path, one line on what it does and a link.
+The link opens Settings on that row, lit for a moment, or the page a setting lives on, Tools, Automations, Brain or Profile.
+The agent changes nothing: only browser autopilot has a tool, and only for an answer you gave.
+
+| Tool            | What it does                                                                                                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings_list` | Lists every setting: its path, such as Settings → Agents → Variants, what it does, the words people use for it, its value where Malini keeps one, and its link. No approval. |
+
+The same list is what [Settings searches](/malini/docs/chat.md#find-a-setting) and what **⌘K** lists under **Settings**.
+
 ## Secrets
 
 A secret, such as an API key, is a name to the agent.
@@ -371,7 +384,7 @@ Merge still waits for checks, fixes what fails and resolves conflicts first, and
 
 ## You decide how often it asks
 
-- The read tools, `automations_list`, `events_list`, `repositories_list` and `workstreams_list`, run without asking, and so do `files_open`, which only opens a file for you, `widgets_save`, which only changes your own board, `secrets_request`, which only asks you, `settings_set`, which only keeps what you answered about browser autopilot, `workstreams_create` and `workstreams_send`.
+- The read tools, `automations_list`, `events_list`, `repositories_list`, `settings_list` and `workstreams_list`, run without asking, and so do `files_open`, which only opens a file for you, `widgets_save`, which only changes your own board, `secrets_request`, which only asks you, `settings_set`, which only keeps what you answered about browser autopilot, `workstreams_create` and `workstreams_send`.
 - Nothing inside the chat's own work asks: archiving a workstream it started, or one those started in turn, and running an automation in its own workstream or in one it started go through without asking.
 - **Merge**, **Open draft** that opens a pull request, and any automation whose Thens reach either always ask, since [shipping is your call](#shipping-is-your-call).
   **Open draft** that pushes to the open draft of a workstream in the chat's own work runs without asking.

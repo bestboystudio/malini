@@ -935,6 +935,7 @@ const PRE_APPROVED_TOOLS = new Set([
 	'secrets_request',
 	'widgets_save',
 	'settings_set',
+	'settings_list',
 ]);
 
 function fakePick(prompt, choices) {
@@ -1119,6 +1120,17 @@ const respond = async (sessionId, runId, prompt) => {
 			runId,
 			contentId: 'c1',
 			text: 'Browser autopilot: ' + (autopilotOfRun.get(runId) ?? 'none'),
+		});
+		event({ type: 'run.completed', runId, summary: 'done' });
+		event({ type: 'session.state', sessionId, status: 'completed' });
+		return;
+	}
+	if (prompt.includes('SETTINGS_LINK')) {
+		event({
+			type: 'assistant.message',
+			runId,
+			contentId: 'c1',
+			text: 'How many takes you get on one question. Change it in [Settings → Agents → Variants](#/settings?setting=variant-count).',
 		});
 		event({ type: 'run.completed', runId, summary: 'done' });
 		event({ type: 'session.state', sessionId, status: 'completed' });
