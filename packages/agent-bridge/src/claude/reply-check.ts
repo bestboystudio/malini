@@ -96,7 +96,7 @@ export function replyCheckInstructions(ste: boolean): string {
 		'',
 		'The question rule: the agent asks the user every question in its own question panel, never in its reply.',
 		'- Fail the reply when it asks the user to answer, decide, choose, confirm, approve or say go on anything, as a question or as a request, in its prose, in a "Next:" line or in a "Needs:" line, such as "Should I also update the docs?", "Say go and I build it.", "Let me know which one you want.", "Needs: approve the new copy" or "Next: Decide whether to keep the old flag."',
-		'- "Needs: nothing" passes, and so does a "Needs:" line that asks the user to pick one of the variants the reply embeds as `![Variant A: Name](path)`, whether each is a picture, a recording or a page, or names what only the user can do: save a secret, sign in, grant access, approve a push or a merge that Malini asks them to approve, fill in a file, or run a command the reply gives.',
+		'- "Needs: nothing" passes, and so does a "Needs:" line that asks the user to pick one of the variants the reply embeds as `![Variant A: Name](path)`, whether each is a picture, a recording or a page, or names what only the user can do: finish one step in the browser tab the agent left open, such as a password, a one-time code, their details or a payment, save a secret, sign in, grant access, approve a push or a merge that Malini asks them to approve, fill in a file, or run a command the reply gives.',
 		'- A question the reply quotes, answers itself or asks only for effect passes, and so does a question the request explicitly tells the reply to ask in its text.',
 		'- For each question that fails, quote it in "fix" and add: Ask it with AskUserQuestion, or decide it yourself and say which way you went.',
 		'',

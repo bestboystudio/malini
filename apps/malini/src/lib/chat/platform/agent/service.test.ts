@@ -10,6 +10,7 @@ import {
 import { parseWidgetData } from '$contract/widgets';
 import { all, isRecord, run } from '$main/db/rows';
 import { BrowserDialogOpen, type BrowserDialog } from '$lib/browser/browser.platform';
+import type { SecretsPlatform } from '$lib/secrets/secrets.platform';
 import type { WidgetsPlatform } from '$lib/widgets/widgets.platform';
 import { AgentRunLeases } from './lifecycle';
 import type { BridgeProcess, BridgeProcessFactory } from './process';
@@ -245,11 +246,25 @@ describe('browser requests from the agent', () => {
 				const dialog: BrowserDialog = accept ? { type: 'alert', message: 'Saved' } : DELETE_PLAN;
 				return { dialog, accepted: accept, page: PRICING };
 			},
+			readText: async ({ workstreamId }, selector) => {
+				calls.push(`read ${workstreamId} ${selector}`);
+				return 'sk_live_1';
+			},
 			close: async ({ workstreamId, tabId }) => {
 				calls.push(`close ${workstreamId} ${tabId}`);
 				const wasOpen = !closed;
 				closed = true;
 				return wasOpen;
+			},
+		};
+		const kept: string[] = [];
+		const secrets: SecretsPlatform = {
+			request: () => ({}),
+			valuesReaching: () => ({}),
+			allValues: () => [],
+			keep: (repository, name, value) => {
+				kept.push(`${repository} ${name} ${String(value)}`);
+				return { name: `${name}_2`, repository, created: true };
 			},
 		};
 		const bridge = scriptedBridge();
@@ -260,6 +275,7 @@ describe('browser requests from the agent', () => {
 			leases: new AgentRunLeases(),
 			hooks: { captureCheckpoint: () => Promise.resolve('checkpoint') },
 			browser,
+			secrets,
 			log: () => {},
 		});
 
@@ -299,10 +315,13 @@ describe('browser requests from the agent', () => {
 		bridge.send(browserRequest('req-28', { action: 'dialog', accept: false }));
 		bridge.send(browserRequest('req-29', { action: 'dialog', accept: true }));
 		bridge.send(browserRequest('req-30', { action: 'press', key: 'w', holdSeconds: 2 }));
+		bridge.send(
+			browserRequest('req-31', { action: 'keep-secret', selector: '#key', name: 'STRIPE_KEY' }),
+		);
 
 		const results = (): Array<Record<string, unknown>> =>
 			bridge.received.filter((command) => command['cmd'] === 'browser_result');
-		await waitFor(() => results().length === 30, 5_000, 'thirty browser results');
+		await waitFor(() => results().length === 31, 5_000, 'thirty-one browser results');
 		const answerTo = (requestId: string): Record<string, unknown> | undefined =>
 			results().find((command) => command['requestId'] === requestId);
 
@@ -337,7 +356,13 @@ describe('browser requests from the agent', () => {
 			'dialog ws-1 false',
 			'dialog ws-1 true',
 			'press ws-1 w 2',
+			'read ws-1 #key',
 		]);
+		expect(kept).toEqual(['project-ws-1 STRIPE_KEY sk_live_1']);
+		expect(answerTo('req-31')).toMatchObject({
+			ok: true,
+			text: 'Saved $STRIPE_KEY_2 for project-ws-1, read from `#key`. Use $STRIPE_KEY_2 in commands; the value stays in the keychain.',
+		});
 		expect(answerTo('req-1')).toEqual({
 			cmd: 'browser_result',
 			id: expect.any(String),
@@ -512,6 +537,7 @@ describe('browser requests from the agent', () => {
 			resize: unused,
 			upload: unused,
 			answerDialog: unused,
+			readText: unused,
 			close: unused,
 		};
 		const bridge = scriptedBridge();

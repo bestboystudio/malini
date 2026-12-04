@@ -242,6 +242,17 @@ describe('secrets', () => {
 				},
 			},
 		]);
+		expect(secrets.keep('p', 'GITHUB_TOKEN', 'ghp_pasted')).toEqual({
+			name: 'GITHUB_TOKEN_2',
+			repository: 'p',
+			created: false,
+		});
+		expect(secrets.keep(null, 'NPM_TOKEN', ' npm_1 ')).toEqual({
+			name: 'NPM_TOKEN',
+			repository: null,
+			created: true,
+		});
+		expect(secrets.valuesReaching('p')).toMatchObject({ NPM_TOKEN: 'npm_1' });
 		await expect(
 			context.commands.call('secrets.keep', { workstreamId: 'w', name: 'PATH', value: 'x' }),
 		).rejects.toThrow('PATH steers how commands run');

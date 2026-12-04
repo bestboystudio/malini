@@ -47,6 +47,20 @@ describe('systemPromptAppend', () => {
 			'They replace agent-browser, Playwright MCP, Puppeteer and any Chrome you launch to look at a page, even where other instructions name one',
 		);
 		expect(prompt).toContain('Keep it open only while the user should look at or use that page');
+		expect(prompt).toContain(
+			"an API key, a token, an OAuth app, a webhook, a DNS record, a domain, a plan, a purchase or an order, do it yourself in Malini's browser",
+		);
+		expect(prompt).toContain('Never hand the user a list of steps for their own browser');
+		expect(prompt).toContain(
+			'Hand over only the one step that is theirs and no tool of yours can do',
+		);
+		expect(prompt).toContain('goes to the keychain with `browser_keep_secret`');
+		expect(prompt).toContain(
+			'fill every other field, leave that one to the user and name it in `Needs:`',
+		);
+		expect(prompt).toContain(
+			'Ask for it with `secrets_request` only when no page you can open shows it',
+		);
 		expect(prompt).toContain('give it a `when` trigger written from `events_list`');
 		expect(prompt).toContain(
 			'run Open draft or Merge, whichever they asked for, with `automations_run` and its id in `workstream`',
@@ -82,7 +96,6 @@ describe('systemPromptAppend', () => {
 		expect(prompt).not.toContain('`keys`');
 		expect(prompt).toContain('is set in each command you run as `$NAME`');
 		expect(prompt).toContain('masks its value as `[secret]` in every output');
-		expect(prompt).toContain('ask for it with `secrets_request`');
 		expect(prompt).toContain('Never ask the user to paste a secret into the chat');
 		expect(prompt).toContain('one-line bullet that starts with `Next:`');
 		expect(prompt).toContain('one short action you settled yourself, naming what it changes');

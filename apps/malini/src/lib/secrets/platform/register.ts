@@ -33,6 +33,7 @@ export type SecretsPlatform = Readonly<{
 	request(asked: AskedSecrets): Readonly<Record<string, unknown>>;
 	valuesReaching(repository: string | null): Record<string, string>;
 	allValues(): string[];
+	keep(repository: string | null, name: string, value: unknown): KeptSecret;
 }>;
 
 type SecretsContext = Pick<MainContext, 'db' | 'events'>;
@@ -65,6 +66,7 @@ export function registerSecrets(context: MainContext, deps: SecretsPlatformDeps)
 		request: (asked) => requestSecrets(context, keychain, asked),
 		valuesReaching: (repository) => keychain.valuesReaching(repository),
 		allValues: () => keychain.allValues(),
+		keep: (repository, name, value) => keepValue(context, keychain, repository, name, value),
 	};
 }
 
@@ -126,9 +128,19 @@ async function keepSecret(
 	input: Input,
 ): Promise<KeptSecret> {
 	const workstreamId = requiredText(input, 'workstreamId');
-	const name = validName(input['name']);
-	const value = secretValue(name, input['value']);
 	const repository = await workstreamRepositoryName(db, workstreamId);
+	return keepValue({ events }, keychain, repository, input['name'], input['value']);
+}
+
+function keepValue(
+	{ events }: Pick<SecretsContext, 'events'>,
+	keychain: Keychain,
+	repository: string | null,
+	asked: unknown,
+	given: unknown,
+): KeptSecret {
+	const name = validName(asked);
+	const value = secretValue(name, given);
 	const reaching = Object.entries(keychain.valuesReaching(repository));
 	const same = reaching.find(([, saved]) => saved === value)?.[0];
 	if (same !== undefined) return { name: same, repository, created: false };

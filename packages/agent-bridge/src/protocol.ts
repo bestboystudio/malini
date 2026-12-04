@@ -285,6 +285,7 @@ export type BrowserRequest =
 			readonly paths: readonly string[];
 	  }
 	| { readonly action: 'dialog'; readonly accept: boolean }
+	| { readonly action: 'keep-secret'; readonly selector: string; readonly name: string }
 	| { readonly action: 'close' };
 
 export interface BrowserResult {

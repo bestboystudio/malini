@@ -238,6 +238,20 @@ export function maliniTools(
 			({ accept }) => run({ action: 'dialog', accept }),
 		),
 		tool(
+			'browser_keep_secret',
+			"Save a secret a page in Malini's browser shows, such as an API key or a token it just made, straight into the user's keychain under a name, without the value passing through you. The selector is the element that shows the value, or the field that holds it. Malini reads it, seals it and sets $NAME in every command you run, so use $NAME from then on and never type, paste or write the value anywhere.",
+			{
+				selector: target.describe(TARGET),
+				name: z
+					.string()
+					.regex(/^[A-Za-z_][A-Za-z0-9_]*$/u)
+					.describe(
+						'The name commands read it as, such as STRIPE_SECRET_KEY. A name already saved with another value gets a number, STRIPE_SECRET_KEY_2',
+					),
+			},
+			({ selector, name }) => run({ action: 'keep-secret', selector, name }),
+		),
+		tool(
 			'browser_close',
 			"Close the tab you opened in Malini's browser, its page included, once the user no longer needs to see it. Tabs the user opened stay. browser_open opens a new tab again.",
 			{},

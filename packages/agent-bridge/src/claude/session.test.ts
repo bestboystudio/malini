@@ -434,6 +434,7 @@ describe('ClaudeSession', () => {
 			'mcp__malini__browser_resize',
 			'mcp__malini__browser_upload',
 			'mcp__malini__browser_dialog',
+			'mcp__malini__browser_keep_secret',
 			'mcp__malini__browser_close',
 			'mcp__malini__automations_list',
 			'mcp__malini__events_list',
