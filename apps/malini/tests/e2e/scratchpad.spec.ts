@@ -6,6 +6,7 @@ import {
 	expectAssistantReply,
 	expectCleanConsole,
 	holdCheckouts,
+	invoke,
 	launchMalini,
 	listProjects,
 	openWorkstream,
@@ -76,7 +77,7 @@ test('a repository page is its scratchpad: checkbox lists tick and nest, every i
 		await expect(pad.getByRole('heading', { name: 'Wave as well' })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(card).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Collapse alpha' })).toBeFocused();
+		await expect(repository).toBeFocused();
 
 		const workstreams = sidebar.getByTestId('sidebar-workstream');
 		await pad.getByText('Say hello to the fake bridge').hover({ position: { x: 2, y: 8 } });
@@ -104,6 +105,52 @@ test('a repository page is its scratchpad: checkbox lists tick and nest, every i
 		await workstreams.filter({ hasNotText: 'Alpha work' }).first().click();
 		await expect(page.getByTestId('transcript-pane')).toBeVisible({ timeout: 20_000 });
 		await expectAssistantReply(page);
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('the hover card opens at the line last used on the page, and the page at the line last used in the card', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const alpha = await createSourceRepo(app.root, 'alpha');
+		await seedWorkstream(page, alpha, 'e2e-pad-spot', 'Alpha work');
+		await invoke(page, 'scratchpad.save', {
+			repositoryFullName: 'alpha',
+			content: JSON.stringify({
+				type: 'doc',
+				content: Array.from({ length: 80 }, (_, index) => ({
+					type: 'paragraph',
+					content: [{ type: 'text', text: `Line ${index + 1}` }],
+				})),
+			}),
+		});
+		await page.reload();
+
+		const sidebar = page.getByRole('navigation', { name: 'Connected repositories' });
+		const repository = sidebar.getByRole('link', { name: 'Open alpha' });
+		await repository.click({ timeout: 20_000 });
+		const main = page.getByRole('main', { name: 'alpha scratchpad' });
+		const pad = main.getByRole('textbox', { name: 'Scratchpad for alpha' });
+		await pad.getByText('Line 70', { exact: true }).click({ timeout: 20_000 });
+
+		await repository.hover();
+		const card = page.getByTestId('sidebar-repository-card');
+		const cardPad = card.getByRole('textbox', { name: 'Scratchpad for alpha' });
+		await expect(cardPad.getByText('Line 70', { exact: true })).toBeInViewport();
+		await expect(cardPad.getByText('Line 1', { exact: true })).not.toBeInViewport();
+		await cardPad.getByText('Line 2', { exact: true }).click();
+		await page.keyboard.press('Escape');
+		await expect(card).toHaveCount(0);
+
+		await sidebar.getByTestId('sidebar-workstream').first().click();
+		await expect(page.getByTestId('transcript-pane')).toBeVisible({ timeout: 20_000 });
+		await repository.click();
+		await expect(pad.getByText('Line 2', { exact: true })).toBeInViewport({ timeout: 20_000 });
+		await expect(pad.getByText('Line 70', { exact: true })).not.toBeInViewport();
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

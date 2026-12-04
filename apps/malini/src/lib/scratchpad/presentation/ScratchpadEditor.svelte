@@ -35,8 +35,10 @@
 		label: string;
 		placeholder?: string;
 		compact?: boolean;
+		spot?: number | null;
 		onchange: (content: string, blank: boolean) => void;
 		onstart: ((start: ScratchpadStart) => void) | null;
+		onspot?: (pos: number) => void;
 	}
 
 	type GutterRow = ScratchpadNote & Readonly<{ top: number; height: number; lineHeight: number }>;
@@ -45,7 +47,16 @@
 	const START_LABEL = 'Move into a new workstream';
 	const HOVER_SLACK_PX = 12;
 
-	let { content, label, placeholder, compact = false, onchange, onstart }: Props = $props();
+	let {
+		content,
+		label,
+		placeholder,
+		compact = false,
+		spot = null,
+		onchange,
+		onstart,
+		onspot,
+	}: Props = $props();
 
 	const opened = readScratchpadDocument(untrack(() => content));
 	const uid = $props.id();
@@ -62,6 +73,7 @@
 	let dismissedAt: number | null = null;
 	let editor: Editor | null = null;
 	let resizeObserver: ResizeObserver | null = null;
+	let scrollParent: HTMLElement | null = null;
 	let shown = untrack(() => content);
 
 	const blocks = $derived(slash === null ? [] : matchingBlocks(slash.query));
@@ -98,11 +110,18 @@
 				if (transaction.docChanged) measure();
 				trackSlash();
 			},
+			onSelectionUpdate: ({ editor: updated }) => {
+				if (updated.isFocused) onspot?.(updated.state.selection.head);
+			},
 			onBlur: () => dismissSlash(),
 		});
 		resizeObserver = new ResizeObserver(measure);
 		resizeObserver.observe(editor.view.dom);
 		measure();
+		scrollParent = scrollParentOf(host);
+		scrollParent?.addEventListener('scroll', onScroll, { passive: true });
+		const remembered = untrack(() => spot);
+		if (remembered !== null) requestAnimationFrame(() => showSpot(remembered));
 	});
 
 	$effect(() => {
@@ -130,9 +149,38 @@
 
 	onDestroy(() => {
 		resizeObserver?.disconnect();
+		scrollParent?.removeEventListener('scroll', onScroll);
 		editor?.destroy();
 		editor = null;
 	});
+
+	function scrollParentOf(element: HTMLElement): HTMLElement | null {
+		for (let node = element.parentElement; node; node = node.parentElement) {
+			const { overflowY } = getComputedStyle(node);
+			if (overflowY === 'auto' || overflowY === 'scroll') return node;
+		}
+		return null;
+	}
+
+	function showSpot(pos: number): void {
+		if (!editor) return;
+		const { doc } = editor.state;
+		const resolved = doc.resolve(Math.min(pos, doc.content.size));
+		const index = Math.min(resolved.index(0), doc.childCount - 1);
+		const block = editor.view.nodeDOM(resolved.posAtIndex(index, 0));
+		if (block instanceof Element) block.scrollIntoView({ block: 'center' });
+	}
+
+	function onScroll(): void {
+		if (!editor || !scrollParent) return;
+		const box = editor.view.dom.getBoundingClientRect();
+		const frame = scrollParent.getBoundingClientRect();
+		const top = Math.max(box.top, frame.top);
+		const bottom = Math.min(box.bottom, frame.bottom);
+		if (bottom <= top) return;
+		const found = editor.view.posAtCoords({ left: box.left + 1, top: (top + bottom) / 2 });
+		if (found) onspot?.(found.pos);
+	}
 
 	function start(pos: number): void {
 		if (!editor || !onstart) return;
@@ -333,7 +381,7 @@
 			{/each}
 		</div>
 	</DropdownLayer>
-	<div class="absolute inset-y-0 -left-9 w-9">
+	<div class={['absolute inset-y-0', compact ? '-left-7 w-7' : '-left-9 w-9']}>
 		{#each rows as row (row.pos)}
 			{#if onstart && row.pos === hoveredPos && row.prompt.length > 0}
 				<div

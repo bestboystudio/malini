@@ -16,15 +16,20 @@ This amends 0288.
   `ScratchpadIdeasCount`, `ScratchpadIdeasPreview`, `ideasLabel` and `scratchpadIdeas` are deleted.
 - The repository's hover card in `Sidebar.svelte` renders `Scratchpad` with `compact`, the same component and the same `scratchpadsAggregate` as the repository page, so a line typed in the card shows on the page at once and the other way round.
   `compact` on `ScratchpadEditor` trims the page's rhythm to the card, drops the bottom padding and never takes focus on mount, so hovering a row steals no focus.
-  The card is 384 pixels wide, scrolls past 360 pixels of notes, and keeps the gutter with **Move into a new workstream** in its left padding.
+  The card is 384 pixels wide, scrolls past 360 pixels of notes, and keeps a 28 pixel gutter with **Move into a new workstream** in 32 pixels of left padding.
+- Both editors report the spot they show: the caret's position on every selection change while focused, and the position at the middle of the visible notes on every scroll of their scroll container.
+  `scratchpadSpotsStore` keeps the last spot per repository for the session, through `rememberScratchpadSpotCommand` and `scratchpadSpotQuery`, and an editor that mounts with a spot scrolls its container so that spot's block sits in the middle.
+  So the card opens where the page was last read or edited, and the page opens where the card was.
 - hyper-ui's `HoverCard` pins itself while an `input`, a `textarea` or a contenteditable inside it holds focus, so the pointer may leave and the backdrop of 0335 takes the next click outside.
   Focus leaving the card to anything outside it closes it.
   While the card holds focus, an exclusive overlay that opens does not close it, and a press on that overlay's layer does not either, so the editor's slash menu works.
   ProseMirror marks every Escape as handled, so the card cannot tell a consumed Escape by `defaultPrevented`; instead the editor stops the propagation of an Escape that closed its slash menu, and any other Escape reaches the card and closes it.
+  Escape returns focus to the trigger's `data-hovercard-focus` control when it has one, the row's link, and otherwise to the trigger's first control.
 
 ## Consequences
 
 An idea is written from any chat without leaving it, and the sidebar row is only its name, its clock count and the new workstream button.
 A hover card that holds a text field now stays until Escape, a click outside or focus leaving it, as a pinned card does.
-`apps/malini/tests/e2e/scratchpad.spec.ts` checks that the card edits the same scratchpad as the page, that its slash menu opens and closes without closing the card, and that Escape then closes it and returns focus to the row's first control, its disclosure.
+`apps/malini/tests/e2e/scratchpad.spec.ts` checks that the card edits the same scratchpad as the page, that its slash menu opens and closes without closing the card, that Escape then closes it and returns focus to the row's link, and that the card opens at the line last used on the page and the page at the line last used in the card.
+A spot lives only for the session; after a restart both open at the top.
 A popup inside a hover card that wants to keep an Escape must stop its propagation itself; nothing checks that.

@@ -188,7 +188,10 @@
 		if (event.key !== 'Escape' || !open) return;
 		pinned = false;
 		hoverSuppressed = true;
-		returnFocus(triggerEl.querySelector<HTMLElement>('button,[href],[tabindex]'));
+		returnFocus(
+			triggerEl.querySelector<HTMLElement>('[data-hovercard-focus]') ??
+				triggerEl.querySelector<HTMLElement>('button,[href],[tabindex]'),
+		);
 		setOpen(false);
 	}
 

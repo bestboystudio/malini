@@ -1273,6 +1273,7 @@
 					<a
 						href={repositoryHref(row.repo.id)}
 						data-navigation-path-id="expected-path:workstream-sidebar.repository"
+						data-hovercard-focus
 						aria-label={`Open ${row.repo.fullName}`}
 						aria-describedby={`repository-saved-${collapseId}`}
 						aria-current={row.repo.id === openRepositoryId ? 'page' : undefined}
@@ -1719,7 +1720,7 @@
 			</div>
 		</div>
 		<div
-			class="border-surface-elevated-border -mx-3 -mb-3 max-h-[min(360px,50vh)] overflow-y-auto border-t py-3 pr-3 pl-12"
+			class="border-surface-elevated-border -mx-3 -mb-3 max-h-[min(360px,50vh)] overflow-y-auto border-t py-3 pr-3 pl-8"
 		>
 			<Scratchpad
 				repositoryFullName={repository.fullName}
