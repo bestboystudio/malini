@@ -613,6 +613,7 @@ export function createIpc(options: RunOptions = {}): IpcBundle {
 				cmd.outsideAllowed,
 				cmd.compactOutput,
 				cmd.variants,
+				cmd.webErrands,
 			);
 		} catch (err) {
 			emitRunFailure(cmd.runId, cmd.sessionId, 'SEND_PROMPT_FAILED', errorMessage(err));

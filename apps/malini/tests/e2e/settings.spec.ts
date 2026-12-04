@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test, type Page } from '@playwright/test';
@@ -6,8 +7,12 @@ import {
 	CONTEXT_WINDOW_SETTING,
 	STE_REPLIES_SETTING,
 	VARIANT_COUNT_SETTING,
+	WEB_ERRANDS_SETTING,
 } from '../../src/contract/agent';
-import { AUTOMATIONS_MAX_CONCURRENT_SETTING } from '../../src/contract/automations';
+import {
+	AUTOMATIONS_MAX_CONCURRENT_SETTING,
+	type AgentActionRecord,
+} from '../../src/contract/automations';
 import { MERGE_QUEUE_FIX_ATTEMPTS_SETTING } from '../../src/contract/pull-requests';
 import {
 	captureFlow,
@@ -532,6 +537,66 @@ test('Settings → Agents sets how many variants an agent offers, 5 until the us
 
 		await sendPrompt(page, 'WHICH_VARIANTS');
 		await expect(page.getByText('Offers 6 variants')).toBeVisible({ timeout: 30_000 });
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('Settings → Agents sets who runs web errands, ask until the user or the agent picks', async () => {
+	test.setTimeout(150_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-web-errands-ws',
+			'Web errands',
+		);
+		await openWorkstream(page, workstreamId);
+		await sendPrompt(page, 'WHICH_ERRANDS');
+		await expect(page.getByText('Runs web errands: ask')).toBeVisible({ timeout: 30_000 });
+
+		await openSettingsFromMenu(page);
+		await settingsSection(page, 'Agents').click();
+		const choices = page.getByRole('group', { name: 'Web errands' });
+		await expect(choices.getByRole('button', { name: 'Ask' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		);
+		await choices.getByRole('button', { name: 'Always' }).click();
+		await expect(choices.getByRole('button', { name: 'Always' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		);
+		await expect.poll(async () => (await storedSettings(page))[WEB_ERRANDS_SETTING]).toBe('always');
+		await captureFlow(app, 'settings-web-errands');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+
+		await sendPrompt(page, 'WHICH_ERRANDS');
+		await expect(page.getByText('Runs web errands: always')).toBeVisible({ timeout: 30_000 });
+
+		writeFileSync(
+			join(app.home, 'malini-tool.json'),
+			JSON.stringify({ tool: 'settings_set', input: { setting: 'web-errands', value: 'never' } }),
+		);
+		await sendPrompt(page, 'MALINI_TOOL');
+		await expect
+			.poll(
+				async () =>
+					(await invoke<AgentActionRecord[]>(page, 'automations.list-agent-actions')).find(
+						({ tool }) => tool === 'settings_set',
+					),
+				{ timeout: 20_000 },
+			)
+			.toMatchObject({ status: 'succeeded', approval: 'not-needed' });
+		expect((await storedSettings(page))[WEB_ERRANDS_SETTING]).toBe('never');
+
+		await sendPrompt(page, 'WHICH_ERRANDS');
+		await expect(page.getByText('Runs web errands: never')).toBeVisible({ timeout: 30_000 });
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

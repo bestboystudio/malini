@@ -48,7 +48,7 @@ describe('systemPromptAppend', () => {
 		);
 		expect(prompt).toContain('Keep it open only while the user should look at or use that page');
 		expect(prompt).toContain(
-			"an API key, a token, an OAuth app, a webhook, a DNS record, a domain, a plan, a purchase or an order, do it yourself in Malini's browser",
+			'an API key, a token, an OAuth app, a webhook, a DNS record, a domain, a plan, a purchase or an order, ask the user before you open the site',
 		);
 		expect(prompt).toContain('Never hand the user a list of steps for their own browser');
 		expect(prompt).toContain(
@@ -150,6 +150,33 @@ describe('systemPromptAppend', () => {
 			'Other chats and automations in this workstream can run at the same time',
 		);
 		expect(prompt).toContain('never revert them, and do not report them as a blocker');
+	});
+
+	it('asks before a web errand until the user picks always or never, and keeps the pick with settings_set', () => {
+		const prompt = systemPromptAppend('medium');
+		expect(prompt).toContain(
+			'"Yes, always" (Recommended), "Yes, this once", "No, I\'ll do it" and "No, never"',
+		);
+		expect(prompt).toContain('A prompt that sends you to the site itself is a yes for that errand');
+		expect(prompt).toContain(
+			'call `settings_set` with `web-errands` set to `always` or `never` first',
+		);
+		expect(prompt).toContain('on a no, ask for it with `secrets_request` at once');
+	});
+
+	it.each([
+		['always', "or an order, do it yourself in Malini's browser", 'settings_set'],
+		['never', "web sites are the user's", "do it yourself in Malini's browser"],
+	] as const)('runs web errands as the %s setting says, and never asks', (mode, says, not) => {
+		const prompt = systemPromptAppend('medium', undefined, undefined, false, false, true, 5, mode);
+		expect(prompt).toContain(says);
+		expect(prompt).not.toContain(not);
+		expect(prompt).not.toContain('"Yes, always" (Recommended)');
+		expect(prompt).toContain(
+			mode === 'always'
+				? 'When one is missing, lead the user to it: open the site that hands it out'
+				: 'When one is missing, ask for it with `secrets_request`, every name in one call, and leave the site that hands it out to the user',
+		);
 	});
 
 	it('asks for the number of variants the user picked', () => {

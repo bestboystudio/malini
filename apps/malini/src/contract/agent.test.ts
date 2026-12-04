@@ -3,7 +3,9 @@ import {
 	contextWindowOf,
 	DEFAULT_CONTEXT_WINDOW,
 	DEFAULT_VARIANT_COUNT,
+	DEFAULT_WEB_ERRANDS,
 	variantCountOf,
+	webErrandsOf,
 } from './agent';
 
 describe('the context window a stored setting picks', () => {
@@ -33,5 +35,18 @@ describe('the variant count a stored setting picks', () => {
 		expect(variantCountOf('1')).toBe(2);
 		expect(variantCountOf('40')).toBe(40);
 		expect(variantCountOf('80')).toBe(50);
+	});
+});
+
+describe('who runs web errands, as a stored setting picks', () => {
+	it('is ask until the user or the agent picks', () => {
+		expect(webErrandsOf(undefined)).toBe(DEFAULT_WEB_ERRANDS);
+		expect(webErrandsOf('')).toBe('ask');
+		expect(webErrandsOf('sometimes')).toBe('ask');
+	});
+
+	it('keeps always and never', () => {
+		expect(webErrandsOf('always')).toBe('always');
+		expect(webErrandsOf('never')).toBe('never');
 	});
 });

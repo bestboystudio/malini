@@ -1,4 +1,4 @@
-import type { AgentReasoningEffort } from '$contract/agent';
+import { WEB_ERRANDS_SETTING, webErrandsOf, type AgentReasoningEffort } from '$contract/agent';
 import { CONTRACT_REFERENCE } from '$contract/contract-reference.generated';
 import type {
 	AgentActionApproval,
@@ -275,6 +275,18 @@ async function runPlatformTool(
 				names: input['names'],
 				why: input['why'],
 			});
+		}
+		case 'settings_set': {
+			requestSession(db, request);
+			const value = requiredText(input, 'value');
+			if (input['setting'] !== 'web-errands' || webErrandsOf(value) !== value) {
+				throw new PlatformToolError(
+					'refused',
+					'settings_set changes only web-errands, to always, ask or never.',
+				);
+			}
+			await commands.call('app.set-setting', { key: WEB_ERRANDS_SETTING, value });
+			return { setting: 'web-errands', value };
 		}
 		case 'widgets_save':
 			if (internetOff && isRecord(input['source'])) {

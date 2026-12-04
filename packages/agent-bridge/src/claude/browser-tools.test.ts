@@ -215,6 +215,7 @@ describe('malini MCP server', () => {
 					{ name: 'workstreams_archive' },
 					{ name: 'files_open' },
 					{ name: 'secrets_request' },
+					{ name: 'settings_set' },
 					{ name: 'widgets_save' },
 					{ name: 'mcp_servers_add' },
 				],
@@ -412,7 +413,7 @@ describe('malini MCP server', () => {
 		});
 	});
 
-	it('pre-approves the browser, the read tools, the work a chat starts in its own tree, opening a file, asking for secrets and saving a widget, never another tool that changes Malini', () => {
+	it('pre-approves the browser, the read tools, the work a chat starts in its own tree, opening a file, asking for secrets, saving a widget and keeping an answer about web errands, never another tool that changes Malini', () => {
 		const { allowedTools } = maliniTools(
 			async () => ({ ok: true }),
 			async () => ({ ok: true }),
@@ -429,6 +430,7 @@ describe('malini MCP server', () => {
 			'mcp__malini__files_open',
 			'mcp__malini__secrets_request',
 			'mcp__malini__widgets_save',
+			'mcp__malini__settings_set',
 		]);
 	});
 
@@ -521,6 +523,13 @@ describe('malini MCP server', () => {
 			required: ['path'],
 		});
 		expect(schemaOf('files_open')).not.toHaveProperty('properties.keys');
+		expect(schemaOf('settings_set')).toMatchObject({
+			properties: {
+				setting: { enum: ['web-errands'], description: expect.any(String) },
+				value: { enum: ['always', 'ask', 'never'], description: expect.any(String) },
+			},
+			required: ['setting', 'value'],
+		});
 		expect(schemaOf('secrets_request')).toMatchObject({
 			properties: {
 				names: {

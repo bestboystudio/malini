@@ -1022,6 +1022,56 @@ describe('platform requests from the agent', () => {
 		);
 	});
 
+	it('sets who runs web errands to what the user answered, refuses any other setting or value, and logs the call', async () => {
+		seedWorkstream(test.db, test.appDataRoot, 'ws-1');
+		seedSession(test.db, 'sess-1', 'ws-1');
+		const saved: unknown[] = [];
+		test.context.commands.define('app.set-setting', (args) => {
+			saved.push(args);
+		});
+		const bridge = scriptedBridge();
+		service = await startAgentService(test.context, {
+			processFactory: bridge.factory,
+			bridgeScriptPath: test.appDataRoot,
+			spawnEnvironment: () => ({}),
+			leases: new AgentRunLeases(),
+			hooks: { captureCheckpoint: () => Promise.resolve('checkpoint') },
+			log: () => {},
+		});
+
+		const results = (): Array<Record<string, unknown>> =>
+			bridge.received.filter((command) => command['cmd'] === 'platform_result');
+		const answer = async (requestId: string): Promise<unknown> => {
+			await waitFor(
+				() => results().some((command) => command['requestId'] === requestId),
+				5_000,
+				requestId,
+			);
+			const result = results().find((command) => command['requestId'] === requestId);
+			return result?.['ok'] === true ? JSON.parse(String(result['text'])) : result?.['error'];
+		};
+		const refused = 'settings_set changes only web-errands, to always, ask or never.';
+		bridge.send(
+			platformRequest('s-1', 'settings_set', { setting: 'web-errands', value: 'always' }),
+		);
+		expect(await answer('s-1')).toEqual({ setting: 'web-errands', value: 'always' });
+		bridge.send(platformRequest('s-2', 'settings_set', { setting: 'theme', value: 'dark' }));
+		expect(await answer('s-2')).toBe(refused);
+		bridge.send(
+			platformRequest('s-3', 'settings_set', { setting: 'web-errands', value: 'sometimes' }),
+		);
+		expect(await answer('s-3')).toBe(refused);
+
+		expect(saved).toEqual([{ key: 'chat.web-errands', value: 'always' }]);
+		expect(all(test.db, 'SELECT tool, status, approval FROM agent_actions ORDER BY rowid')).toEqual(
+			[
+				{ tool: 'settings_set', status: 'succeeded', approval: 'not-needed' },
+				{ tool: 'settings_set', status: 'failed', approval: 'not-needed' },
+				{ tool: 'settings_set', status: 'failed', approval: 'not-needed' },
+			],
+		);
+	});
+
 	it("saves a widget in the chat's workstream and answers with the widget and its first reading", async () => {
 		seedWorkstream(test.db, test.appDataRoot, 'ws-1');
 		seedSession(test.db, 'sess-1', 'ws-1');

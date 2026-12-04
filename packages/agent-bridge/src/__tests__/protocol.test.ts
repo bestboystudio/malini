@@ -766,6 +766,19 @@ describe('protocol: parseCommandLine', () => {
 			}
 		});
 
+		it('parses who runs web errands for a prompt and rejects any fourth value', () => {
+			const prompt = '"cmd":"send_prompt","id":"p1","sessionId":"s1","runId":"r1","prompt":"hi"';
+			for (const mode of ['always', 'ask', 'never']) {
+				expect(parseCommandLine(`{${prompt},"webErrands":"${mode}"}`)).toMatchObject({
+					ok: true,
+					command: { webErrands: mode },
+				});
+			}
+			for (const broken of ['"sometimes"', 'true', '1']) {
+				expect(parseCommandLine(`{${prompt},"webErrands":${broken}}`).ok).toBe(false);
+			}
+		});
+
 		it('parses what the sandbox opens for a prompt and rejects a grant that is not a plain absolute path', () => {
 			const prompt = '"cmd":"send_prompt","id":"p1","sessionId":"s1","runId":"r1","prompt":"hi"';
 			const withGrants = (grants: unknown) =>
@@ -922,6 +935,7 @@ describe('protocol: parseCommandLine', () => {
 				'files_open',
 				'secrets_request',
 				'widgets_save',
+				'settings_set',
 			]);
 		});
 

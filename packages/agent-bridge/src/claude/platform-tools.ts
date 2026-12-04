@@ -24,6 +24,7 @@ export const PRE_APPROVED_PLATFORM_TOOLS = [
 	'files_open',
 	'secrets_request',
 	'widgets_save',
+	'settings_set',
 ] as const satisfies readonly PlatformTool[];
 
 const SHIP_ONLY_WHEN_ASKED =
@@ -284,6 +285,17 @@ export function platformTools(request: PlatformToolRequester, addMcpServer: McpS
 					),
 			},
 			(input) => call('secrets_request', input),
+		),
+		tool(
+			'settings_set',
+			"Keep what the user just answered about one Malini setting. `web-errands` is who runs errands on web sites, such as making an account or getting an API key, in Malini's browser: `always` you do, `ask` you ask first each time, `never` the user does. Call it only with the answer the user gave in an AskUserQuestion, never on your own, and go on with the errand or without it in the same turn. Settings → Agents shows the new value, where the user changes it. It needs no approval. Returns the setting and its value as JSON.",
+			{
+				setting: z.enum(['web-errands']).describe('The setting: web-errands'),
+				value: z
+					.enum(['always', 'ask', 'never'])
+					.describe('What the user picked: always, ask or never'),
+			},
+			(input) => call('settings_set', input),
 		),
 		tool(
 			'widgets_save',

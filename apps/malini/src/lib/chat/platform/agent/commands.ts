@@ -90,7 +90,12 @@ import {
 import { promptChipIds } from '$lib/chat/domain/prompt-chip';
 import { leavesTheSandbox } from '$lib/chat/domain/approval-request';
 import { userPromptText } from '../fork-transcript';
-import { DEFAULT_VARIANT_COUNT, agentRunProfileOf, isAgentApprovalScope } from '$contract/agent';
+import {
+	DEFAULT_VARIANT_COUNT,
+	DEFAULT_WEB_ERRANDS,
+	agentRunProfileOf,
+	isAgentApprovalScope,
+} from '$contract/agent';
 import type { PermissionRuleScope } from '../permissions.repository';
 import {
 	approvalDecisionResult,
@@ -114,7 +119,12 @@ import {
 	type EmitEnvelope,
 	type RunLease,
 } from './lifecycle';
-import type { AgentBoundary, AgentElementReference, AgentLineage } from '$contract/agent';
+import type {
+	AgentBoundary,
+	AgentElementReference,
+	AgentLineage,
+	WebErrands,
+} from '$contract/agent';
 import type { AutomationBoundary } from '$contract/automations';
 import type { WorkstreamReport } from '$contract/deliveries';
 import { parseWorkstreamReport } from '../../domain/deliveries';
@@ -182,6 +192,7 @@ export interface TurnSettings {
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
 	readonly variants: number;
+	readonly webErrands: WebErrands;
 }
 
 export interface SendPromptHooks {
@@ -898,11 +909,12 @@ async function sendAgentPromptLeased(
 	]);
 	const sandboxGrants = sandboxGrantsFor(db, workstreamId, sessionId);
 	const outsideAllowed = outsideAllowedFor(db, workstreamId, sessionId);
-	const { compactWindow, steReplies, compactOutput, variants } = settings ?? {
+	const { compactWindow, steReplies, compactOutput, variants, webErrands } = settings ?? {
 		compactWindow: null,
 		steReplies: false,
 		compactOutput: true,
 		variants: DEFAULT_VARIANT_COUNT,
+		webErrands: DEFAULT_WEB_ERRANDS,
 	};
 	const command: BridgeCommand = {
 		cmd: 'send_prompt',
@@ -926,6 +938,7 @@ async function sendAgentPromptLeased(
 		...(outsideAllowed ? { outsideAllowed } : {}),
 		...(compactOutput ? {} : { compactOutput }),
 		variants,
+		webErrands,
 	};
 	if (leases.takeDispatchCancel(sessionId, runId)) {
 		handleSendPromptHandoffFailure(db, sessionId, runId, CANCELLED_BEFORE_START, emit);
