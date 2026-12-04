@@ -125,6 +125,7 @@ export type BridgeCommand =
 			boundary?: AgentBoundary;
 			steReplies?: true;
 			compactOutput?: false;
+			variants?: number;
 	  }
 	| { cmd: 'set_secrets'; id: string; sessionId: string; secrets: Readonly<Record<string, string>> }
 	| { cmd: 'cancel_run'; id: string; sessionId: string; runId: string }

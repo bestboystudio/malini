@@ -41,6 +41,18 @@ export function contextWindowOf(setting: string | null | undefined): number {
 	return Math.min(max, Math.max(min, Math.round(tokens / step) * step));
 }
 
+export const VARIANT_COUNT_SETTING = 'chat.variant-count';
+
+export const DEFAULT_VARIANT_COUNT = 5;
+
+export const VARIANT_COUNT_RANGE = Object.freeze({ min: 2, max: 10, step: 1 });
+
+export function variantCountOf(setting: string | null | undefined): number {
+	const count = Number.parseInt(setting ?? '', 10);
+	if (Number.isNaN(count)) return DEFAULT_VARIANT_COUNT;
+	return Math.min(VARIANT_COUNT_RANGE.max, Math.max(VARIANT_COUNT_RANGE.min, count));
+}
+
 export interface AgentRunProfile {
 	effort: AgentReasoningEffort;
 	mode: AgentRunMode;

@@ -14,9 +14,11 @@ import {
 	CONTEXT_WINDOW_SETTING,
 	OPTIMIZE_CONTEXT_SETTING,
 	STE_REPLIES_SETTING,
+	VARIANT_COUNT_SETTING,
 	compactsOutput,
 	contextWindowOf,
 	optimizesContext,
+	variantCountOf,
 	writesSte,
 } from '$contract/agent';
 import type { BrowserTabArgs } from '$contract/browser';
@@ -609,6 +611,7 @@ export async function startAgentService(
 						: null,
 					steReplies: writesSte(settings[STE_REPLIES_SETTING]),
 					compactOutput: compactsOutput(settings[COMPACT_OUTPUT_SETTING]),
+					variants: variantCountOf(settings[VARIANT_COUNT_SETTING]),
 				};
 			},
 			captureCheckpoint: deps.hooks.captureCheckpoint,

@@ -5,6 +5,7 @@ import {
 	COMPACT_OUTPUT_SETTING,
 	CONTEXT_WINDOW_SETTING,
 	STE_REPLIES_SETTING,
+	VARIANT_COUNT_SETTING,
 } from '../../src/contract/agent';
 import { AUTOMATIONS_MAX_CONCURRENT_SETTING } from '../../src/contract/automations';
 import { MERGE_QUEUE_FIX_ATTEMPTS_SETTING } from '../../src/contract/pull-requests';
@@ -494,6 +495,43 @@ test('Settings → Agents trims command output until the user turns it off, and 
 
 		await sendPrompt(page, 'WHICH_OUTPUT');
 		await expect(page.getByText('Command output as printed')).toBeVisible({ timeout: 30_000 });
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('Settings → Agents sets how many variants an agent offers, 5 until the user moves it', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-variant-count-ws',
+			'Variant count',
+		);
+		await openWorkstream(page, workstreamId);
+		await sendPrompt(page, 'WHICH_VARIANTS');
+		await expect(page.getByText('Offers 5 variants')).toBeVisible({ timeout: 30_000 });
+
+		await openSettingsFromMenu(page);
+		await settingsSection(page, 'Agents').click();
+		const slider = page.getByRole('slider', { name: 'Variants' });
+		await expect(slider).toHaveValue('5');
+		await expect(slider).toBeEnabled();
+		await slider.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(slider).toHaveValue('6');
+		await expect.poll(async () => (await storedSettings(page))[VARIANT_COUNT_SETTING]).toBe('6');
+		await captureFlow(app, 'settings-variant-count');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+
+		await sendPrompt(page, 'WHICH_VARIANTS');
+		await expect(page.getByText('Offers 6 variants')).toBeVisible({ timeout: 30_000 });
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

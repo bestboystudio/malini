@@ -1011,6 +1011,7 @@ const themeOfRun = new Map();
 const windowOfRun = new Map();
 const steRuns = new Set();
 const rawOutputRuns = new Set();
+const variantsOfRun = new Map();
 
 const lineageOfRun = new Map();
 const toolCalls = new Map();
@@ -1105,6 +1106,17 @@ const respond = async (sessionId, runId, prompt) => {
 			runId,
 			contentId: 'c1',
 			text: steRuns.has(runId) ? 'Replies in STE' : 'Replies as they come',
+		});
+		event({ type: 'run.completed', runId, summary: 'done' });
+		event({ type: 'session.state', sessionId, status: 'completed' });
+		return;
+	}
+	if (prompt.includes('WHICH_VARIANTS')) {
+		event({
+			type: 'assistant.message',
+			runId,
+			contentId: 'c1',
+			text: 'Offers ' + (variantsOfRun.get(runId) ?? 'none') + ' variants',
 		});
 		event({ type: 'run.completed', runId, summary: 'done' });
 		event({ type: 'session.state', sessionId, status: 'completed' });
@@ -1974,6 +1986,7 @@ const handle = (command) => {
 			if (command.compactWindow) windowOfRun.set(runId, command.compactWindow);
 			if (command.steReplies) steRuns.add(runId);
 			if (command.compactOutput === false) rawOutputRuns.add(runId);
+			if (command.variants) variantsOfRun.set(runId, command.variants);
 			if (command.lineage) lineageOfRun.set(runId, command.lineage);
 			if (backgroundCommands.has(sessionId)) {
 				return handOffBackgroundCommand(sessionId, runId, command.steer);

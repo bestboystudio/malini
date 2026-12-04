@@ -41,7 +41,7 @@ import {
 	type ConfigSnapshot,
 } from './config-snapshot.js';
 import { CLAUDE_LOGIN_COMMAND } from './installation.js';
-import { systemPromptAppend } from './instructions.js';
+import { DEFAULT_VARIANTS, systemPromptAppend } from './instructions.js';
 import { claudeReplyChecker, mayAskUser, sentBack, type ReplyChecker } from './reply-check.js';
 import {
 	AUTHORIZATION_WINDOW_MS,
@@ -205,6 +205,7 @@ interface RunSettings {
 	readonly boundary: AgentBoundary | undefined;
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
+	readonly variants: number;
 }
 
 interface ActiveRun {
@@ -220,6 +221,7 @@ interface ActiveRun {
 	readonly boundary: AgentBoundary | undefined;
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
+	readonly variants: number;
 	results: SDKResultMessage[];
 	costBefore: number;
 	readonly query: ClaudeQuery;
@@ -325,6 +327,7 @@ export class ClaudeSession implements ProviderHandle {
 		sandboxGrants: readonly SandboxGrant[] = [],
 		outsideAllowed = false,
 		compactOutput = true,
+		variants = DEFAULT_VARIANTS,
 	): Promise<void> {
 		this.#grants = sandboxGrants;
 		this.#outsideAllowed = outsideAllowed;
@@ -340,6 +343,7 @@ export class ClaudeSession implements ProviderHandle {
 			boundary,
 			steReplies,
 			compactOutput,
+			variants,
 		};
 		const active = this.#active;
 		if (active && !active.idleTimeout) {
@@ -431,6 +435,7 @@ export class ClaudeSession implements ProviderHandle {
 			boundary: run.boundary,
 			steReplies: run.steReplies,
 			compactOutput: run.compactOutput,
+			variants: run.variants,
 			results: [],
 			costBefore: 0,
 			query,
@@ -877,6 +882,7 @@ export class ClaudeSession implements ProviderHandle {
 			boundary,
 			steReplies,
 			compactOutput,
+			variants,
 		}: RunSettings,
 		resumeAt: string | undefined,
 		abort: AbortController,
@@ -916,6 +922,7 @@ export class ClaudeSession implements ProviderHandle {
 					steReplies,
 					compactOutput,
 					this.#places !== null,
+					variants,
 				),
 			},
 			includePartialMessages: true,
@@ -1604,7 +1611,17 @@ function userTurn(text: string, promptId: UUID): SDKUserMessage {
 
 function canContinue(
 	active: ActiveRun,
-	{ profile, skills, theme, lineage, plugins, boundary, steReplies, compactOutput }: RunSettings,
+	{
+		profile,
+		skills,
+		theme,
+		lineage,
+		plugins,
+		boundary,
+		steReplies,
+		compactOutput,
+		variants,
+	}: RunSettings,
 	rewound: boolean,
 	freshConversation: boolean | undefined,
 ): boolean {
@@ -1618,6 +1635,7 @@ function canContinue(
 		theme === active.theme &&
 		steReplies === active.steReplies &&
 		compactOutput === active.compactOutput &&
+		variants === active.variants &&
 		skills?.join('\n') === active.skills?.join('\n') &&
 		JSON.stringify(lineage ?? null) === JSON.stringify(active.lineage ?? null) &&
 		JSON.stringify(plugins) === JSON.stringify(active.plugins) &&

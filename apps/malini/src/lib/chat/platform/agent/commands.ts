@@ -90,7 +90,7 @@ import {
 import { promptChipIds } from '$lib/chat/domain/prompt-chip';
 import { leavesTheSandbox } from '$lib/chat/domain/approval-request';
 import { userPromptText } from '../fork-transcript';
-import { agentRunProfileOf, isAgentApprovalScope } from '$contract/agent';
+import { DEFAULT_VARIANT_COUNT, agentRunProfileOf, isAgentApprovalScope } from '$contract/agent';
 import type { PermissionRuleScope } from '../permissions.repository';
 import {
 	approvalDecisionResult,
@@ -181,6 +181,7 @@ export interface TurnSettings {
 	readonly compactWindow: number | null;
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
+	readonly variants: number;
 }
 
 export interface SendPromptHooks {
@@ -897,10 +898,11 @@ async function sendAgentPromptLeased(
 	]);
 	const sandboxGrants = sandboxGrantsFor(db, workstreamId, sessionId);
 	const outsideAllowed = outsideAllowedFor(db, workstreamId, sessionId);
-	const { compactWindow, steReplies, compactOutput } = settings ?? {
+	const { compactWindow, steReplies, compactOutput, variants } = settings ?? {
 		compactWindow: null,
 		steReplies: false,
 		compactOutput: true,
+		variants: DEFAULT_VARIANT_COUNT,
 	};
 	const command: BridgeCommand = {
 		cmd: 'send_prompt',
@@ -923,6 +925,7 @@ async function sendAgentPromptLeased(
 		...(sandboxGrants.length > 0 ? { sandboxGrants } : {}),
 		...(outsideAllowed ? { outsideAllowed } : {}),
 		...(compactOutput ? {} : { compactOutput }),
+		variants,
 	};
 	if (leases.takeDispatchCancel(sessionId, runId)) {
 		handleSendPromptHandoffFailure(db, sessionId, runId, CANCELLED_BEFORE_START, emit);

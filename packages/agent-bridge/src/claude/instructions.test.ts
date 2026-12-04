@@ -105,7 +105,14 @@ describe('systemPromptAppend', () => {
 		expect(prompt).toContain('`Go with variant B (Name).`');
 		expect(prompt).toContain('Embed an HTML variant as its page, never a screenshot of it');
 		expect(prompt).toContain('Those embeds are the only way to offer variants');
-		expect(prompt).toContain('Offer one set per turn, two to four variants of one choice');
+		expect(prompt).toContain('make 5 variants instead of one, the number the user set in Settings');
+		expect(prompt).toContain(
+			'or exactly as many as they ask for in the prompt: the picker takes any number',
+		);
+		expect(prompt).toContain(
+			'never list them in prose, a table, a gallery page or `AskUserQuestion` instead',
+		);
+		expect(prompt).toContain('Offer one set per turn, every variant of one choice');
 		expect(prompt).toContain(
 			'never several groups or numbered variants such as A1 and B2 together',
 		);
@@ -127,6 +134,12 @@ describe('systemPromptAppend', () => {
 			'Other chats and automations in this workstream can run at the same time',
 		);
 		expect(prompt).toContain('never revert them, and do not report them as a blocker');
+	});
+
+	it('asks for the number of variants the user picked', () => {
+		const seven = systemPromptAppend('medium', undefined, undefined, false, false, true, 7);
+		expect(seven).toContain('make 7 variants instead of one');
+		expect(seven).not.toContain('make 5 variants');
 	});
 
 	it('asks for screenshots in the theme the user is in, and names none when Malini sent none', () => {

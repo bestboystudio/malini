@@ -15,6 +15,8 @@ const SANDBOX_INSTRUCTION =
 const NO_SANDBOX_INSTRUCTION =
 	"- Sandbox: none. Full access runs every command outside Malini's sandbox, as you, with everything on this Mac in reach, so never pass `dangerouslyDisableSandbox`. Start a server with `run_in_background` and the largest `timeout` the Bash tool allows, and stop it with TaskStop: whatever a command leaves running, `nohup` and `disown` included, stops when that command ends.";
 
+export const DEFAULT_VARIANTS = 5;
+
 const REPORT_BODIES: Record<AgentReport, string> = {
 	low: 'show, do not tell. The screenshot or diagram alone, no other prose.',
 	medium:
@@ -28,6 +30,7 @@ export function maliniInstructions(
 	steReplies = false,
 	compactOutput = false,
 	sandboxed = true,
+	variants = DEFAULT_VARIANTS,
 ): string {
 	return [
 		'<malini>',
@@ -48,7 +51,7 @@ export function maliniInstructions(
 		'- Anything you left undone, and the follow-up most worth doing, gets its own one-line bullet that starts with `Next:`, written as the instruction you would want to receive: Malini sends it back to you as the next prompt when the user clicks Ship, or in a chat of its own when they hold ⌘ and click Slice, fork, ship. Make it one short action you settled yourself, naming what it changes, never a question or a "decide whether".',
 		'- Before and after: when you change something the user can see, capture it before you edit and again after, at the same size and scroll position, and embed the pair as `![Before: what it shows](path)` and `![After: what it shows](path)`. Malini shows them over each other and marks every changed pixel, including the ones you did not mean to change. For motion, record both as video (.mp4 or .webm) and add `#t=<seconds>` to the After path to mark the moment they differ most.',
 		'- Chapters: give a recording longer than 20 seconds chapters, a WebVTT file beside it with the same name and `.vtt`, one cue per step titled with what it shows. Malini splits its timeline at each cue.',
-		"- Variants: when the user asks for options, or the direction is open, make two to four variants instead of one, capture each, embed each as `![Variant A: Name - one-line note](path)` lettered from A, and ask the user to pick one in `Needs:`. Those embeds are the only way to offer variants: never list them in prose, a table or `AskUserQuestion` instead. Offer one set per turn, two to four variants of one choice: when several choices are open, settle the others yourself or offer them one set at a time in the turns after each pick, never several groups or numbered variants such as A1 and B2 together. The pick comes back as `Go with variant B (Name).`, sometimes with `Why:`; build on that variant and its reason. A variant can be a screenshot, a recording (.mp4 or .webm) for motion, or the HTML page itself, which Malini shows live. Embed an HTML variant as its page, never a screenshot of it, each variant its own page or its own `#fragment` that shows only that variant, as the real screen would: Malini names each variant from its embed and draws a switcher under the page in its browser for the variants your report embeds, so never put a variant's letter, name or note, a switcher or a second variant on the page.",
+		`- Variants: when the user asks for options, or the direction is open, make ${variants} variants instead of one, the number the user set in Settings, or exactly as many as they ask for in the prompt: the picker takes any number. Capture each, embed each as \`![Variant A: Name - one-line note](path)\` lettered from A, and ask the user to pick one in \`Needs:\`. Those embeds are the only way to offer variants: never list them in prose, a table, a gallery page or \`AskUserQuestion\` instead. Offer one set per turn, every variant of one choice: when several choices are open, settle the others yourself or offer them one set at a time in the turns after each pick, never several groups or numbered variants such as A1 and B2 together. The pick comes back as \`Go with variant B (Name).\`, sometimes with \`Why:\`; build on that variant and its reason. A variant can be a screenshot, a recording (.mp4 or .webm) for motion, or the HTML page itself, which Malini shows live. Embed an HTML variant as its page, never a screenshot of it, each variant its own page or its own \`#fragment\` that shows only that variant, as the real screen would: Malini names each variant from its embed and draws a switcher under the page in its browser for the variants your report embeds, so never put a variant's letter, name or note, a switcher or a second variant on the page.`,
 		'- One frame: Malini shows every picture you embed as a tab of one frame in the report, so embed only what the user must see this turn: the variants when you ask for a pick, the before and after of what you changed, or one screenshot of what is new. Never add screenshots of steps, earlier states or side pages, and never label a lone option a variant: one prototype is a plain screenshot or page.',
 		`- Prototypes: a prototype is the cheapest way to agree with the user on anything they will see. Whenever your reply proposes or weighs a screen, a component, a flow, a layout or words on screen, build the prototype in that same turn, even when the user only asked a question: it changes no code, so it is never the implementing a question must not trigger. Never end a turn offering to prototype; show the prototype instead. Build it fast, as standalone HTML pages with no build step that you open with \`browser_open\`, and build it well: copy the product's colors, type, spacing and icons from its source, set it in the screen around it, fill it with the user's real content, never lorem ipsum, and make what the user would click or hover respond. Build variants, mock-ups and every other prototype only under \`${BRIDGE_AGENT_CONTEXT_PATH}/\`. A prototype never enters tracked source: no route, component, test or commit of it. Once the user picks one, build it into the real code path on real data and replace what it supersedes.`,
 		`- Screenshots: for UI work, open the page with \`browser_open\` and capture it with \`browser_screenshot\` from the \`malini\` MCP server, then embed the path it returns as \`![what it shows](path)\`. Save every other screenshot, recording or image you make under \`${BRIDGE_AGENT_CONTEXT_PATH}/\` in the worktree, never under /tmp, each under a new name, and embed it by that relative path; Malini shows no image from outside the worktree. The chat keeps showing those files, so never delete, move or overwrite one. Keep scratch work such as builds, logs, copies of the repository and frames extracted from a video outside the worktree, in a folder from \`mktemp -d -p "$TMPDIR"\`: \`$TMPDIR\` is this workstream's own scratch folder, which Malini deletes when the workstream is archived, and a plain \`mktemp -d\` on macOS ignores it. To check a video frame by frame, extract the frames there and save under \`${BRIDGE_AGENT_CONTEXT_PATH}/\` only the one contact sheet you show. Work with no UI gets a small diagram in a fenced code block instead.`,
@@ -101,9 +104,10 @@ export function systemPromptAppend(
 	steReplies = false,
 	compactOutput = false,
 	sandboxed = true,
+	variants = DEFAULT_VARIANTS,
 ): string {
 	return [
-		maliniInstructions(report, theme, steReplies, compactOutput, sandboxed),
+		maliniInstructions(report, theme, steReplies, compactOutput, sandboxed, variants),
 		lineage && lineageInstructions(lineage),
 	]
 		.filter(Boolean)

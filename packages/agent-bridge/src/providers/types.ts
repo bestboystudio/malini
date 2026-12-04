@@ -49,6 +49,7 @@ export interface ProviderHandle {
 		sandboxGrants?: readonly SandboxGrant[],
 		outsideAllowed?: boolean,
 		compactOutput?: boolean,
+		variants?: number,
 	): Promise<void>;
 	cancel(runId: string): Promise<void>;
 	respondToApproval?(reply: ProviderApprovalReply): Promise<void>;

@@ -13,6 +13,7 @@
 	import ContextWindowSettings from './ContextWindowSettings.svelte';
 	import SettingsSection from './SettingsSection.svelte';
 	import SteRepliesSettings from './SteRepliesSettings.svelte';
+	import VariantCountSettings from './VariantCountSettings.svelte';
 
 	onMount(loadModelDefaultsCommand);
 </script>
@@ -26,6 +27,7 @@
 		<ContextWindowSettings />
 		<SteRepliesSettings />
 		<CompactOutputSettings />
+		<VariantCountSettings />
 	</Well>
 	<Well title="Access">
 		<AgentAccessSettings />
