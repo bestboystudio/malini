@@ -1,10 +1,10 @@
 ---
 title: Widgets
-description: A board of live tiles beside every chat - widgets you make land on it at once, your repository's widgets wait under it for one click, and a Plan widget your team edits together.
+description: A board of live tiles beside every chat - widgets you make land on it at once, and your repository's widgets wait under it for one click.
 ---
 
 The inspector beside a chat has a board of widgets under its card.
-A widget is a small live tile: a deploy that passed, the days until a launch, rooms booked per week as a line, your plan.
+A widget is a small live tile: a deploy that passed, the days until a launch, rooms booked per week as a line.
 Malini draws every tile, so a widget your agent made looks like the rest of Malini.
 
 ## The board
@@ -190,20 +190,3 @@ The chat shows it as a card with the live tile, at the size it has on your board
 - **On your board** says where it is, and **Remove** takes it away.
 - The agent saves again to change it, and the tile on your board changes with it.
 - **Make default for this repository** in the tile's menu shares it with your team.
-
-## The Plan widget
-
-Every board of a GitHub repository starts with **Plan**: the repository's [initiatives](/malini/docs/initiatives.md), the same outcomes and dependencies as its page.
-An edit in either place shows in the other at once, and a click on the title **Plan** opens that page.
-
-- At every size it is the same nested checklist as the page, done rows above its top edge under a fade.
-  It starts as wide as the panel and two cells tall.
-- Tick the box of an outcome or a dependency to finish it, and tick it again to undo it.
-  Click a title to rename it, and **↑** and **↓** move between rows.
-- Return in **Name an outcome** adds it and keeps the field for the next one.
-  Return on a row adds the next, Tab nests it, and Escape leaves.
-- **Start workstream** on a dependency starts one in this repository.
-
-Turn on **Share internally**, beside the widget's title, to share the plan with your team, as [one file in a private plan repository](/malini/docs/initiatives.md#share-internally).
-Its tooltip says who sees it.
-When a teammate [asks you to share](/malini/docs/initiatives.md#ask-the-owner) and you press **Share**, the Plan comes back first on your board, even after you removed it.

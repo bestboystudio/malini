@@ -22,10 +22,14 @@
 	import { watchBrowserTabDragsHook } from '$lib/browser/application/hooks/watch-browser-tab-drags.hook';
 	import { forgetRemovedWorkstreamChatsHook } from '$lib/chat/application/hooks/forget-removed-workstream-chats.hook';
 	import { forgetRemovedWorkstreamSurfacesHook } from '$lib/pull-requests/application/hooks/forget-removed-workstream-surfaces.hook';
-	import { watchShareRequestsHook } from '$lib/initiatives/application/hooks/watch-share-requests.hook';
 	import { watchShipStatesHook } from '$lib/pull-requests/application/hooks/watch-ship-states.hook';
-	import { pinPlanWidgetCommand } from '$lib/widgets/application/commands/pin-plan-widget.command';
-	import { workstreamNameQuery } from '$shared/repositories/repositories.api';
+	import { watchShareRequestsHook } from '$lib/scratchpad/application/hooks/watch-share-requests.hook';
+	import {
+		connectedRepositoriesQuery,
+		workstreamNameQuery,
+	} from '$shared/repositories/repositories.api';
+	import { goto } from '$shared/router/navigation';
+	import { repositoryHref } from '$shared/router/routes-hrefs';
 
 	interface Props {
 		children: Snippet;
@@ -36,6 +40,13 @@
 	const stagePaysBandReserve = $derived(
 		sidebarCollapsedQuery.data && sidebarPresenceQuery.data && !globalTopBarBandSlot.adopted,
 	);
+
+	function openRepositoryPage(repositoryFullName: string): void {
+		const repository = connectedRepositoriesQuery.data.find(
+			({ fullName }) => fullName.toLowerCase() === repositoryFullName.toLowerCase(),
+		);
+		if (repository) void goto(repositoryHref(repository.id));
+	}
 
 	afterNavigate(({ to }) => {
 		if (to?.url) runtimeDiagnostics.completeNavigation(`${to.url.pathname}${to.url.search}`);
@@ -57,7 +68,7 @@
 		const stopFollowingPageColors = followPageColorsHook();
 		const stopFollowingAutofillOffers = followAutofillOffersHook();
 		const stopOpeningRequestedFiles = openRequestedFilesHook();
-		const stopAskingToShare = watchShareRequestsHook(pinPlanWidgetCommand);
+		const stopAskingToShare = watchShareRequestsHook(openRepositoryPage);
 		return () => {
 			stopAskingToShare();
 			stopOpeningRequestedFiles();

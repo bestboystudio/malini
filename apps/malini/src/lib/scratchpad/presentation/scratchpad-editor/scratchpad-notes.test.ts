@@ -63,6 +63,30 @@ describe('scratchpad notes', () => {
 		]);
 	});
 
+	it('reads a task row like a list item, with its nested tasks ticked or open', () => {
+		const task = (checked: boolean, content: JSONContent[]): JSONContent => ({
+			type: 'taskItem',
+			attrs: { checked },
+			content,
+		});
+		const doc = open([
+			{
+				type: 'taskList',
+				content: [
+					task(false, [
+						paragraph('Launch'),
+						{ type: 'taskList', content: [task(true, [paragraph('Pick a name')])] },
+					]),
+					task(true, [paragraph('Ship it')]),
+				],
+			},
+		]);
+
+		expect(prompts(doc)).toEqual(['Launch\n- [x] Pick a name', 'Pick a name', 'Ship it']);
+		expect(blocks(cut(doc, 'Ship it'))).toEqual(['taskList']);
+		expect(isBlankScratchpad(cut(cut(doc, 'Ship it'), 'Launch\n- [x] Pick a name'))).toBe(true);
+	});
+
 	it('moves every idea it counts, a heading with what sits under it up to the next heading', () => {
 		const pad = JSON.stringify({
 			type: 'doc',

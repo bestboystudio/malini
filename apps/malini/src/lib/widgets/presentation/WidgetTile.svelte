@@ -31,9 +31,6 @@
 		span: WidgetSpan;
 		columns: number;
 		sample?: WidgetData | null;
-		plan?: Snippet | undefined;
-		planHeader?: Snippet | undefined;
-		titleHref?: string | undefined;
 		author?: Snippet | undefined;
 		onopen?: ((url: string) => void) | undefined;
 		onconnect?: (() => Promise<void>) | undefined;
@@ -46,9 +43,6 @@
 		span,
 		columns,
 		sample = null,
-		plan,
-		planHeader,
-		titleHref,
 		author,
 		onopen,
 		onconnect,
@@ -429,24 +423,7 @@
 		class="text-fg-tertiary text-2xs pointer-events-none relative mb-2 flex h-4 shrink-0 items-center gap-1.5"
 	>
 		<Icon name={iconOf(widget.icon)} size={12} class="shrink-0" />
-		<span class="min-w-0 flex-1 truncate">
-			{#if titleHref}
-				<a
-					href={titleHref}
-					class="hover:text-fg-default focus-visible:text-fg-default pointer-events-auto underline-offset-2 outline-none hover:underline focus-visible:underline"
-					draggable="false"
-				>
-					{widget.title}
-				</a>
-			{:else}
-				{widget.title}
-			{/if}
-		</span>
-		{#if widget.source.kind === 'plan' && planHeader}
-			<span class="pointer-events-auto mr-1 flex min-w-0 items-center" data-widget-chrome>
-				{@render planHeader()}
-			</span>
-		{/if}
+		<span class="min-w-0 flex-1 truncate">{widget.title}</span>
 		<span class="pointer-events-auto flex shrink-0 items-center gap-1.5">
 			{#if reading?.reading}
 				<span class="relative flex size-1.5" role="img" aria-label="Reading">
@@ -479,15 +456,7 @@
 			stale && need === null && 'opacity-50',
 		]}
 	>
-		{#if widget.source.kind === 'plan'}
-			<div class="pointer-events-auto flex min-h-0 flex-1 flex-col">
-				{#if plan}
-					{@render plan()}
-				{:else}
-					{@render emptyState()}
-				{/if}
-			</div>
-		{:else if need !== null}
+		{#if need !== null}
 			{@render needState(need)}
 		{:else if empty || data === null}
 			{@render emptyState()}
@@ -509,7 +478,7 @@
 			{@render detail(data, layout.headline === null && !layout.caption)}
 		{/if}
 
-		{#if layout.runs.length > 0 && widget.source.kind !== 'plan' && !empty}
+		{#if layout.runs.length > 0 && !empty}
 			<div class={['flex shrink-0 flex-col gap-1.5', tall ? 'mt-auto pt-3' : 'mt-2.5']}>
 				<div
 					class={['flex gap-[3px]', tall ? 'h-[clamp(0.875rem,10cqh,2.5rem)]' : 'h-3.5']}

@@ -1,7 +1,5 @@
 import { isEventChannel } from '$contract/events';
 import {
-	PLAN_WIDGET_ID,
-	PLAN_WIDGET_SPAN,
 	WIDGET_DEFAULT_SPAN,
 	widgetSite,
 	type WidgetBoard,
@@ -18,13 +16,10 @@ import { isRecord } from '$main/db/rows';
 import {
 	getProject,
 	getWorkstream,
-	githubFullNameFromRemote,
-	readOrigin,
 	workstreamRepositoryName,
 	type RepositoriesPlatform,
 } from '$shared/repositories/repositories.platform';
 import {
-	PLAN_WIDGET,
 	WidgetError,
 	freeWidgetId,
 	isGithubLogin,
@@ -93,7 +88,7 @@ export type WidgetsDeps = Readonly<{
 
 export type SavedWidget = Readonly<{ widget: WidgetDefinition; reading: WidgetReading }>;
 
-type Location = Readonly<{ board: string; repository: string | null; github: boolean }>;
+type Location = Readonly<{ board: string; repository: string | null }>;
 
 type HttpSource = Extract<WidgetSource, { kind: 'http' }>;
 
@@ -158,14 +153,14 @@ export class WidgetBoards {
 
 	async place(workstreamId: string, widgetId: string, index: number): Promise<WidgetBoard> {
 		const opened = await this.#open(workstreamId);
-		const widget = this.#widget(opened, widgetId);
+		this.#widget(opened, widgetId);
 		const placements = this.#placements(opened);
 		const others = placements.filter((placement) => placement.widgetId !== widgetId);
 		const current = placements.find((placement) => placement.widgetId === widgetId);
 		placeWidget(this.#context.db, opened.board, {
 			widgetId,
 			before: others[index]?.widgetId ?? null,
-			span: current?.span ?? firstSpan(widget),
+			span: current?.span ?? WIDGET_DEFAULT_SPAN,
 		});
 		return this.#changed(opened);
 	}
@@ -177,19 +172,6 @@ export class WidgetBoards {
 			throw new WidgetError('not-found', `The widget \`${widgetId}\` is not on the board.`);
 		}
 		return this.#changed(opened);
-	}
-
-	pinPlan(repositoryFullName: string): void {
-		const { db } = this.#context;
-		startBoard(db, repositoryFullName);
-		const placed = listPlacements(db, repositoryFullName);
-		if (placed.some(({ widgetId }) => widgetId === PLAN_WIDGET_ID)) return;
-		placeWidget(db, repositoryFullName, {
-			widgetId: PLAN_WIDGET_ID,
-			before: placed[0]?.widgetId ?? null,
-			span: PLAN_WIDGET_SPAN,
-		});
-		this.#replan(repositoryFullName);
 	}
 
 	async remove(workstreamId: string, widgetId: string): Promise<WidgetBoard> {
@@ -367,14 +349,8 @@ export class WidgetBoards {
 			throw new WidgetError('workstream-gone', `The workstream \`${workstreamId}\` is gone.`);
 		}
 		const checkout = await this.#deps.checkouts.resolveCheckout(workstreamId);
-		const location = await this.#locate(workstreamId, checkout);
-		if (startBoard(db, location.board) && location.github) {
-			placeWidget(db, location.board, {
-				widgetId: PLAN_WIDGET_ID,
-				before: null,
-				span: PLAN_WIDGET_SPAN,
-			});
-		}
+		const location = await this.#locate(workstreamId);
+		startBoard(db, location.board);
 		const root = storeRoot(this.#context.appDataRoot, location.board);
 		const project = getProject(db, workstream.projectId);
 		const base = project ? { repoPath: project.repoPath, branch: project.defaultBranch } : null;
@@ -396,7 +372,7 @@ export class WidgetBoards {
 			root,
 			base,
 			tree,
-			widgets: [...(location.github ? [PLAN_WIDGET] : []), ...shared, ...own],
+			widgets: [...shared, ...own],
 			homes,
 		};
 	}
@@ -407,7 +383,7 @@ export class WidgetBoards {
 		checkout: string,
 		known: readonly WidgetDefinition[],
 	): Promise<boolean> {
-		const ids = new Set([PLAN_WIDGET_ID, ...known.map(({ id }) => id)]);
+		const ids = new Set(known.map(({ id }) => id));
 		const missing = new Set(
 			listPlacements(this.#context.db, board)
 				.map(({ widgetId }) => widgetId)
@@ -441,24 +417,20 @@ export class WidgetBoards {
 		return written;
 	}
 
-	#locate(workstreamId: string, checkout: string): Promise<Location> {
+	#locate(workstreamId: string): Promise<Location> {
 		const known = this.#locations.get(workstreamId);
 		if (known) return known;
-		const located = this.#located(workstreamId, checkout);
+		const located = this.#located(workstreamId);
 		this.#locations.set(workstreamId, located);
 		return located;
 	}
 
-	async #located(workstreamId: string, checkout: string): Promise<Location> {
+	async #located(workstreamId: string): Promise<Location> {
 		const { db } = this.#context;
-		const [repository, origin] = await Promise.all([
-			workstreamRepositoryName(db, workstreamId),
-			readOrigin(checkout),
-		]);
+		const repository = await workstreamRepositoryName(db, workstreamId);
 		return {
 			board: repository ?? `project:${getWorkstream(db, workstreamId)?.projectId ?? workstreamId}`,
 			repository,
-			github: origin !== null && githubFullNameFromRemote(origin) !== null,
 		};
 	}
 
@@ -657,7 +629,7 @@ export class WidgetBoards {
 		watch.tree = opened.tree;
 		const placed = new Set(this.#placements(opened).map(({ widgetId }) => widgetId));
 		for (const widget of opened.widgets) {
-			if (widget.source.kind === 'plan' || !placed.has(widget.id)) continue;
+			if (!placed.has(widget.id)) continue;
 			const every = widget.refresh.everySeconds * 1000;
 			const last = this.#reading(opened.board, widget);
 			const attempted =
@@ -741,10 +713,6 @@ function signsInAt(source: WidgetSource, origin: string): boolean {
 
 function listed(names: readonly string[]): string {
 	return new Intl.ListFormat('en-US', { type: 'conjunction' }).format(names);
-}
-
-function firstSpan(widget: WidgetDefinition): WidgetSpan {
-	return widget.origin === 'plan' ? PLAN_WIDGET_SPAN : WIDGET_DEFAULT_SPAN;
 }
 
 function clear(watch: Watch): void {

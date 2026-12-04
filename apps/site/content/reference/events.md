@@ -1817,58 +1817,44 @@ type WidgetReading = Readonly<{
 }>;
 ```
 
-## `initiatives:synced`
+## `scratchpad:synced`
 
-Fires when a repository's shared plan syncs with its private plan repository and someone else changed it there, with the repository and each change: who made it, what kind and the title it touched.
-
-An automation sees: `repositoryFullName`, `changes`
-
-Payload: `PlanSyncedEvent`
-
-```ts
-const PLAN_REMOTE_CHANGE_KINDS = [
-	'added',
-	'renamed',
-	'closed',
-	'reopened',
-	'dated',
-	'removed',
-] as const;
-
-type PlanRemoteChangeKind = (typeof PLAN_REMOTE_CHANGE_KINDS)[number];
-
-type PlanRemoteChange = Readonly<{
-	actor: string | null;
-	kind: PlanRemoteChangeKind;
-	title: string;
-}>;
-
-type PlanSyncedEvent = Readonly<{
-	repositoryFullName: string;
-	changes: readonly PlanRemoteChange[];
-}>;
-```
-
-## `initiatives:share-requested`
-
-Fires when someone asks to share the plan of a repository you own, with the repository and the GitHub login of each person who asks.
+Fires when a repository's shared scratchpad syncs with its private plan repository and the notes on this Mac changed, with the repository and the GitHub login of each teammate who edited them there.
 
 An automation sees: `repositoryFullName`, `people`
 
-Payload: `ShareRequest`
+Payload: `ScratchpadSyncedEvent`
 
 ```ts
-type ShareRequest = Readonly<{ repositoryFullName: string; people: readonly string[] }>;
+type ScratchpadSyncedEvent = Readonly<{
+	repositoryFullName: string;
+	people: readonly string[];
+}>;
 ```
 
-## `initiatives:share-accepted`
+## `scratchpad:share-requested`
 
-Fires when the owner you asked shares a repository's plan and Malini joins its private plan repository, with the repository and the owner's GitHub login.
+Fires when someone asks to share the scratchpad of a repository you own, with the repository and the GitHub login of each person who asks.
+
+An automation sees: `repositoryFullName`, `people`
+
+Payload: `ScratchpadShareRequest`
+
+```ts
+type ScratchpadShareRequest = Readonly<{
+	repositoryFullName: string;
+	people: readonly string[];
+}>;
+```
+
+## `scratchpad:share-accepted`
+
+Fires when the owner you asked shares a repository's scratchpad and Malini joins its private plan repository, with the repository and the owner's GitHub login.
 
 An automation sees: `repositoryFullName`, `owner`
 
-Payload: `ShareAcceptedEvent`
+Payload: `ScratchpadShareAcceptedEvent`
 
 ```ts
-type ShareAcceptedEvent = Readonly<{ repositoryFullName: string; owner: string }>;
+type ScratchpadShareAcceptedEvent = Readonly<{ repositoryFullName: string; owner: string }>;
 ```

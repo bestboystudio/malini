@@ -1,14 +1,11 @@
 <script lang="ts">
 	import { Button } from '$hyper-ui/components/button';
-	import { ResizableSplit } from '$hyper-ui/components/resizable-split';
 	import { ScrollableDiv } from '$hyper-ui/components/scrollable-div';
 	import { Tooltip } from '$hyper-ui/components/tooltip';
 	import { Icon } from '$hyper-ui/icons';
-	import { startDependencyWorkstreamCommand } from '$lib/app/application/commands/start-dependency-workstream.command';
 	import { startWorkstreamFromNoteCommand } from '$lib/app/application/commands/start-workstream-from-note.command';
-	import { workstreamStandingQuery } from '$lib/app/application/queries/workstream-standing.query.svelte';
-	import { Initiatives, PlanSyncSwitch } from '$lib/initiatives/initiatives.api';
-	import { Scratchpad } from '$lib/scratchpad/scratchpad.api';
+	import { keepScratchpadSyncedHook } from '$lib/scratchpad/application/hooks/keep-scratchpad-synced.hook';
+	import { Scratchpad, ScratchpadSyncSwitch } from '$lib/scratchpad/scratchpad.api';
 	import StateBlock from '$shared/errors/StateBlock.svelte';
 	import {
 		RepositoryAvatar,
@@ -28,6 +25,12 @@
 	const scopeLoaded = $derived(repositoriesScopeLoadedQuery.data);
 	const repository = $derived(repositories.find(({ id }) => id === repositoryId) ?? null);
 	const title = $derived(repository ? repositoryName(repository.fullName) : 'Repository');
+
+	$effect(() => {
+		const fullName = repository?.fullName;
+		if (fullName === undefined) return;
+		return keepScratchpadSyncedHook(fullName);
+	});
 </script>
 
 <svelte:head>
@@ -82,48 +85,24 @@
 							class="text-fg-secondary text-2xs flex h-6 min-w-0 items-center gap-1.5 pr-2.5 pl-2"
 						>
 							<Icon name="users" size={14} class="shrink-0" />
-							<PlanSyncSwitch repositoryFullName={repo.fullName} withPeople />
+							<ScratchpadSyncSwitch repositoryFullName={repo.fullName} />
 						</div>
 					{/if}
 				</div>
 			</header>
 		</div>
-		<ResizableSplit
-			panelId="scratchpad"
-			defaultRatio={0.6}
-			minSize={360}
-			maxSize={1600}
-			secondaryMinSize={280}
-			class="min-h-0 flex-1"
-			primaryUnderSecondary={false}
-			handleClass="z-10"
-		>
-			{#snippet a()}
-				<main class="h-full min-h-0" aria-label={`${title} plan`}>
-					<Initiatives
-						repository={repo}
-						standingOf={workstreamStandingQuery.of}
-						onstart={(initiative, dependency) =>
-							startDependencyWorkstreamCommand(initiative, dependency, repo)}
-					/>
-				</main>
-			{/snippet}
-			{#snippet b()}
-				<ScrollableDiv
-					class="border-surface-50-border h-full border-l-[0.5px]"
-					ariaLabel={`${title} notes`}
-				>
-					<div class="px-8 pt-11 pb-8">
-						{#key repo.fullName}
-							<Scratchpad
-								repositoryFullName={repo.fullName}
-								onstartworkstream={(start) => startWorkstreamFromNoteCommand(repo, start)}
-							/>
-						{/key}
-					</div>
-				</ScrollableDiv>
-			{/snippet}
-		</ResizableSplit>
+		<main class="min-h-0 flex-1" aria-label={`${title} scratchpad`}>
+			<ScrollableDiv class="h-full">
+				<div class="mx-auto w-full max-w-[760px] px-8 pt-11 pb-8">
+					{#key repo.fullName}
+						<Scratchpad
+							repositoryFullName={repo.fullName}
+							onstartworkstream={(start) => startWorkstreamFromNoteCommand(repo, start)}
+						/>
+					{/key}
+				</div>
+			</ScrollableDiv>
+		</main>
 	{:else if scopeLoaded}
 		<div class="native-page-drag-strip" data-native-drag-region></div>
 		<main class="mx-auto w-full max-w-[760px] px-16 pt-10">

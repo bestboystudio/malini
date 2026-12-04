@@ -8,10 +8,14 @@ import {
 	holdCheckouts,
 	launchMalini,
 	listProjects,
+	openWorkstream,
 	seedWorkstream,
 } from './harness';
+import { seedWorkstreamOnFakeGithub, toastSaying } from './fake-github';
 
-test('a repository page keeps its scratchpad beside its plan, resizes it with a handle, keeps every idea and moves one into a new workstream', async () => {
+const PLAN_REPOSITORY = 'e2e/hutch-malini-plan';
+
+test('a repository page is its scratchpad: checkbox lists tick and nest, every idea stays and one moves into a new workstream', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -26,25 +30,31 @@ test('a repository page keeps its scratchpad beside its plan, resizes it with a 
 		await expect(repository).toHaveAttribute('aria-current', 'page');
 		const pad = page.getByRole('textbox', { name: 'Scratchpad for alpha' });
 		await expect(pad).toBeFocused({ timeout: 20_000 });
-		await expect(page.getByRole('region', { name: 'Initiatives' })).toBeVisible();
+		await expect(page.getByRole('main', { name: 'alpha scratchpad' })).toBeVisible();
 		await expect(repository).toHaveAccessibleDescription('');
-		const handle = page.getByRole('separator', { name: 'Resize scratchpad' });
-		const planWidth = Number(await handle.getAttribute('aria-valuenow'));
-		await handle.press('Shift+ArrowLeft');
-		await expect(handle).toHaveAttribute('aria-valuenow', String(planWidth - 16));
-		await handle.dblclick();
-		await expect(handle).toHaveAttribute('aria-valuenow', String(planWidth));
-		await pad.click();
 
 		await page.keyboard.type('# Ideas');
 		await expect(repository).toHaveAccessibleDescription('1 idea in the scratchpad');
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('Say hello to the fake bridge');
 		await page.keyboard.press('Enter');
-		await page.keyboard.type('- Then say goodbye');
+		await page.keyboard.type('[] Then say goodbye');
+		const boxes = pad.getByRole('checkbox');
+		await expect(boxes).toHaveCount(1);
+		await expect(boxes.first()).not.toBeChecked();
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Pick a name');
+		await page.keyboard.press('Tab');
+		await expect(boxes).toHaveCount(2);
+		await expect(pad.getByRole('listitem').first().getByRole('checkbox')).toHaveCount(2);
+		await boxes.first().click();
+		await expect(boxes.first()).toBeChecked();
 		await page.reload();
 		await expect(pad.getByRole('heading', { name: 'Ideas' })).toBeVisible({ timeout: 20_000 });
-		await expect(pad.getByRole('listitem')).toHaveText('Then say goodbye');
+		await expect(boxes).toHaveCount(2);
+		await expect(boxes.first()).toBeChecked();
+		await expect(boxes.last()).not.toBeChecked();
+		await expect(pad.getByRole('listitem').first()).toContainText('Then say goodbye');
 		await expect(repository).toHaveAccessibleDescription('1 idea in the scratchpad');
 		await repository.hover();
 		const card = page.getByTestId('sidebar-repository-card');
@@ -67,12 +77,12 @@ test('a repository page keeps its scratchpad beside its plan, resizes it with a 
 		await expect(workstreams).toHaveCount(2);
 		await expect(page).toHaveURL(/#\/repositories\//u);
 
-		await pad.getByText('Then say goodbye').click();
+		await pad.getByText('Then say goodbye', { exact: true }).click();
 		await page.keyboard.press('Meta+Enter');
-		await expect(pad.getByRole('listitem')).toHaveCount(0);
+		await expect(boxes).toHaveCount(0);
 		await expect(workstreams).toHaveCount(3);
 		await page.keyboard.press('Meta+z');
-		await expect(pad.getByRole('listitem')).toHaveText('Then say goodbye');
+		await expect(boxes).toHaveCount(2);
 		await expect(workstreams).toHaveCount(3);
 		await captureFlow(app, 'scratchpad-moved');
 
@@ -194,6 +204,128 @@ test('two ideas moved while the first still sets up each start a workstream', as
 			);
 			await expectAssistantReply(page);
 		}
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test("a shared scratchpad lands as the README of its private plan repository and a teammate's edit shows up", async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page, github } = await seedWorkstreamOnFakeGithub(app, 'e2e-pad-sync', null);
+		await page.reload();
+
+		const sidebar = page.getByRole('navigation', { name: 'Connected repositories' });
+		const link = sidebar.getByRole('link', { name: 'Open e2e/hutch', exact: true });
+		await expect(link).toBeVisible({ timeout: 20_000 });
+		await link.click();
+		const pad = page.getByRole('textbox', { name: 'Scratchpad for e2e/hutch' });
+		await expect(pad).toBeFocused({ timeout: 20_000 });
+		await page.keyboard.type('# Launch');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('[] Checkout takes a card');
+		const box = pad.getByRole('checkbox');
+		await expect(box).not.toBeChecked();
+
+		const bar = page.getByTestId('repository-bar');
+		const sync = bar.getByRole('switch', { name: 'Share internally' });
+		await expect(sync).not.toBeChecked();
+		await sync.click();
+		await expect(sync).toBeChecked();
+		await expect.poll(() => github.notes(), { timeout: 20_000 }).toContain('# Launch');
+		expect(github.notes()).toContain('- [ ] Checkout takes a card');
+		await bar.getByText('Share internally').hover();
+		await expect(page.getByRole('tooltip').getByText(/^Shared /u)).toBeVisible();
+
+		github.editNotes('# Launch\n\n- [x] Checkout takes a card\n', 'robin');
+		await page.reload();
+		await expect(toastSaying(page, 'robin edited the scratchpad of e2e/hutch')).toBeVisible({
+			timeout: 20_000,
+		});
+		await expect(box).toBeChecked();
+		await expect(sync).toBeChecked();
+		await captureFlow(app, 'scratchpad-synced');
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('a scratchpad of a public repository syncs only to a private plan repository its collaborators get', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page, github } = await seedWorkstreamOnFakeGithub(app, 'e2e-pad-public', null);
+		github.makePublic();
+		await page.reload();
+
+		const sidebar = page.getByRole('navigation', { name: 'Connected repositories' });
+		const link = sidebar.getByRole('link', { name: 'Open e2e/hutch', exact: true });
+		await expect(link).toBeVisible({ timeout: 20_000 });
+		await link.click();
+		const pad = page.getByRole('textbox', { name: 'Scratchpad for e2e/hutch' });
+		await expect(pad).toBeFocused({ timeout: 20_000 });
+		await page.keyboard.type('# Launch');
+		const bar = page.getByTestId('repository-bar');
+		const tooltip = page.getByRole('tooltip');
+		await bar.getByText('Share internally').hover();
+		await expect(
+			tooltip.getByText(`Private repo ${PLAN_REPOSITORY}, as its README`, { exact: true }),
+		).toBeVisible();
+		await expect(
+			tooltip.getByText('Only collaborators of e2e/hutch see it', { exact: true }),
+		).toBeVisible();
+
+		const sync = bar.getByRole('switch', { name: 'Share internally' });
+		await sync.click();
+		await expect(sync).toBeChecked();
+		await expect.poll(() => github.notes(), { timeout: 20_000 }).toContain('# Launch');
+		expect(github.repository(PLAN_REPOSITORY)).toEqual({
+			private: true,
+			invited: { robin: 'push' },
+		});
+		await pad.hover();
+		await bar.getByText('Share internally').hover();
+		await expect(
+			tooltip.getByText(`Private repo ${PLAN_REPOSITORY}`, { exact: true }),
+		).toBeVisible();
+		await captureFlow(app, 'scratchpad-public-plan-repository');
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('a teammate asks to share the scratchpad, and Share in the toast makes its private plan repository and opens the page', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page, github } = await seedWorkstreamOnFakeGithub(app, 'e2e-pad-ask', null);
+		await openWorkstream(page, 'e2e-pad-ask');
+
+		github.askToShare('robin');
+		await page.reload();
+		const toast = toastSaying(
+			page,
+			'robin wants to share a scratchpad. Only collaborators of e2e/hutch see it',
+		);
+		await expect(toast).toBeVisible({ timeout: 20_000 });
+		await captureFlow(app, 'scratchpad-share-ask-toast');
+		await toast.getByRole('button', { name: 'Share' }).click();
+
+		await expect(page).toHaveURL(/#\/repositories\//u, { timeout: 20_000 });
+		const bar = page.getByTestId('repository-bar');
+		await expect(bar.getByRole('switch', { name: 'Share internally' })).toBeChecked({
+			timeout: 20_000,
+		});
+		await expect
+			.poll(() => github.repository(PLAN_REPOSITORY), { timeout: 20_000 })
+			.toEqual({ private: true, invited: { robin: 'push' } });
+		await expect.poll(() => github.shareAsks()).toEqual([]);
+		await expect(toast).toHaveCount(0);
+		await captureFlow(app, 'scratchpad-share-ask');
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

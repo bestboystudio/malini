@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Editor } from '@tiptap/core';
 	import type { ResolvedPos } from '@tiptap/pm/model';
+	import { TextSelection } from '@tiptap/pm/state';
 	import type { EditorView } from '@tiptap/pm/view';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { EnterShortcut } from '$hyper-ui/components/enter-shortcut';
@@ -82,11 +83,16 @@
 
 	$effect(() => {
 		const next = content;
-		if (!editor || editor.isFocused || next === shown || (next === null && empty)) return;
+		if (!editor || next === shown || (next === null && empty)) return;
 		const changed = readScratchpadDocument(next);
 		if (changed.kind === 'unreadable') return;
 		shown = next;
+		const caret = editor.state.selection.from;
 		editor.commands.setContent(changed.json ?? '', { emitUpdate: false });
+		const { doc, tr } = editor.state;
+		editor.view.dispatch(
+			tr.setSelection(TextSelection.near(doc.resolve(Math.min(caret, doc.content.size)))),
+		);
 		empty = isBlankScratchpad(editor.state.doc);
 	});
 
@@ -323,6 +329,225 @@
 
 	.scratchpad-host :global(.scratchpad-editor li > :is(ul, ol, pre, blockquote):last-child) {
 		margin-bottom: 0;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList']) {
+		list-style: none;
+		margin: 0 0 1.375rem;
+		padding-left: 0;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li) {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.625rem;
+		margin-bottom: 0.4375rem;
+		padding-left: 0;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > label) {
+		--box: 16px;
+		--radius: 5px;
+		position: relative;
+		flex: 0 0 auto;
+		display: block;
+		width: var(--box);
+		height: var(--box);
+		margin-top: 4px;
+		cursor: pointer;
+		user-select: none;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > label > span) {
+		display: none;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > label > input) {
+		appearance: none;
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		width: var(--box);
+		height: var(--box);
+		border-radius: var(--radius);
+		border: 1.5px solid var(--color-button-secondary-border);
+		box-shadow: inset 0 0 0 var(--box) transparent;
+		background: transparent;
+		cursor: pointer;
+		outline: none;
+		transition:
+			border-color 120ms ease,
+			box-shadow 120ms ease,
+			transform 100ms ease-out;
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input::before) {
+		content: '';
+		position: absolute;
+		inset: -1.5px;
+		border-radius: inherit;
+		background: linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--color-brand), var(--color-grey-50) 18%),
+			var(--color-brand)
+		);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 120ms ease;
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input::after) {
+		content: '';
+		position: absolute;
+		inset: -1.5px;
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.25 8.25l3 3 6.5-6.5'/%3E%3C/svg%3E")
+			center / 12px 12px no-repeat;
+		background: var(--color-surface-root);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 120ms ease;
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label:hover > input:not(:checked)) {
+		border-color: color-mix(
+			in oklab,
+			var(--color-button-secondary-border),
+			var(--color-fg-default) 30%
+		);
+	}
+
+	.scratchpad-host
+		:global(
+			.scratchpad-editor ul[data-type='taskList'] > li > label:hover > input:not(:checked)::after
+		) {
+		background: var(--color-fg-quaternary);
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label:active > input) {
+		transform: scale(0.9);
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input:focus-visible) {
+		box-shadow:
+			inset 0 0 0 var(--box) transparent,
+			0 0 0 2px color-mix(in srgb, var(--color-border-default) 50%, transparent);
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input:checked) {
+		border-color: var(--color-fg-quaternary);
+		box-shadow: inset 0 0 0 var(--box) var(--color-fg-quaternary);
+		animation: scratchpad-pop 340ms cubic-bezier(0.2, 0, 0, 1);
+		transition:
+			border-color 320ms ease 460ms,
+			box-shadow 320ms ease 460ms,
+			transform 100ms ease-out;
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input:checked::before) {
+		animation: scratchpad-brand 780ms cubic-bezier(0.2, 0, 0, 1) both;
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input:checked::after) {
+		opacity: 1;
+		animation: scratchpad-ink 780ms cubic-bezier(0.2, 0, 0, 1) both;
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li > label:has(input:checked)::after) {
+		content: '';
+		position: absolute;
+		inset: -1.5px;
+		border-radius: var(--radius);
+		pointer-events: none;
+		animation: scratchpad-ring 560ms cubic-bezier(0.2, 0, 0, 1) both;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > div) {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > div > p) {
+		margin: 0;
+		text-decoration: line-through;
+		text-decoration-thickness: 1px;
+		text-decoration-color: transparent;
+		transition:
+			color 320ms ease,
+			text-decoration-color 320ms ease;
+	}
+
+	.scratchpad-host
+		:global(.scratchpad-editor ul[data-type='taskList'] > li[data-checked='true'] > div > p) {
+		color: var(--color-fg-tertiary);
+		text-decoration-color: color-mix(in srgb, var(--color-fg-tertiary) 70%, transparent);
+		transition-delay: 460ms;
+	}
+
+	.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > div > :is(ul, ol)) {
+		margin: 0.4375rem 0 0;
+	}
+
+	@keyframes scratchpad-pop {
+		0% {
+			transform: scale(0.9);
+		}
+		40% {
+			transform: scale(1.14);
+		}
+		100% {
+			transform: scale(1);
+		}
+	}
+
+	@keyframes scratchpad-brand {
+		0%,
+		58% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+
+	@keyframes scratchpad-ink {
+		0%,
+		58% {
+			opacity: 0.55;
+		}
+		100% {
+			opacity: 1;
+		}
+	}
+
+	@keyframes scratchpad-ring {
+		from {
+			box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-brand) 55%, transparent);
+		}
+		to {
+			box-shadow: 0 0 0 7px color-mix(in oklab, var(--color-brand) 0%, transparent);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > label > input),
+		.scratchpad-host
+			:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input::before),
+		.scratchpad-host
+			:global(.scratchpad-editor ul[data-type='taskList'] > li > label > input::after),
+		.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > label::after),
+		.scratchpad-host :global(.scratchpad-editor ul[data-type='taskList'] > li > div > p) {
+			animation: none;
+			transition: none;
+		}
 	}
 
 	.scratchpad-host :global(.scratchpad-editor blockquote) {

@@ -26,8 +26,7 @@ apps/malini/src/
     extensions/        marketplace and installs, runtime, host adapters, inspector, opened files
     browser/           browser tabs in the inspector, the agent's browser tools
     stats/             sidebar resource readout, stats panel, what keeps running, share cards, public profile
-    scratchpad/        a repository's scratchpad, its ideas move into new workstreams
-    initiatives/       a repository page's plan: dated outcomes, their dependencies, the workstreams serving them
+    scratchpad/        a repository page's scratchpad: a notepad with checkbox lists, ideas that move into new workstreams, Share internally
     secrets/           secrets by name: the keychain adapter, requests on a chat's card, Settings list
     widgets/           the inspector's widget board: widget files, sources and readings, the chat card
     brain/             the second brain: its repository and workstream, capture to the log, landing on main

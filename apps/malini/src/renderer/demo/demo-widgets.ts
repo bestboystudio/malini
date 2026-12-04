@@ -1,7 +1,4 @@
-import type { Initiative } from '$contract/initiatives';
 import {
-	PLAN_WIDGET_ID,
-	PLAN_WIDGET_SPAN,
 	WIDGET_DEFAULT_SPAN,
 	type WidgetBoard,
 	type WidgetChart,
@@ -91,15 +88,6 @@ const SMALL: WidgetSpan = { columns: 1, rows: 1 };
 
 const WIDGETS: readonly DemoWidget[] = [
 	{
-		widget: widget(PLAN_WIDGET_ID, 'Plan', 'checklist', {
-			source: { kind: 'plan' },
-			author: null,
-			origin: 'plan',
-		}),
-		span: PLAN_WIDGET_SPAN,
-		data: null,
-	},
-	{
 		widget: widget('deploy', 'Deploy', 'workflow', {
 			refresh: { everySeconds: 120, on: ['pull-requests:ship-changed'] },
 		}),
@@ -137,7 +125,7 @@ const WIDGETS: readonly DemoWidget[] = [
 			caption: 'v0.117',
 			rows: [
 				{ label: 'Widgets', value: 8, max: 10, detail: null, state: 'running', url: null },
-				{ label: 'Plan sync', value: 5, max: 6, detail: null, state: 'running', url: null },
+				{ label: 'Notes sync', value: 5, max: 6, detail: null, state: 'running', url: null },
 				{ label: 'Docs', value: 3, max: 3, detail: null, state: 'success', url: null },
 			],
 		},
@@ -167,7 +155,6 @@ const WIDGETS: readonly DemoWidget[] = [
 ];
 
 const PLACED: readonly WidgetPlacement[] = [
-	'plan',
 	'deploy',
 	'reviews',
 	'visits',
@@ -226,45 +213,6 @@ function changed(emit: DemoEmit, workstreamId: string): WidgetBoard {
 	return board;
 }
 
-const PLAN: readonly Initiative[] = [
-	{
-		id: 'demo-widgets',
-		repositoryFullName: `${OWNER}/malini`,
-		title: 'Widgets in the right panel',
-		dueOn: null,
-		done: false,
-		note: null,
-		dependencies: [
-			dependency('demo-board', 'Bento board', true),
-			dependency('demo-tool', 'widgets_save tool', true),
-			dependency('demo-sync', 'Plan sync with GitHub', false),
-		],
-	},
-	{
-		id: 'demo-launch',
-		repositoryFullName: `${OWNER}/malini`,
-		title: 'Launch on the site',
-		dueOn: null,
-		done: false,
-		note: null,
-		dependencies: [
-			dependency('demo-docs', 'Widgets docs page', false),
-			dependency('demo-demo', 'Demo board', false),
-		],
-	},
-];
-
-function dependency(id: string, title: string, done: boolean): Initiative['dependencies'][number] {
-	return {
-		id,
-		title,
-		done,
-		note: null,
-		workstreams: [],
-		assignee: OWNER,
-	};
-}
-
 export const widgetHandlers = (emit: DemoEmit): DemoHandlers => ({
 	'widgets.board': ({ workstreamId }) => boardOf(workstreamId),
 	'widgets.watch': () => undefined,
@@ -289,17 +237,4 @@ export const widgetHandlers = (emit: DemoEmit): DemoHandlers => ({
 		layout.placements = layout.placements.filter((placement) => placement.widgetId !== widgetId);
 		return changed(emit, workstreamId);
 	},
-	'initiatives.list': () => [...PLAN],
-	'initiatives.sync-state': ({ repositoryFullName }) => ({
-		repositoryFullName,
-		enabled: true,
-		home: repositoryFullName,
-		syncedAt: minutesAgo(0.05),
-		error: null,
-		people: [OWNER],
-		waitingFor: null,
-		requestedBy: [],
-	}),
-	'initiatives.sync': () => [...PLAN],
-	'initiatives.share-requests': () => [],
 });

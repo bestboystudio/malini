@@ -346,6 +346,9 @@ importers:
       '@tiptap/pm':
         specifier: ^3.32.0
         version: 3.32.0
+      '@types/markdown-it':
+        specifier: ^14.2.0
+        version: 14.2.0
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -379,6 +382,9 @@ importers:
       jsdom:
         specifier: ^30.0.0
         version: 30.0.1(@noble/hashes@1.8.0)
+      markdown-it:
+        specifier: ^14.3.2
+        version: 14.3.2
       marked:
         specifier: 'catalog:'
         version: 18.1.2

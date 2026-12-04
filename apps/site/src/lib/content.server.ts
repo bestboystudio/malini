@@ -21,7 +21,7 @@ const NAV: readonly (readonly [string, readonly string[]])[] = [
 	['Get started', ['', 'install', 'updates']],
 	[
 		'Using Malini',
-		['workstreams', 'initiatives', 'widgets', 'chat', 'automations', 'brain', 'profile'],
+		['workstreams', 'scratchpad', 'widgets', 'chat', 'automations', 'brain', 'profile'],
 	],
 	['Build on Malini', ['agent-tools', 'extensions', 'reference/events']],
 ];

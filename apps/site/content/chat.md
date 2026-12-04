@@ -299,7 +299,7 @@ Click it to open Malini, and right-click it for its menu.
 
 What the agent left for later, or would do next, sits at the bottom of the report.
 Each one is a short action the agent already settled, never a question.
-**Ship** sends it back to the chat as the next prompt, and **Note it** saves it as an idea in the repository's scratchpad.
+**Ship** sends it back to the chat as the next prompt, and **Note it** saves it as an idea in the repository's [scratchpad](/malini/docs/scratchpad.md).
 Hold ⌘ and **Ship** turns into **Slice, fork, ship**: it forks the chat into a new one with the transcript so far and sends the step there, while you stay where you are.
 Ship several steps that way and each one runs in a chat of its own.
 

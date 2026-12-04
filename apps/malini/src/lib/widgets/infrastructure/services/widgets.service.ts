@@ -31,10 +31,6 @@ class WidgetsService {
 		await invoke('widgets.share', args);
 	}
 
-	async pinPlan(repositoryFullName: string): Promise<void> {
-		await invoke('widgets.pin-plan', { repositoryFullName });
-	}
-
 	async connect(args: WidgetArgs): Promise<void> {
 		await invoke('widgets.connect', args);
 	}
