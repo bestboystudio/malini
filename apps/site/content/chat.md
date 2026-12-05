@@ -332,7 +332,7 @@ A recording you switch to in a report, such as another variant, starts from the 
 A variant's name rises above the controls while they show, so it never covers them.
 While you hold the playhead, the recording stops on the frame under it, and it plays on when you let go.
 Hold the picture, or Space, to play at 2× until you let go; double-click it to maximize or minimize.
-Press `?` on a recording for its keys: Space or K plays, ← and → skip 5 seconds, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, or the item in the gallery, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
+Press `?` on a recording for its keys: Space or K plays, ← and → skip 1 second, and on while you hold one, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, or the item in the gallery, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
 Right-click a picture, a recording, either half of a before and after, or a Media file to copy its path; a picture copies as an image too.
 A variant can be a picture, a recording that plays on a loop, or an HTML page that runs live, so you can judge motion before you pick.
 A page costs frames while it runs, so only the newest report runs its page; an older one waits as a picture behind a play button until you press it.

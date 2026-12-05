@@ -950,12 +950,29 @@ test('a recording with a chapters file splits its timeline, names the chapter un
 		await expect(offer.getByTestId('video-notice')).toHaveText('Save & reload');
 		await page.keyboard.press('Alt+ArrowLeft');
 		await expect.poll(at).toBeCloseTo(12, 1);
-		await page.keyboard.press('l');
 		await page.keyboard.press('ArrowRight');
-		await expect(offer.getByTestId('video-skip')).toHaveText('15 seconds');
-		await expect.poll(at).toBeCloseTo(27, 1);
+		await expect(offer.getByTestId('video-skip')).toHaveText('1 second');
+		await expect.poll(at).toBeCloseTo(13, 1);
+		await page.keyboard.press('l');
+		await expect(offer.getByTestId('video-skip')).toHaveText('11 seconds');
+		await expect.poll(at).toBeCloseTo(23, 1);
 		await page.keyboard.press('j');
-		await expect.poll(at).toBeCloseTo(17, 1);
+		await expect.poll(at).toBeCloseTo(13, 1);
+		await page.keyboard.press('Home');
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.press('ArrowRight');
+		await expect.poll(at).toBeCloseTo(2, 1);
+		for (let repeat = 0; repeat < 5; repeat += 1) await page.keyboard.down('ArrowLeft');
+		await page.keyboard.up('ArrowLeft');
+		await expect(
+			offer.getByTestId('video-skip'),
+			'a held arrow stacks a second per repeat and stops counting at the start',
+		).toHaveText('2 seconds');
+		await expect.poll(at).toBe(0);
+		await page.keyboard.press('j');
+		await expect.poll(at).toBe(0);
+		await page.keyboard.press('l');
+		await expect.poll(at).toBeCloseTo(10, 1);
 		await page.keyboard.press('5');
 		await expect.poll(at).toBeCloseTo(20, 1);
 		await page.keyboard.press('.');
