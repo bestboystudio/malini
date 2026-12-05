@@ -1944,8 +1944,10 @@ const reportMcp = (sessionId) => {
 	}
 };
 const mcpWatchers = new Set();
+const listedMcpWatchers = new Set();
 const mcpWatchDelayMs = Number(env.FAKE_BRIDGE_MCP_WATCH_DELAY_MS || 0);
 const reportMcpListing = (cwd) => {
+	listedMcpWatchers.add(cwd);
 	const denied = deniedMcpServers();
 	write({
 		type: 'bridge.mcp_servers',
@@ -2278,7 +2280,8 @@ const handle = (command) => {
 		case 'watch_mcp_servers': {
 			const watching = mcpWatchers.has(command.cwd) && !command.restart;
 			mcpWatchers.add(command.cwd);
-			if (watching) reportMcpListing(command.cwd);
+			if (!watching) listedMcpWatchers.delete(command.cwd);
+			if (watching && listedMcpWatchers.has(command.cwd)) reportMcpListing(command.cwd);
 			ack(command.id);
 			if (!watching) setTimeout(() => reportMcpListing(command.cwd), mcpWatchDelayMs);
 			return;
