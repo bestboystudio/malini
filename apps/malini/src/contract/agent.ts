@@ -41,6 +41,30 @@ export function contextWindowOf(setting: string | null | undefined): number {
 	return Math.min(max, Math.max(min, Math.round(tokens / step) * step));
 }
 
+export const VARIANT_COUNT_SETTING = 'chat.variant-count';
+
+export const DEFAULT_VARIANT_COUNT = 5;
+
+export const VARIANT_COUNT_RANGE = Object.freeze({ min: 2, max: 50, step: 1 });
+
+export function variantCountOf(setting: string | null | undefined): number {
+	const count = Number.parseInt(setting ?? '', 10);
+	if (Number.isNaN(count)) return DEFAULT_VARIANT_COUNT;
+	return Math.min(VARIANT_COUNT_RANGE.max, Math.max(VARIANT_COUNT_RANGE.min, count));
+}
+
+export type BrowserAutopilot = 'always' | 'ask' | 'never';
+
+export const BROWSER_AUTOPILOT_SETTING = 'chat.browser-autopilot';
+
+export const BROWSER_AUTOPILOT_MODES: readonly BrowserAutopilot[] = ['always', 'ask', 'never'];
+
+export const DEFAULT_BROWSER_AUTOPILOT: BrowserAutopilot = 'ask';
+
+export function browserAutopilotOf(setting: string | null | undefined): BrowserAutopilot {
+	return BROWSER_AUTOPILOT_MODES.find((mode) => mode === setting) ?? DEFAULT_BROWSER_AUTOPILOT;
+}
+
 export interface AgentRunProfile {
 	effort: AgentReasoningEffort;
 	mode: AgentRunMode;

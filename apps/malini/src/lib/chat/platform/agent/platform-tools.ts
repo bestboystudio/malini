@@ -1,4 +1,8 @@
-import type { AgentReasoningEffort } from '$contract/agent';
+import {
+	BROWSER_AUTOPILOT_SETTING,
+	browserAutopilotOf,
+	type AgentReasoningEffort,
+} from '$contract/agent';
 import { CONTRACT_REFERENCE } from '$contract/contract-reference.generated';
 import type {
 	AgentActionApproval,
@@ -8,6 +12,7 @@ import type {
 	SaveAutomationDefinitionArgs,
 } from '$contract/automations';
 import type { MergedPullRequest, Workstream } from '$contract/repositories';
+import { SETTINGS_CATALOG, settingLink, settingPath } from '$contract/settings-catalog';
 import { isSkillNameList } from '$contract/skills';
 import type { MainContext } from '$main/context';
 import type { MaliniDatabase } from '$main/db/driver';
@@ -275,6 +280,30 @@ async function runPlatformTool(
 				names: input['names'],
 				why: input['why'],
 			});
+		}
+		case 'settings_set': {
+			requestSession(db, request);
+			const value = requiredText(input, 'value');
+			if (input['setting'] !== 'browser-autopilot' || browserAutopilotOf(value) !== value) {
+				throw new PlatformToolError(
+					'refused',
+					'settings_set changes only browser-autopilot, to always, ask or never.',
+				);
+			}
+			await commands.call('app.set-setting', { key: BROWSER_AUTOPILOT_SETTING, value });
+			return { setting: 'browser-autopilot', value };
+		}
+		case 'settings_list': {
+			requestSession(db, request);
+			const stored = await commands.call('app.list-settings', undefined);
+			return SETTINGS_CATALOG.map((entry) => ({
+				id: entry.id,
+				path: settingPath(entry),
+				line: entry.line,
+				terms: entry.terms,
+				value: entry.key === undefined ? undefined : (stored[entry.key] ?? entry.default),
+				link: settingLink(entry),
+			}));
 		}
 		case 'widgets_save':
 			if (internetOff && isRecord(input['source'])) {

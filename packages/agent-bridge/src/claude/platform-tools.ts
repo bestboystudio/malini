@@ -24,6 +24,8 @@ export const PRE_APPROVED_PLATFORM_TOOLS = [
 	'files_open',
 	'secrets_request',
 	'widgets_save',
+	'settings_set',
+	'settings_list',
 ] as const satisfies readonly PlatformTool[];
 
 const SHIP_ONLY_WHEN_ASKED =
@@ -284,6 +286,23 @@ export function platformTools(request: PlatformToolRequester, addMcpServer: McpS
 					),
 			},
 			(input) => call('secrets_request', input),
+		),
+		tool(
+			'settings_set',
+			"Keep what the user just answered about one Malini setting. `browser-autopilot` is who runs errands on web sites, such as making an account or getting an API key, in Malini's browser: `always` you do, `ask` you ask first each time, `never` the user does. Call it only with the answer the user gave in an AskUserQuestion, never on your own, and go on with the errand or without it in the same turn. Settings → Agents shows the new value, where the user changes it. It needs no approval. Returns the setting and its value as JSON.",
+			{
+				setting: z.enum(['browser-autopilot']).describe('The setting: browser-autopilot'),
+				value: z
+					.enum(['always', 'ask', 'never'])
+					.describe('What the user picked: always, ask or never'),
+			},
+			(input) => call('settings_set', input),
+		),
+		tool(
+			'settings_list',
+			'List every setting Malini has: its id, its path such as Settings → Agents → Variants, one line on what it does, the words people use for it, its value where Malini keeps one, and the link that opens it. Call it when the user asks where a setting is, how to make Malini behave differently, or whether something can be turned off or changed, and whenever a setting would solve what they ask, even in sloppy words: match their words against the titles, lines and terms, since what a setting is called rarely matches what the user calls it. Point them to it with its path, its line and its link as a markdown link, `[Settings → Agents → Variants](#/settings?setting=variant-count)`, which opens Settings on that row when they click it in the chat; a setting on its own page links to that page. Never change a setting for them: only browser-autopilot has `settings_set`, for an answer they gave. It needs no approval. Returns JSON: an array of { id, path, line, terms, value, link }.',
+			{},
+			() => call('settings_list', {}),
 		),
 		tool(
 			'widgets_save',

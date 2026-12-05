@@ -755,6 +755,30 @@ describe('protocol: parseCommandLine', () => {
 			expect(withOutput('no')).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' });
 		});
 
+		it('parses how many variants a prompt offers and rejects a count off the slider', () => {
+			const prompt = '"cmd":"send_prompt","id":"p1","sessionId":"s1","runId":"r1","prompt":"hi"';
+			expect(parseCommandLine(`{${prompt},"variants":7}`)).toMatchObject({
+				ok: true,
+				command: { variants: 7 },
+			});
+			for (const broken of ['1', '51', '2.5', '"5"']) {
+				expect(parseCommandLine(`{${prompt},"variants":${broken}}`).ok).toBe(false);
+			}
+		});
+
+		it('parses browser autopilot for a prompt and rejects any fourth value', () => {
+			const prompt = '"cmd":"send_prompt","id":"p1","sessionId":"s1","runId":"r1","prompt":"hi"';
+			for (const mode of ['always', 'ask', 'never']) {
+				expect(parseCommandLine(`{${prompt},"browserAutopilot":"${mode}"}`)).toMatchObject({
+					ok: true,
+					command: { browserAutopilot: mode },
+				});
+			}
+			for (const broken of ['"sometimes"', 'true', '1']) {
+				expect(parseCommandLine(`{${prompt},"browserAutopilot":${broken}}`).ok).toBe(false);
+			}
+		});
+
 		it('parses what the sandbox opens for a prompt and rejects a grant that is not a plain absolute path', () => {
 			const prompt = '"cmd":"send_prompt","id":"p1","sessionId":"s1","runId":"r1","prompt":"hi"';
 			const withGrants = (grants: unknown) =>
@@ -911,6 +935,8 @@ describe('protocol: parseCommandLine', () => {
 				'files_open',
 				'secrets_request',
 				'widgets_save',
+				'settings_set',
+				'settings_list',
 			]);
 		});
 

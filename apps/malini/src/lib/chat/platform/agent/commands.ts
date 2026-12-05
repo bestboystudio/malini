@@ -90,7 +90,12 @@ import {
 import { promptChipIds } from '$lib/chat/domain/prompt-chip';
 import { leavesTheSandbox } from '$lib/chat/domain/approval-request';
 import { userPromptText } from '../fork-transcript';
-import { agentRunProfileOf, isAgentApprovalScope } from '$contract/agent';
+import {
+	DEFAULT_VARIANT_COUNT,
+	DEFAULT_BROWSER_AUTOPILOT,
+	agentRunProfileOf,
+	isAgentApprovalScope,
+} from '$contract/agent';
 import type { PermissionRuleScope } from '../permissions.repository';
 import {
 	approvalDecisionResult,
@@ -114,7 +119,12 @@ import {
 	type EmitEnvelope,
 	type RunLease,
 } from './lifecycle';
-import type { AgentBoundary, AgentElementReference, AgentLineage } from '$contract/agent';
+import type {
+	AgentBoundary,
+	AgentElementReference,
+	AgentLineage,
+	BrowserAutopilot,
+} from '$contract/agent';
 import type { AutomationBoundary } from '$contract/automations';
 import type { WorkstreamReport } from '$contract/deliveries';
 import { parseWorkstreamReport } from '../../domain/deliveries';
@@ -181,6 +191,8 @@ export interface TurnSettings {
 	readonly compactWindow: number | null;
 	readonly steReplies: boolean;
 	readonly compactOutput: boolean;
+	readonly variants: number;
+	readonly browserAutopilot: BrowserAutopilot;
 }
 
 export interface SendPromptHooks {
@@ -897,10 +909,12 @@ async function sendAgentPromptLeased(
 	]);
 	const sandboxGrants = sandboxGrantsFor(db, workstreamId, sessionId);
 	const outsideAllowed = outsideAllowedFor(db, workstreamId, sessionId);
-	const { compactWindow, steReplies, compactOutput } = settings ?? {
+	const { compactWindow, steReplies, compactOutput, variants, browserAutopilot } = settings ?? {
 		compactWindow: null,
 		steReplies: false,
 		compactOutput: true,
+		variants: DEFAULT_VARIANT_COUNT,
+		browserAutopilot: DEFAULT_BROWSER_AUTOPILOT,
 	};
 	const command: BridgeCommand = {
 		cmd: 'send_prompt',
@@ -923,6 +937,8 @@ async function sendAgentPromptLeased(
 		...(sandboxGrants.length > 0 ? { sandboxGrants } : {}),
 		...(outsideAllowed ? { outsideAllowed } : {}),
 		...(compactOutput ? {} : { compactOutput }),
+		variants,
+		browserAutopilot,
 	};
 	if (leases.takeDispatchCancel(sessionId, runId)) {
 		handleSendPromptHandoffFailure(db, sessionId, runId, CANCELLED_BEFORE_START, emit);

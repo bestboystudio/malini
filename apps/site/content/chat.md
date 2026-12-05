@@ -314,7 +314,8 @@ Every control and key below moves both, and the maximize button opens the pair i
 
 ### Variants
 
-When you ask for options, or the direction is open, the agent makes two to four variants.
+When you ask for options, or the direction is open, the agent makes five variants, or exactly as many as you ask for in the prompt.
+**Settings → Agents → Variants** moves the number it makes on its own from 2 to 50; the mark on the slider is the recommended 5.
 It offers one set at a time, for one choice: it settles the other choices itself, or offers the next set once you pick.
 Each variant is the screen on its own, with no label or notes on it; its name and note sit in the report.
 It does not wait to be asked: when its answer proposes something you will see, even an answer to a question, it builds the prototype in the same turn instead of offering to.
@@ -465,6 +466,17 @@ The refresh button starts its Claude Code again, for a claude.ai connector you j
 In a Malini chat the agent also has Malini's own tools: a browser it shares with you, [secrets](/malini/docs/agent-tools.md#secrets) it asks you for on a card in the chat, and your automations and events.
 See [Agent tools](/malini/docs/agent-tools.md).
 
+## Find a setting
+
+Settings has a search box at the top of its sidebar.
+Type what you remember, however sloppy: "varaints", "dark mode", "sleep", "stop asking about the browser".
+Typos, swapped letters, a word for what the setting does rather than its name, and the filler of a question all land on the row.
+**↑** and **↓** move, **↵** opens it, lit for a moment, and **Esc** clears the box.
+A setting that lives on its own page, Tools, Automations, Brain or Profile, opens that page.
+
+**⌘K** finds the same settings from anywhere, under **Settings**, after your commands and repositories.
+In a chat, ask the agent: it [lists Malini's settings](/malini/docs/agent-tools.md#settings) and answers with the one you mean, its path and a link that opens it.
+
 ## Keys
 
 | Key             |                                                        |
@@ -479,6 +491,6 @@ See [Agent tools](/malini/docs/agent-tools.md).
 | **⌘,**          | Open Settings                                          |
 | **⌘W**          | Close the chat tab                                     |
 | **⌘⇧T**         | Reopen the last chat you closed                        |
-| **⌘K**          | Run a command or find a repository                     |
+| **⌘K**          | Run a command, find a repository or a setting          |
 | **⌥↑** / **⌥↓** | Move a repository, a workstream, or an inspector panel |
 | **⌥←** / **⌥→** | Move a chat or file tab                                |

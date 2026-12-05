@@ -9,6 +9,7 @@ import type {
 	PlatformRequest,
 	PlatformResult,
 	Secrets,
+	BrowserAutopilot,
 } from '../protocol.js';
 import type { ProviderApprovalReply, ProviderQuestionReply } from '../interaction-types.js';
 
@@ -49,6 +50,8 @@ export interface ProviderHandle {
 		sandboxGrants?: readonly SandboxGrant[],
 		outsideAllowed?: boolean,
 		compactOutput?: boolean,
+		variants?: number,
+		browserAutopilot?: BrowserAutopilot,
 	): Promise<void>;
 	cancel(runId: string): Promise<void>;
 	respondToApproval?(reply: ProviderApprovalReply): Promise<void>;

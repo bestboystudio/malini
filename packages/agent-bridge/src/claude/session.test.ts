@@ -444,6 +444,8 @@ describe('ClaudeSession', () => {
 			'mcp__malini__files_open',
 			'mcp__malini__secrets_request',
 			'mcp__malini__widgets_save',
+			'mcp__malini__settings_set',
+			'mcp__malini__settings_list',
 		]);
 		expect(claude.runs.map(({ mcpPermissionModes }) => mcpPermissionModes)).toEqual([
 			{ malini: 'default' },

@@ -165,6 +165,33 @@ The eye button in the browser toolbar, **Hide personal data from agents**, turns
 The agent hears that you chose this, that it must not work around a hidden value, and that it asks you when the task needs one.
 Malini reads text, so text drawn in a canvas or an image shows, and a script can still rebuild a value piece by piece.
 
+### Browser autopilot
+
+An account to make, an API key to get, an OAuth app to register, a DNS record, a plan, an order: the agent can open the site and do it, in the profile that keeps your sign-ins, instead of handing you the steps.
+**Settings → Agents → Browser autopilot** says who runs them.
+**Ask**, the default, has the agent ask in the chat when it spots one, with **Yes, always**, **Yes, this once**, **No, I'll do it** and **No, never**; a prompt that sends it to the site is a yes.
+**Yes, always** and **No, never** move the setting to **Always** or **Never**, with `settings_set`, so it never asks again, and Settings moves it back.
+While the agent runs an errand, it stops for the one step only you can take, a password Malini does not hold, a one-time code, your personal details, a payment, a CAPTCHA or a key to copy, leaves the tab open on it and names it in **Needs:**; your next message sends it on from there.
+A key the page shows stays yours to copy: the agent asks for it on a [secrets card](#secrets) with the tab open on the value, and never reads it into the chat or a file.
+On **Never**, the agent gives you the link and the step in **Needs:** instead, and asks for a key on the card at once.
+
+| Tool           | What it does                                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `settings_set` | Keeps your answer about browser autopilot, **Always** or **Never**, and changes no other setting. No approval. |
+
+## Settings
+
+Ask the chat where a setting is, or how to make Malini behave differently, in whatever words come to mind: "how do I get fewer variants", "stop asking me about the browser", "can it stay awake with the lid closed".
+The agent reads Malini's settings and points you to the one you mean, with its path, one line on what it does and a link.
+The link opens Settings on that row, lit for a moment, or the page a setting lives on, Tools, Automations, Brain or Profile.
+The agent changes nothing: only browser autopilot has a tool, and only for an answer you gave.
+
+| Tool            | What it does                                                                                                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings_list` | Lists every setting: its path, such as Settings → Agents → Variants, what it does, the words people use for it, its value where Malini keeps one, and its link. No approval. |
+
+The same list is what [Settings searches](/malini/docs/chat.md#find-a-setting) and what **⌘K** lists under **Settings**.
+
 ## Secrets
 
 A secret, such as an API key, is a name to the agent.
@@ -174,6 +201,7 @@ It never sees the value, and you never deal with a file or a path.
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `secrets_request` | Asks you for secrets by name, on a card in the chat, and says why. It returns to the agent at once. |
 
+- When [browser autopilot](#browser-autopilot) runs the errand, it gets you to the value first: it opens the site in [its browser](#browser), signed in as you, takes every step up to the page that makes or shows the key, and asks on the card with that tab open, so you copy and **Save**.
 - The card shows a password field for each name, over the composer, and takes the focus unless you are typing.
   Paste a value and **Save**.
   Paste `NAME=value` lines, from a `.env` file for example, anywhere in the chat, and they fill every field they name instead of landing in the composer.
@@ -356,7 +384,7 @@ Merge still waits for checks, fixes what fails and resolves conflicts first, and
 
 ## You decide how often it asks
 
-- The read tools, `automations_list`, `events_list`, `repositories_list` and `workstreams_list`, run without asking, and so do `files_open`, which only opens a file for you, `widgets_save`, which only changes your own board, `secrets_request`, which only asks you, `workstreams_create` and `workstreams_send`.
+- The read tools, `automations_list`, `events_list`, `repositories_list`, `settings_list` and `workstreams_list`, run without asking, and so do `files_open`, which only opens a file for you, `widgets_save`, which only changes your own board, `secrets_request`, which only asks you, `settings_set`, which only keeps what you answered about browser autopilot, `workstreams_create` and `workstreams_send`.
 - Nothing inside the chat's own work asks: archiving a workstream it started, or one those started in turn, and running an automation in its own workstream or in one it started go through without asking.
 - **Merge**, **Open draft** that opens a pull request, and any automation whose Thens reach either always ask, since [shipping is your call](#shipping-is-your-call).
   **Open draft** that pushes to the open draft of a workstream in the chat's own work runs without asking.

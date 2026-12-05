@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test, type Page } from '@playwright/test';
@@ -5,8 +6,13 @@ import {
 	COMPACT_OUTPUT_SETTING,
 	CONTEXT_WINDOW_SETTING,
 	STE_REPLIES_SETTING,
+	VARIANT_COUNT_SETTING,
+	BROWSER_AUTOPILOT_SETTING,
 } from '../../src/contract/agent';
-import { AUTOMATIONS_MAX_CONCURRENT_SETTING } from '../../src/contract/automations';
+import {
+	AUTOMATIONS_MAX_CONCURRENT_SETTING,
+	type AgentActionRecord,
+} from '../../src/contract/automations';
 import { MERGE_QUEUE_FIX_ATTEMPTS_SETTING } from '../../src/contract/pull-requests';
 import {
 	captureFlow,
@@ -500,6 +506,108 @@ test('Settings → Agents trims command output until the user turns it off, and 
 	}
 });
 
+test('Settings → Agents sets how many variants an agent offers, 5 until the user moves it', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-variant-count-ws',
+			'Variant count',
+		);
+		await openWorkstream(page, workstreamId);
+		await sendPrompt(page, 'WHICH_VARIANTS');
+		await expect(page.getByText('Offers 5 variants')).toBeVisible({ timeout: 30_000 });
+
+		await openSettingsFromMenu(page);
+		await settingsSection(page, 'Agents').click();
+		const slider = page.getByRole('slider', { name: 'Variants' });
+		await expect(slider).toHaveValue('5');
+		await expect(slider).toBeEnabled();
+		await slider.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(slider).toHaveValue('6');
+		await expect.poll(async () => (await storedSettings(page))[VARIANT_COUNT_SETTING]).toBe('6');
+		await captureFlow(app, 'settings-variant-count');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+
+		await sendPrompt(page, 'WHICH_VARIANTS');
+		await expect(page.getByText('Offers 6 variants')).toBeVisible({ timeout: 30_000 });
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('Settings → Agents sets browser autopilot, ask until the user or the agent picks', async () => {
+	test.setTimeout(150_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-browser-autopilot-ws',
+			'Browser autopilot',
+		);
+		await openWorkstream(page, workstreamId);
+		await sendPrompt(page, 'WHICH_AUTOPILOT');
+		await expect(page.getByText('Browser autopilot: ask')).toBeVisible({ timeout: 30_000 });
+
+		await openSettingsFromMenu(page);
+		await settingsSection(page, 'Agents').click();
+		const choices = page.getByRole('group', { name: 'Browser autopilot' });
+		await expect(choices.getByRole('button', { name: 'Ask' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		);
+		await choices.getByRole('button', { name: 'Always' }).click();
+		await expect(choices.getByRole('button', { name: 'Always' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		);
+		await expect
+			.poll(async () => (await storedSettings(page))[BROWSER_AUTOPILOT_SETTING])
+			.toBe('always');
+		await captureFlow(app, 'settings-browser-autopilot');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+
+		await sendPrompt(page, 'WHICH_AUTOPILOT');
+		await expect(page.getByText('Browser autopilot: always')).toBeVisible({ timeout: 30_000 });
+
+		writeFileSync(
+			join(app.home, 'malini-tool.json'),
+			JSON.stringify({
+				tool: 'settings_set',
+				input: { setting: 'browser-autopilot', value: 'never' },
+			}),
+		);
+		await sendPrompt(page, 'MALINI_TOOL');
+		await expect
+			.poll(
+				async () =>
+					(await invoke<AgentActionRecord[]>(page, 'automations.list-agent-actions')).find(
+						({ tool }) => tool === 'settings_set',
+					),
+				{ timeout: 20_000 },
+			)
+			.toMatchObject({ status: 'succeeded', approval: 'not-needed' });
+		expect((await storedSettings(page))[BROWSER_AUTOPILOT_SETTING]).toBe('never');
+
+		await sendPrompt(page, 'WHICH_AUTOPILOT');
+		await expect(page.getByText('Browser autopilot: never')).toBeVisible({ timeout: 30_000 });
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
 test('Settings → Agents sets the window every chat compacts at, 280K until the user moves it', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
@@ -535,6 +643,90 @@ test('Settings → Agents sets the window every chat compacts at, 280K until the
 
 		await sendPrompt(page, 'WHICH_WINDOW');
 		await expect(page.getByText('Compacts at 300000')).toBeVisible({ timeout: 30_000 });
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('Settings are found from the search at the top, from ⌘K and from a link the agent gives, however sloppy the words', async () => {
+	test.setTimeout(180_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-settings-find-ws',
+			'Settings find',
+		);
+		await openWorkstream(page, workstreamId);
+
+		await openSettingsFromMenu(page);
+		const settings = page.getByRole('dialog', { name: 'Settings' });
+		const search = settings.getByRole('combobox', { name: 'Search settings' });
+		const found = settings.getByRole('listbox', { name: 'Settings found' }).getByRole('option');
+		await search.fill('varaints');
+		await expect(found.first()).toContainText('Variants');
+		await expect(found.first()).toHaveAttribute('aria-selected', 'true');
+		await search.fill('how do i stop the mac sleeping');
+		await expect(found.first()).toContainText('Keep working with the lid closed');
+		await search.fill('zzzz');
+		await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('status')).toHaveText(
+			'Nothing called “zzzz”',
+		);
+		await search.fill('varaints');
+		await search.press('Enter');
+		await expect(settingsSection(page, 'Agents')).toHaveAttribute('aria-current', 'page');
+		await expect(settings.getByRole('heading', { name: 'Variants' })).toBeInViewport();
+		await expect(search).toHaveValue('');
+		await search.fill('plain');
+		await search.press('Escape');
+		await expect(search).toHaveValue('');
+		await expect(settings).toBeVisible();
+		await captureFlow(app, 'settings-search');
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeHidden();
+
+		await page.keyboard.press('ControlOrMeta+k');
+		const center = page.getByRole('dialog', { name: 'Command center' });
+		await center.getByRole('combobox', { name: 'Command, setting or repository' }).fill('lid');
+		const options = center.getByRole('group', { name: 'Settings' }).getByRole('option');
+		await expect(options.first()).toContainText('Keep working with the lid closed');
+		await page.keyboard.press('Enter');
+		await expect(center).toHaveCount(0);
+		await expect(settingsSection(page, 'This Mac')).toHaveAttribute('aria-current', 'page');
+		await expect(
+			settings.getByRole('heading', { name: 'Keep working with the lid closed' }),
+		).toBeInViewport();
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeHidden();
+
+		writeFileSync(
+			join(app.home, 'malini-tool.json'),
+			JSON.stringify({ tool: 'settings_list', input: {} }),
+		);
+		await sendPrompt(page, 'MALINI_TOOL');
+		const listing = async (): Promise<AgentActionRecord | undefined> =>
+			(await invoke<AgentActionRecord[]>(page, 'automations.list-agent-actions')).find(
+				({ tool, status }) => tool === 'settings_list' && status !== 'running',
+			);
+		await expect
+			.poll(listing, { timeout: 20_000 })
+			.toMatchObject({ status: 'succeeded', approval: 'not-needed' });
+		const listed: Array<Record<string, unknown>> = JSON.parse((await listing())?.output ?? '[]');
+		expect(listed.find(({ id }) => id === 'variant-count')).toMatchObject({
+			path: 'Settings → Agents → Variants',
+			value: String(5),
+			link: '#/settings?setting=variant-count',
+		});
+
+		await sendPrompt(page, 'SETTINGS_LINK');
+		await page.getByRole('link', { name: 'Settings → Agents → Variants' }).click();
+		await expect(settings).toBeVisible();
+		await expect(settingsSection(page, 'Agents')).toHaveAttribute('aria-current', 'page');
+		await expect(settings.getByRole('heading', { name: 'Variants' })).toBeInViewport();
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

@@ -1,5 +1,7 @@
+import type { SettingEntry } from '$contract/settings-catalog';
 import type { GithubRepository, Repository } from '$shared/repositories/domain/repository';
 import { isCloneUrl } from '$shared/repositories/domain/repository-connection';
+import { searchSettings } from './settings-search';
 
 export type CommandCenterMode = 'commands' | 'find' | 'new-repository' | 'start';
 
@@ -13,7 +15,8 @@ export type CommandCenterEntry =
 	| Readonly<{ kind: 'command'; command: CommandCenterCommand }>
 	| Readonly<{ kind: 'repository'; repository: GithubRepository }>
 	| Readonly<{ kind: 'clone-url'; url: string }>
-	| Readonly<{ kind: 'create'; name: string }>;
+	| Readonly<{ kind: 'create'; name: string }>
+	| Readonly<{ kind: 'setting'; setting: SettingEntry }>;
 
 export type CommandCenterGroup = Readonly<{
 	heading: string | null;
@@ -42,6 +45,7 @@ export const START_CHAT_CHIP: CommandCenterCommand = {
 };
 
 const REPOSITORIES_BESIDE_COMMANDS = 5;
+const SETTINGS_BESIDE_COMMANDS = 5;
 
 export function commandCenterGroups(search: CommandCenterSearch): readonly CommandCenterGroup[] {
 	const typed = search.query.trim();
@@ -83,6 +87,13 @@ export function commandCenterGroups(search: CommandCenterSearch): readonly Comma
 		groups.push({
 			heading: 'Your repositories',
 			entries: found.slice(0, REPOSITORIES_BESIDE_COMMANDS).map(repositoryEntry),
+		});
+	}
+	const settings = terms.length > 0 ? searchSettings(typed, SETTINGS_BESIDE_COMMANDS) : [];
+	if (settings.length > 0) {
+		groups.push({
+			heading: 'Settings',
+			entries: settings.map((setting) => ({ kind: 'setting', setting })),
 		});
 	}
 	return groups;

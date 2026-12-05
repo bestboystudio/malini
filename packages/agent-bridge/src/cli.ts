@@ -612,6 +612,8 @@ export function createIpc(options: RunOptions = {}): IpcBundle {
 				cmd.sandboxGrants,
 				cmd.outsideAllowed,
 				cmd.compactOutput,
+				cmd.variants,
+				cmd.browserAutopilot,
 			);
 		} catch (err) {
 			emitRunFailure(cmd.runId, cmd.sessionId, 'SEND_PROMPT_FAILED', errorMessage(err));

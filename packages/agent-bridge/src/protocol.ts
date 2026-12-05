@@ -88,7 +88,11 @@ export interface SendPromptCommand {
 	readonly sandboxGrants?: readonly SandboxGrant[];
 	readonly outsideAllowed?: boolean;
 	readonly compactOutput?: boolean;
+	readonly variants?: number;
+	readonly browserAutopilot?: BrowserAutopilot;
 }
+
+export type BrowserAutopilot = 'always' | 'ask' | 'never';
 
 export type Secrets = Readonly<Record<string, string>>;
 
@@ -106,6 +110,9 @@ const MAX_SECRETS = 1_000;
 const MAX_SKILLS = 1_000;
 const MAX_SKILL_NAME_CHARACTERS = 200;
 const COMPACT_WINDOW_RANGE = Object.freeze({ min: 100_000, max: 1_000_000 });
+
+const VARIANT_RANGE = Object.freeze({ min: 2, max: 50 });
+const BROWSER_AUTOPILOT: readonly BrowserAutopilot[] = ['always', 'ask', 'never'];
 
 const MAX_PLUGINS = 50;
 const MAX_SANDBOX_GRANTS = 500;
@@ -930,6 +937,8 @@ function validateSendPrompt(obj: Record<string, unknown>): ParseResult {
 	const sandboxGrants = obj.sandboxGrants;
 	const outsideAllowed = obj.outsideAllowed;
 	const compactOutput = obj.compactOutput;
+	const variants = obj.variants;
+	const browserAutopilot = obj.browserAutopilot;
 	if (typeof sessionId !== 'string' || sessionId.length === 0) {
 		return err('INVALID_PAYLOAD', 'send_prompt: sessionId required (non-empty string)', obj);
 	}
@@ -1007,6 +1016,20 @@ function validateSendPrompt(obj: Record<string, unknown>): ParseResult {
 	if (compactOutput !== undefined && typeof compactOutput !== 'boolean') {
 		return err('INVALID_PAYLOAD', 'send_prompt: compactOutput must be a boolean', obj);
 	}
+	if (variants !== undefined && !isVariantCount(variants)) {
+		return err(
+			'INVALID_PAYLOAD',
+			`send_prompt: variants, when present, must be a whole number from ${VARIANT_RANGE.min} to ${VARIANT_RANGE.max}`,
+			obj,
+		);
+	}
+	if (browserAutopilot !== undefined && !isBrowserAutopilot(browserAutopilot)) {
+		return err(
+			'INVALID_PAYLOAD',
+			'send_prompt: browserAutopilot, when present, must be always, ask or never',
+			obj,
+		);
+	}
 	return {
 		ok: true,
 		command: {
@@ -1031,6 +1054,8 @@ function validateSendPrompt(obj: Record<string, unknown>): ParseResult {
 			...(sandboxGrants !== undefined ? { sandboxGrants } : {}),
 			...(outsideAllowed === true ? { outsideAllowed } : {}),
 			...(compactOutput === false ? { compactOutput } : {}),
+			...(variants !== undefined ? { variants } : {}),
+			...(browserAutopilot !== undefined ? { browserAutopilot } : {}),
 		},
 	};
 }
@@ -1087,6 +1112,19 @@ function validateSetSecrets(obj: Record<string, unknown>): ParseResult {
 	}
 	if (!isSecrets(secrets)) return err('INVALID_PAYLOAD', `set_secrets: ${SECRETS_SHAPE}`, obj);
 	return { ok: true, command: { cmd: 'set_secrets', id: id.value, sessionId, secrets } };
+}
+
+function isBrowserAutopilot(value: unknown): value is BrowserAutopilot {
+	return BROWSER_AUTOPILOT.some((mode) => mode === value);
+}
+
+function isVariantCount(value: unknown): value is number {
+	return (
+		typeof value === 'number' &&
+		Number.isInteger(value) &&
+		value >= VARIANT_RANGE.min &&
+		value <= VARIANT_RANGE.max
+	);
 }
 
 function isCompactWindow(value: unknown): value is number {

@@ -47,6 +47,22 @@ describe('systemPromptAppend', () => {
 			'They replace agent-browser, Playwright MCP, Puppeteer and any Chrome you launch to look at a page, even where other instructions name one',
 		);
 		expect(prompt).toContain('Keep it open only while the user should look at or use that page');
+		expect(prompt).toContain(
+			'an API key, a token, an OAuth app, a webhook, a DNS record, a domain, a plan, a purchase or an order, ask the user before you open the site',
+		);
+		expect(prompt).toContain('Never hand the user a list of steps for their own browser');
+		expect(prompt).toContain(
+			'Hand over only the one step that is theirs and no tool of yours can do',
+		);
+		expect(prompt).toContain('or the copy of a secret the page shows');
+		expect(prompt).toContain(
+			'fill every other field, leave that one to the user and name it in `Needs:`',
+		);
+		expect(prompt).toContain(
+			'take every step up to the page that makes or shows the value, and only then ask for it with `secrets_request`',
+		);
+		expect(prompt).toContain('with the tab open on the value so they only copy it into the card');
+		expect(prompt).not.toContain('browser_keep_secret');
 		expect(prompt).toContain('give it a `when` trigger written from `events_list`');
 		expect(prompt).toContain(
 			'run Open draft or Merge, whichever they asked for, with `automations_run` and its id in `workstream`',
@@ -105,7 +121,14 @@ describe('systemPromptAppend', () => {
 		expect(prompt).toContain('`Go with variant B (Name).`');
 		expect(prompt).toContain('Embed an HTML variant as its page, never a screenshot of it');
 		expect(prompt).toContain('Those embeds are the only way to offer variants');
-		expect(prompt).toContain('Offer one set per turn, two to four variants of one choice');
+		expect(prompt).toContain('make 5 variants instead of one, the number the user set in Settings');
+		expect(prompt).toContain(
+			'or exactly as many as they ask for in the prompt: the picker takes any number',
+		);
+		expect(prompt).toContain(
+			'never list them in prose, a table, a gallery page or `AskUserQuestion` instead',
+		);
+		expect(prompt).toContain('Offer one set per turn, every variant of one choice');
 		expect(prompt).toContain(
 			'never several groups or numbered variants such as A1 and B2 together',
 		);
@@ -127,6 +150,46 @@ describe('systemPromptAppend', () => {
 			'Other chats and automations in this workstream can run at the same time',
 		);
 		expect(prompt).toContain('never revert them, and do not report them as a blocker');
+	});
+
+	it('asks before a web errand until the user picks always or never, and keeps the pick with settings_set', () => {
+		const prompt = systemPromptAppend('medium');
+		expect(prompt).toContain(
+			'"Yes, always" (Recommended), "Yes, this once", "No, I\'ll do it" and "No, never"',
+		);
+		expect(prompt).toContain('A prompt that sends you to the site itself is a yes for that errand');
+		expect(prompt).toContain(
+			'call `settings_set` with `browser-autopilot` set to `always` or `never` first',
+		);
+		expect(prompt).toContain('on a no, ask for it with `secrets_request` at once');
+	});
+
+	it.each([
+		['always', "or an order, do it yourself in Malini's browser", 'settings_set'],
+		['never', "web sites are the user's", "do it yourself in Malini's browser"],
+	] as const)('runs errands as browser autopilot %s says, and never asks', (mode, says, not) => {
+		const prompt = systemPromptAppend('medium', undefined, undefined, false, false, true, 5, mode);
+		expect(prompt).toContain(says);
+		expect(prompt).not.toContain(not);
+		expect(prompt).not.toContain('"Yes, always" (Recommended)');
+		expect(prompt).toContain(
+			mode === 'always'
+				? 'When one is missing, lead the user to it: open the site that hands it out'
+				: 'When one is missing, ask for it with `secrets_request`, every name in one call, and leave the site that hands it out to the user',
+		);
+	});
+
+	it('sends the user to a setting through settings_list and a link that opens it', () => {
+		const prompt = systemPromptAppend('medium', undefined, undefined, false, false, true, 5);
+		expect(prompt).toContain('call `settings_list` from the `malini` MCP server');
+		expect(prompt).toContain('[Settings → Agents → Variants](#/settings?setting=variant-count)');
+		expect(prompt).toContain('Never change a setting for them');
+	});
+
+	it('asks for the number of variants the user picked', () => {
+		const seven = systemPromptAppend('medium', undefined, undefined, false, false, true, 7);
+		expect(seven).toContain('make 7 variants instead of one');
+		expect(seven).not.toContain('make 5 variants');
 	});
 
 	it('asks for screenshots in the theme the user is in, and names none when Malini sent none', () => {

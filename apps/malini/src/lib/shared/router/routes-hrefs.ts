@@ -1,3 +1,5 @@
+import { SETTING_PLACES, type SettingEntry, type SettingPlace } from '$contract/settings-catalog';
+
 export type WorkstreamHrefOptions = Readonly<{
 	agentSessionId?: string | null;
 }>;
@@ -74,4 +76,28 @@ export function workstreamIdFromPathname(pathname: string): string | null {
 	const [, section, workstreamId] = pathname.split('/');
 	if (section !== 'workstreams' || !workstreamId) return null;
 	return workstreamId;
+}
+
+const SETTING_PLACE_HREFS: Readonly<Record<SettingPlace, string>> = {
+	accounts: ACCOUNT_SETTINGS_HREF,
+	agents: AGENT_SETTINGS_HREF,
+	look: LOOK_SETTINGS_HREF,
+	mac: MAC_SETTINGS_HREF,
+	skills: TOOLS_HREF,
+	'mcp-servers': MCP_SERVERS_HREF,
+	marketplace: MARKETPLACE_HREF,
+	secrets: SECRETS_HREF,
+	autofill: AUTOFILL_HREF,
+	automations: AUTOMATION_SETTINGS_HREF,
+	brain: BRAIN_SETTINGS_HREF,
+	profile: PROFILE_HREF,
+};
+
+export function settingPlaceHref(place: SettingPlace): string {
+	return SETTING_PLACE_HREFS[place];
+}
+
+export function settingHref(entry: SettingEntry): string {
+	const href = settingPlaceHref(entry.place);
+	return SETTING_PLACES[entry.place].inSettings ? `${href}?setting=${entry.id}` : href;
 }
