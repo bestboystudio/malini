@@ -796,18 +796,35 @@ test('sound and speed set on one recording carry to every recording, and stay af
 		await pickSpeed(page, controls, '0.5×');
 		await expect.poll(() => soundOf(quick)).toEqual({ muted: false, volume: 0.4, speed: 0.5 });
 
-		await offer.getByRole('tab', { name: /^Variant B · Gentle/u }).click();
+		const variantB = offer.getByRole('tab', { name: /^Variant B · Gentle/u });
+		const variantA = offer.getByRole('tab', { name: /^Variant A · Quick/u });
 		const gentle = offer.getByLabel('Variant B · Gentle', { exact: true });
+		await variantB.click();
 		await expect
 			.poll(async () => (await playbackOf(gentle)).at, { timeout: 20_000 })
 			.toBeGreaterThan(0);
 		await expect
-			.poll(() => soundOf(gentle), { message: 'a recording plays silently until touched' })
-			.toEqual({ muted: true, volume: 0.4, speed: 0.5 });
-		await offer.getByRole('button', { name: 'Pause Variant B · Gentle' }).click();
-		await expect.poll(() => soundOf(gentle)).toEqual({ muted: false, volume: 0.4, speed: 0.5 });
+			.poll(() => soundOf(gentle), {
+				message: 'a variant you switch to plays with the shared sound',
+			})
+			.toEqual({ muted: false, volume: 0.4, speed: 0.5 });
 		await expect(controls.getByRole('button', { name: 'Mute' })).toBeVisible();
 		await expect(controls.getByRole('button', { name: /^Playback speed/u })).toHaveText('0.5×');
+
+		await variantA.click();
+		await expect
+			.poll(() => gentle.evaluate((video) => Boolean(Reflect.get(video, 'paused'))))
+			.toBe(true);
+		await gentle.evaluate((video) => Reflect.set(video, 'currentTime', 1));
+		await expect.poll(async () => (await playbackOf(gentle)).at).toBeGreaterThanOrEqual(1);
+		await variantB.click();
+		await expect
+			.poll(async () => (await playbackOf(gentle)).at, {
+				message: 'a variant you switch back to starts from the beginning',
+				timeout: 1_000,
+			})
+			.toBeLessThan(0.5);
+		await expect.poll(() => soundOf(gentle)).toEqual({ muted: false, volume: 0.4, speed: 0.5 });
 
 		await page.reload();
 		const again = page

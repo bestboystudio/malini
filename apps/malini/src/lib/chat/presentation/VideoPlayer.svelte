@@ -96,7 +96,7 @@
 	let time = $state(untrack(() => start?.at ?? marker ?? 0));
 	let duration = $state(0);
 	let ranges = $state<{ start: number; end: number }[]>([]);
-	let heard = $state(untrack(() => audible));
+	let heard = $state(false);
 	let videoWidth = $state(0);
 	let videoHeight = $state(0);
 	let resting = $state(false);
@@ -122,9 +122,10 @@
 	let spaceDown = false;
 	let boostResumes = false;
 	let swallowClick = false;
+	let autoplaying = untrack(() => autoplay);
 	let pending = $state<Playback | null>(untrack(() => start ?? null));
 	const preferences = $derived(videoPreferencesQuery.data);
-	const muted = $derived(preferences.muted || !heard);
+	const muted = $derived(preferences.muted || !(heard || audible));
 	const stopped = $derived(pending ? !pending.playing : paused);
 	const length = $derived(Number.isFinite(duration) ? duration : 0);
 	const frameRatio = $derived(
@@ -162,7 +163,12 @@
 	$effect(() => {
 		if (!video) return;
 		const playing = autoplay;
-		untrack(() => (playing ? play() : hold()));
+		untrack(() => {
+			if (playing && !autoplaying) seek(0);
+			autoplaying = playing;
+			if (playing) play();
+			else hold();
+		});
 	});
 
 	$effect(() => {

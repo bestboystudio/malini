@@ -19,6 +19,7 @@
 		workstreamId: string;
 		size: 'hero' | 'tile' | 'mini';
 		playing?: boolean;
+		audible?: boolean;
 		before?: string | undefined;
 		imagesrc?: ((path: string) => string | null) | undefined;
 		caption?: Snippet | undefined;
@@ -32,6 +33,7 @@
 		workstreamId,
 		size,
 		playing = true,
+		audible = false,
 		before,
 		imagesrc,
 		caption,
@@ -88,6 +90,7 @@
 			src={source}
 			{label}
 			autoplay={moving && before === undefined}
+			{audible}
 			{chapters}
 			marker={mediaMarker(src)}
 			before={before === undefined

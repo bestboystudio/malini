@@ -326,8 +326,9 @@ A recording carries on there from the same moment, with its sound and speed, and
 Point at a recording to show its controls: play or pause, scrub, change the volume from the speaker button, pick a speed from 0.25× to 2×, and jump to a chapter.
 Point at the timeline to see the frame under the pointer, with its time and chapter.
 A WebVTT file beside a recording, with the same name and `.vtt`, splits its timeline into chapters, one per cue; the agent writes one for a recording longer than 20 seconds.
-Sound and speed are one setting for every recording in Malini, and they stay after a restart; a recording in a report plays silently until you touch it.
+Sound and speed are one setting for every recording in Malini, and they stay after a restart; a recording in a report plays silently until you touch it or pick a tab under it.
 A recording of 30 seconds or more starts where you left it, unless you stopped in its first second or last 5 seconds.
+A recording you switch to in a report, such as another variant, starts from the beginning.
 A variant's name rises above the controls while they show, so it never covers them.
 While you hold the playhead, the recording stops on the frame under it, and it plays on when you let go.
 Hold the picture, or Space, to play at 2× until you let go; double-click it to maximize or minimize.
