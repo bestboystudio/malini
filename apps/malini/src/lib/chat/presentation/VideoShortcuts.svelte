@@ -14,7 +14,7 @@
 	const shortcuts: readonly (readonly [keys: readonly string[], action: string])[] = $derived([
 		[['Space', 'K'], 'Play or pause'],
 		[['Hold Space'], '2× while held'],
-		[['←', '→'], 'Skip 5 seconds'],
+		[['←', '→'], 'Skip 1 second'],
 		[['J', 'L'], 'Skip 10 seconds'],
 		[['⌥←', '⌥→'], 'Skip a chapter'],
 		[[',', '.'], 'Step one frame'],
@@ -30,7 +30,7 @@
 </script>
 
 <div
-	class="absolute inset-0 z-10 grid place-items-center rounded-[inherit] bg-black/70 p-3 backdrop-blur-sm"
+	class="absolute inset-0 z-10 grid grid-rows-1 place-items-center rounded-[inherit] bg-black/70 p-3 backdrop-blur-sm"
 	transition:fade={{ duration: motionMs(120) }}
 >
 	<section

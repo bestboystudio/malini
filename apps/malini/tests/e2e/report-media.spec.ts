@@ -796,18 +796,35 @@ test('sound and speed set on one recording carry to every recording, and stay af
 		await pickSpeed(page, controls, '0.5×');
 		await expect.poll(() => soundOf(quick)).toEqual({ muted: false, volume: 0.4, speed: 0.5 });
 
-		await offer.getByRole('tab', { name: /^Variant B · Gentle/u }).click();
+		const variantB = offer.getByRole('tab', { name: /^Variant B · Gentle/u });
+		const variantA = offer.getByRole('tab', { name: /^Variant A · Quick/u });
 		const gentle = offer.getByLabel('Variant B · Gentle', { exact: true });
+		await variantB.click();
 		await expect
 			.poll(async () => (await playbackOf(gentle)).at, { timeout: 20_000 })
 			.toBeGreaterThan(0);
 		await expect
-			.poll(() => soundOf(gentle), { message: 'a recording plays silently until touched' })
-			.toEqual({ muted: true, volume: 0.4, speed: 0.5 });
-		await offer.getByRole('button', { name: 'Pause Variant B · Gentle' }).click();
-		await expect.poll(() => soundOf(gentle)).toEqual({ muted: false, volume: 0.4, speed: 0.5 });
+			.poll(() => soundOf(gentle), {
+				message: 'a variant you switch to plays with the shared sound',
+			})
+			.toEqual({ muted: false, volume: 0.4, speed: 0.5 });
 		await expect(controls.getByRole('button', { name: 'Mute' })).toBeVisible();
 		await expect(controls.getByRole('button', { name: /^Playback speed/u })).toHaveText('0.5×');
+
+		await variantA.click();
+		await expect
+			.poll(() => gentle.evaluate((video) => Boolean(Reflect.get(video, 'paused'))))
+			.toBe(true);
+		await gentle.evaluate((video) => Reflect.set(video, 'currentTime', 1));
+		await expect.poll(async () => (await playbackOf(gentle)).at).toBeGreaterThanOrEqual(1);
+		await variantB.click();
+		await expect
+			.poll(async () => (await playbackOf(gentle)).at, {
+				message: 'a variant you switch back to starts from the beginning',
+				timeout: 1_000,
+			})
+			.toBeLessThan(0.5);
+		await expect.poll(() => soundOf(gentle)).toEqual({ muted: false, volume: 0.4, speed: 0.5 });
 
 		await page.reload();
 		const again = page
@@ -933,12 +950,29 @@ test('a recording with a chapters file splits its timeline, names the chapter un
 		await expect(offer.getByTestId('video-notice')).toHaveText('Save & reload');
 		await page.keyboard.press('Alt+ArrowLeft');
 		await expect.poll(at).toBeCloseTo(12, 1);
-		await page.keyboard.press('l');
 		await page.keyboard.press('ArrowRight');
-		await expect(offer.getByTestId('video-skip')).toHaveText('15 seconds');
-		await expect.poll(at).toBeCloseTo(27, 1);
+		await expect(offer.getByTestId('video-skip')).toHaveText('1 second');
+		await expect.poll(at).toBeCloseTo(13, 1);
+		await page.keyboard.press('l');
+		await expect(offer.getByTestId('video-skip')).toHaveText('11 seconds');
+		await expect.poll(at).toBeCloseTo(23, 1);
 		await page.keyboard.press('j');
-		await expect.poll(at).toBeCloseTo(17, 1);
+		await expect.poll(at).toBeCloseTo(13, 1);
+		await page.keyboard.press('Home');
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.press('ArrowRight');
+		await expect.poll(at).toBeCloseTo(2, 1);
+		for (let repeat = 0; repeat < 5; repeat += 1) await page.keyboard.down('ArrowLeft');
+		await page.keyboard.up('ArrowLeft');
+		await expect(
+			offer.getByTestId('video-skip'),
+			'a held arrow stacks a second per repeat and stops counting at the start',
+		).toHaveText('2 seconds');
+		await expect.poll(at).toBe(0);
+		await page.keyboard.press('j');
+		await expect.poll(at).toBe(0);
+		await page.keyboard.press('l');
+		await expect.poll(at).toBeCloseTo(10, 1);
 		await page.keyboard.press('5');
 		await expect.poll(at).toBeCloseTo(20, 1);
 		await page.keyboard.press('.');

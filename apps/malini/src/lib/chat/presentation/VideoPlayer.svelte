@@ -70,7 +70,7 @@
 	const SPINNER_MS = 300;
 	const STREAK_MS = 700;
 	const NOTICE_MS = 800;
-	const SKIP_SECONDS = 5;
+	const SKIP_SECONDS = 1;
 	const JUMP_SECONDS = 10;
 	const VOLUME_STEP = 0.05;
 	const SAVE_EVERY_SECONDS = 5;
@@ -96,7 +96,7 @@
 	let time = $state(untrack(() => start?.at ?? marker ?? 0));
 	let duration = $state(0);
 	let ranges = $state<{ start: number; end: number }[]>([]);
-	let heard = $state(untrack(() => audible));
+	let heard = $state(false);
 	let videoWidth = $state(0);
 	let videoHeight = $state(0);
 	let resting = $state(false);
@@ -122,9 +122,10 @@
 	let spaceDown = false;
 	let boostResumes = false;
 	let swallowClick = false;
+	let autoplaying = untrack(() => autoplay);
 	let pending = $state<Playback | null>(untrack(() => start ?? null));
 	const preferences = $derived(videoPreferencesQuery.data);
-	const muted = $derived(preferences.muted || !heard);
+	const muted = $derived(preferences.muted || !(heard || audible));
 	const stopped = $derived(pending ? !pending.playing : paused);
 	const length = $derived(Number.isFinite(duration) ? duration : 0);
 	const frameRatio = $derived(
@@ -162,7 +163,12 @@
 	$effect(() => {
 		if (!video) return;
 		const playing = autoplay;
-		untrack(() => (playing ? play() : hold()));
+		untrack(() => {
+			if (playing && !autoplaying) seek(0);
+			autoplaying = playing;
+			if (playing) play();
+			else hold();
+		});
 	});
 
 	$effect(() => {
@@ -360,7 +366,9 @@
 	}
 
 	function skip(seconds: number): void {
-		seekTo(position() + seconds);
+		const from = position();
+		seekTo(from + seconds);
+		if (position() === from) return;
 		const joined =
 			streak !== null && Math.sign(streak.seconds) === Math.sign(seconds) ? streak : null;
 		streak = joined
@@ -722,6 +730,7 @@
 				</span>
 			{/if}
 			{#if streak}
+				{@const skipped = Math.abs(streak.seconds)}
 				<span
 					class={[
 						'absolute top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full bg-black/60 px-4 py-3 text-xs font-medium text-white tabular-nums backdrop-blur-sm @2xl/player:px-5 @2xl/player:py-4 @2xl/player:text-sm',
@@ -731,7 +740,8 @@
 					out:fade={{ duration: motionMs(200) }}
 				>
 					<Icon name="chevrons-right" size={18} class={[streak.seconds < 0 && '-scale-x-100']} />
-					{Math.abs(streak.seconds)} seconds
+					{skipped}
+					{skipped === 1 ? 'second' : 'seconds'}
 				</span>
 			{/if}
 			{#if boost}

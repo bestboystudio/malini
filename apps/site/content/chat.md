@@ -326,12 +326,13 @@ A recording carries on there from the same moment, with its sound and speed, and
 Point at a recording to show its controls: play or pause, scrub, change the volume from the speaker button, pick a speed from 0.25× to 2×, and jump to a chapter.
 Point at the timeline to see the frame under the pointer, with its time and chapter.
 A WebVTT file beside a recording, with the same name and `.vtt`, splits its timeline into chapters, one per cue; the agent writes one for a recording longer than 20 seconds.
-Sound and speed are one setting for every recording in Malini, and they stay after a restart; a recording in a report plays silently until you touch it.
+Sound and speed are one setting for every recording in Malini, and they stay after a restart; a recording in a report plays silently until you touch it or pick a tab under it.
 A recording of 30 seconds or more starts where you left it, unless you stopped in its first second or last 5 seconds.
+A recording you switch to in a report, such as another variant, starts from the beginning.
 A variant's name rises above the controls while they show, so it never covers them.
 While you hold the playhead, the recording stops on the frame under it, and it plays on when you let go.
 Hold the picture, or Space, to play at 2× until you let go; double-click it to maximize or minimize.
-Press `?` on a recording for its keys: Space or K plays, ← and → skip 5 seconds, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, or the item in the gallery, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
+Press `?` on a recording for its keys: Space or K plays, ← and → skip 1 second, and on while you hold one, J and L skip 10, Option with an arrow skips a chapter, `,` and `.` step a frame, `<` and `>` change the speed, ↑ and ↓ the volume, or the item in the gallery, M mutes, 0 to 9 jump to a tenth of the way, F maximizes and I opens picture in picture.
 Right-click a picture, a recording, either half of a before and after, or a Media file to copy its path; a picture copies as an image too.
 A variant can be a picture, a recording that plays on a loop, or an HTML page that runs live, so you can judge motion before you pick.
 A page costs frames while it runs, so only the newest report runs its page; an older one waits as a picture behind a play button until you press it.

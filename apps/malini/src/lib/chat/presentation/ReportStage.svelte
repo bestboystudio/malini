@@ -73,6 +73,7 @@
 	let evidence = $state<Readonly<{ key: string; revision: number }> | null>(null);
 	const evidenceKey = $derived(evidence?.revision === chosenRevision ? evidence.key : null);
 	let played = $state(false);
+	let switched = $state(false);
 	const running = $derived(live || played);
 	const shown = $derived(
 		evidenceShots.find((shot) => shot.key === evidenceKey) ??
@@ -94,6 +95,7 @@
 	}
 
 	function show(shot: Shot): void {
+		switched = true;
 		if (shot.kind === 'variant') {
 			variantChoices.choose({ workstreamId, variants: report.variants, chosen: shot.variant });
 			return;
@@ -171,6 +173,7 @@
 				{workstreamId}
 				size="hero"
 				playing={visible && (running || mediaKind(src) !== 'page')}
+				audible={switched}
 				{imagesrc}
 				{before}
 				{caption}
