@@ -522,12 +522,12 @@ describe('stageBytes', () => {
 		expect(existsSync(join(worktree, ATTACHMENT_ROOT))).toBe(false);
 	});
 
-	it('derives the media type from the name and refuses what it cannot name', () => {
+	it('derives the media type from the name and stages any type it cannot name', () => {
 		expect(paste('screenshot.txt', PIXEL_PNG).mediaType).toBe('text/plain');
-		for (const fileName of ['payload.exe', 'archive.zip', 'noextension', 'shot.PNG.bin']) {
-			expect(() => paste(fileName, PIXEL_PNG)).toThrow(
-				`\`${fileName}\` is not a type that can be pasted as an attachment`,
-			);
+		for (const fileName of ['whoosh.mp3', 'archive.zip', 'noextension', 'shot.PNG.bin']) {
+			const staged = paste(fileName, PIXEL_PNG);
+			expect(staged.mediaType).toBe('application/octet-stream');
+			expect(readFileSync(join(worktree, staged.relativePath))).toEqual(PIXEL_PNG);
 		}
 		expect(paste('SHOT.PNG', PIXEL_PNG).mediaType).toBe('image/png');
 		expect(paste('loop.gif', PIXEL_PNG).mediaType).toBe('image/gif');

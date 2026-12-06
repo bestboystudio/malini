@@ -44,7 +44,6 @@ import {
 	MAX_ATTACHMENT_BASE64_CHARS,
 	mediaType,
 	openSourceNoFollow,
-	PASTEABLE_MEDIA_TYPES,
 	validateName,
 } from './layout';
 import type { AdoptedAgentAttachment, StagedAgentAttachmentBytes } from '$contract/agent';
@@ -530,13 +529,6 @@ export function decodePastedAttachment(
 	}
 	if (displayName.startsWith('.')) {
 		throw new AttachmentError('unsafe-name', 'attachment filename must not start with a dot');
-	}
-	const type = mediaType(displayName);
-	if (!PASTEABLE_MEDIA_TYPES.includes(type)) {
-		throw new AttachmentError(
-			'unsupported-type',
-			`\`${displayName}\` is not a type that can be pasted as an attachment`,
-		);
 	}
 	if (base64.length > MAX_ATTACHMENT_BASE64_CHARS) {
 		throw new AttachmentError(

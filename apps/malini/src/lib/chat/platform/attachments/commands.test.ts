@@ -279,13 +279,6 @@ describe('chat.stage-attachment-bytes', () => {
 		expect(
 			await invokeError('chat.stage-attachment-bytes', {
 				workstreamId: WORKSTREAM_ID,
-				fileName: 'payload.exe',
-				base64: PIXEL_PNG.toString('base64'),
-			}),
-		).toBe('`payload.exe` is not a type that can be pasted as an attachment');
-		expect(
-			await invokeError('chat.stage-attachment-bytes', {
-				workstreamId: WORKSTREAM_ID,
 				fileName: 'nested/shot.png',
 				base64: PIXEL_PNG.toString('base64'),
 			}),

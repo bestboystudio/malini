@@ -191,7 +191,7 @@ test('closing a chat releases the files its draft still held', async () => {
 	}
 });
 
-test('a pasted gif and screen recording send with their media types, an oversized one is refused', async () => {
+test('a pasted gif, screen recording and dropped sound send with their media types, an oversized one is refused', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
 	try {
@@ -210,6 +210,14 @@ test('a pasted gif and screen recording send with their media types, an oversize
 		})()`);
 		await expect(input.getByLabel('Attached file: loop.gif')).toBeVisible({ timeout: 20_000 });
 		await expect(input.getByLabel('Attached file: Screen Recording.mov')).toBeVisible();
+		await page.evaluate(`(() => {
+			const input = document.querySelector('[data-testid="chat-composer-input"] [contenteditable]');
+			const box = input.getBoundingClientRect();
+			const data = new DataTransfer();
+			data.items.add(new File([new Uint8Array(1024)], 'whoosh.mp3', { type: 'audio/mpeg' }));
+			input.dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: box.right - 4, clientY: box.top + 4, bubbles: true, cancelable: true }));
+		})()`);
+		await expect(input.getByLabel('Attached file: whoosh.mp3')).toBeVisible({ timeout: 20_000 });
 
 		await page.keyboard.type(' What broke here?');
 		await page.getByTestId('chat-composer-submit').click();
@@ -220,7 +228,12 @@ test('a pasted gif and screen recording send with their media types, an oversize
 				displayName: 'Screen Recording.mov',
 				mediaType: 'video/quicktime',
 			}),
+			expect.objectContaining({ displayName: 'whoosh.mp3', mediaType: 'application/octet-stream' }),
 		]);
+		await expect(
+			page.getByTestId('chat-message-attachment-chip').filter({ hasText: 'whoosh.mp3' }),
+		).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Open file whoosh.mp3' })).toHaveCount(0);
 
 		await input.click();
 		await page.evaluate(`(() => {
