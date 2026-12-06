@@ -288,7 +288,7 @@
 			{role}
 			tabindex="-1"
 			in:menuOpen|global={{ side: actualSide, align }}
-			out:menuClose|global={{ side: actualSide, align }}
+			out:menuClose={{ side: actualSide, align }}
 		>
 			{@render children()}
 		</div>

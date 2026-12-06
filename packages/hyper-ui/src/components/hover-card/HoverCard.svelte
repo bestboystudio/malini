@@ -345,7 +345,7 @@
 			class={['shadow-popup z-[1]', panelClass]}
 			style="position: fixed; top: 0; left: 0; pointer-events: auto;"
 			in:menuOpen|global={{ side: activeSide, align, skip: instant }}
-			out:menuClose|global={{ side: activeSide, align, skip: instant }}
+			out:menuClose={{ side: activeSide, align, skip: instant }}
 			onmouseenter={() => requestOpen(true)}
 			onmouseleave={() => requestClose()}
 			onfocusin={onCardFocusIn}
