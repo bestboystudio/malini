@@ -4,7 +4,6 @@ const ATTACHMENT_ERROR_VERDICTS = {
 	...SHARED_ERROR_VERDICTS,
 	'too-large': 'expected',
 	'too-many-files': 'expected',
-	'unsupported-type': 'expected',
 	'not-a-file': 'expected',
 	'unsafe-name': 'bug',
 	'unsafe-path': 'bug',

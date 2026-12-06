@@ -16,19 +16,6 @@ import { AttachmentError } from './errors';
 
 export const ATTACHMENT_ROOT = BRIDGE_AGENT_ATTACHMENTS_PATH;
 
-export const PASTEABLE_MEDIA_TYPES: readonly string[] = [
-	'text/plain',
-	'application/json',
-	'application/pdf',
-	'image/png',
-	'image/jpeg',
-	'image/webp',
-	'image/gif',
-	'video/mp4',
-	'video/quicktime',
-	'video/webm',
-];
-
 export const MAX_ATTACHMENT_BASE64_CHARS = Math.ceil(MAX_ATTACHMENT_FILE_BYTES / 3) * 4;
 
 export function attachmentId(): string {

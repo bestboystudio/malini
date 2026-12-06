@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -176,6 +176,41 @@ test('a prompt shows back exactly what was typed, markup and markdown included, 
 		const bubble = page.getByTestId('chat-message-bubble-user');
 		await expect(bubble).toHaveText(written);
 		await expect(bubble.getByRole('img')).toHaveCount(0);
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
+test('rows that fold away under an open image preview leave the transcript in order', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const seeded = await seedWorkstream(page, source, 'e2e-fold-hover-ws', 'Fold under hover');
+		mkdirSync(join(seeded.worktree, 'shots'), { recursive: true });
+		copyFileSync(join(APP_ROOT, 'build/icon.png'), join(seeded.worktree, 'shots/feedback.png'));
+		await openWorkstream(page, seeded.workstreamId);
+
+		await sendPrompt(page, 'FOLD_UNDER_HOVER:shots/feedback.png');
+		const run = page.locator(LATEST_RUN);
+		const screenshot = run.getByRole('button', { name: 'Open image feedback.png in gallery' });
+		const preview = page.getByTestId('tool-image-preview');
+		await expect(run.getByTestId('thinking-live')).toBeVisible({ timeout: 30_000 });
+		await screenshot.hover();
+		await expect(preview).toBeVisible();
+		writeFileSync(join(app.home, 'release-fold'), '');
+
+		await expectLatestRunCompleted(page);
+		await expect(run.locator('[data-transcript-row]').last()).toContainText(
+			'Hello from the fake bridge',
+		);
+		await expect(screenshot).toHaveCount(0);
+		await expect(run.getByTestId('thinking-live')).toHaveCount(0);
+		await expect(preview).toHaveCount(0);
+		await captureFlow(app, 'fold-under-hover');
+
 		expectCleanConsole(app);
 	} finally {
 		await app.close();

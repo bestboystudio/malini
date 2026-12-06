@@ -1,3 +1,5 @@
+import { contextMediaCategory } from '$contract/workstream-images';
+
 export type AgentComposerFileAttachment = Readonly<{
 	id: string;
 	displayName: string;
@@ -27,7 +29,8 @@ export type AttachmentViewer = 'gallery' | 'file-tab';
 
 export function attachmentViewer(attachment: StagedAgentAttachment): AttachmentViewer | null {
 	if (isImageAttachment(attachment) || isVideoAttachment(attachment)) return 'gallery';
-	return attachment.mediaType === 'application/pdf' ? null : 'file-tab';
+	if (attachment.mediaType === 'application/pdf') return null;
+	return contextMediaCategory(attachment.displayName) === 'audio' ? null : 'file-tab';
 }
 
 export function mergeComposerAttachments(

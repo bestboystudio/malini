@@ -393,7 +393,7 @@ Old turns fold. Subagents get a line each. Files show their diff
 - Scroll up to the folded turn
 -->
 
-- **@** mentions a file, and you can attach, paste, or drop images, GIFs, screen recordings (mp4, mov, webm), and files, up to 100 MB each.
+- **@** mentions a file, and you can attach, paste, or drop images, GIFs, screen recordings (mp4, mov, webm), and any other file, up to 100 MB each.
   Claude reads a video through frames it extracts with ffmpeg.
   Malini tells Claude that an attachment only shows the problem, so Claude makes up its own demo and test data.
 - Malini tells Claude that anything you give it can be private: a prompt, a note, an attachment, a page in Malini's browser, and what a command reads from your Mac or a device on it.

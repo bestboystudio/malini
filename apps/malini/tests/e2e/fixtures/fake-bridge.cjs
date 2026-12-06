@@ -320,6 +320,9 @@ const thinkRun = (sessionId, runId, releasePath) => {
 			});
 		}
 	});
+	playGatedSteps(sessionId, runId, steps, releasePath);
+};
+const playGatedSteps = (sessionId, runId, steps, releasePath) => {
 	const timer = setInterval(() => {
 		if (!pendingRuns.has(runId)) return clearInterval(timer);
 		if (steps[0]?.gated) {
@@ -332,6 +335,59 @@ const thinkRun = (sessionId, runId, releasePath) => {
 		pendingRuns.delete(runId);
 		completeRun(sessionId, runId, 'done');
 	}, THINK_STEP_MS);
+};
+const FOLD_RELEASE = 'release-fold';
+const foldUnderHoverRun = (sessionId, runId, imagePath, releasePath) => {
+	pendingRuns.set(runId, sessionId);
+	const tool = (toolCallId, name, input, output) => () => {
+		event({ type: 'tool.started', runId, name, toolCallId, input });
+		event({ type: 'tool.completed', runId, name, toolCallId, output });
+	};
+	const bash = (toolCallId, command, description) =>
+		tool(toolCallId, 'Bash', { command, description }, 'ok');
+	playGatedSteps(
+		sessionId,
+		runId,
+		[
+			() =>
+				event({
+					type: 'assistant.message',
+					runId,
+					contentId: 'fold-plan',
+					text: 'I check the feedback screenshots next.',
+				}),
+			() =>
+				event({
+					type: 'thinking.message',
+					runId,
+					contentId: 'fold-first',
+					text: 'I check the feedback screenshot first, then wait on the others.',
+				}),
+			bash('fold-list', 'ls shots', 'List feedback screenshots'),
+			bash('fold-size', 'sips -g pixelWidth shots', 'Measure the screenshots'),
+			tool('fold-read', 'Read', { file_path: imagePath }, '[image]'),
+			() => event({ type: 'thinking.delta', runId, contentId: 'fold-second', text: 'That ' }),
+			Object.assign(
+				() =>
+					event({
+						type: 'thinking.message',
+						runId,
+						contentId: 'fold-second',
+						text: 'That screenshot looks right.',
+					}),
+				{ gated: true },
+			),
+			bash('fold-capture', 'ls shots/720', 'List 720 screenshots'),
+			() =>
+				event({
+					type: 'assistant.message',
+					runId,
+					contentId: 'fold-found',
+					text: 'The menus now open as a dropdown.',
+				}),
+		],
+		releasePath,
+	);
 };
 const HEAVY_CODE = Array.from(
 	{ length: 32 },
@@ -1571,6 +1627,15 @@ const respond = async (sessionId, runId, prompt) => {
 	if (bigBash) return bigBashRun(sessionId, runId, Number(bigBash[1]));
 	if (prompt.includes('THINK')) {
 		return thinkRun(sessionId, runId, nodePath.join(env.HOME, THOUGHT_RELEASE));
+	}
+	const foldUnderHover = /FOLD_UNDER_HOVER:([^\s]+)/.exec(prompt);
+	if (foldUnderHover) {
+		return foldUnderHoverRun(
+			sessionId,
+			runId,
+			foldUnderHover[1],
+			nodePath.join(env.HOME, FOLD_RELEASE),
+		);
 	}
 	if (prompt.includes('EDIT_TOOL')) {
 		const input = {
