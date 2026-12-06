@@ -96,7 +96,10 @@
 	);
 	const forkSeq = $derived(runLastSeq(run));
 	const forkAvailable = $derived(
-		run.terminal !== null && !run.superseded && !run.obsoleted && forkSeq !== null,
+		(run.terminal !== null || run.turnEnded) &&
+			!run.superseded &&
+			!run.obsoleted &&
+			forkSeq !== null,
 	);
 	const hasAssistantAnswer = $derived(
 		timelines.timelineItems(run).some((item) => item.kind === 'assistant'),

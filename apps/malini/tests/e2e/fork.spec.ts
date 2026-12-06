@@ -122,6 +122,41 @@ test('forking a run opens a new chat with its transcript attached and leaves the
 	}
 });
 
+test('a turn that ends over a background command can be sliced and forked while the command runs', async () => {
+	test.setTimeout(120_000);
+	const app = await launchMalini();
+	try {
+		const { page } = app;
+		const source = await createSourceRepo(app.root);
+		const { workstreamId } = await seedWorkstream(
+			page,
+			source,
+			'e2e-fork-background-ws',
+			'Fork background workstream',
+		);
+		await openWorkstream(page, workstreamId);
+		await sendPrompt(page, 'BACKGROUND_COMMAND');
+		const strip = page.getByRole('region', { name: '1 background command running' });
+		await expect(strip).toContainText('Run the e2e suite', { timeout: 20_000 });
+		const parent = currentSessionId(page);
+		await captureFlow(app, 'fork-over-background-command-source');
+
+		await page.getByRole('button', { name: 'Slice and fork' }).click();
+
+		const composer = page.getByTestId('chat-composer-input');
+		await expect(
+			composer.getByLabel('Attached file: Transcript of BACKGROUND_COMMAND.md'),
+		).toBeVisible({ timeout: 20_000 });
+		expect(currentSessionId(page)).not.toBe(parent);
+		await expect(page.getByTestId('toast')).toHaveCount(0);
+		await captureFlow(app, 'fork-over-background-command');
+
+		expectCleanConsole(app);
+	} finally {
+		await app.close();
+	}
+});
+
 test('forking with an unsent message puts the transcript first and the message after it', async () => {
 	test.setTimeout(120_000);
 	const app = await launchMalini();
